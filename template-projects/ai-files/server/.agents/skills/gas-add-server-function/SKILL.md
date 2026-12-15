@@ -58,7 +58,7 @@ export function processDailyBatch(): TaskResult {
 
 1. テストケースを追加します。
 
-<% if (templateType === 'server-ciderjs') { -%>
+<% if (isCiderjs) { -%>
 
 ```typescript
 import { describe, it, expect } from 'vitest';

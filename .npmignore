@@ -113,6 +113,8 @@ tsconfig.json
 
 # Build config
 build.config.ts
+turbo.json
+.turbo/
 
 # Source and tests
 src/

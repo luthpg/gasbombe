@@ -20,8 +20,9 @@ Full documentation, template architecture guides, CLI options, and programmatic 
 ## **Features**
 
 * **CLI & Programmatic API**: Interactive command-line prompts to guide you through project setup, plus a `generateProject` API for scripting and CI/CD automation.
-* **8 Ready-to-Use Templates**:
-  * **Server-side**: `server-ts` (TypeScript), `server-js` (JavaScript), `server-ciderjs` (TypeScript + CiderJS)
+* **10 Ready-to-Use Templates**:
+  * **Server-side (Plain)**: `server-ts` (TypeScript), `server-js` (JavaScript), `server-ciderjs` (TypeScript + CiderJS)
+  * **Server-side (Purpose-Built / CiderJS)**: `webhook` (Webhook Bot for Google Chat / LINE / Slack / Discord), `automation` (Scheduled Batch, Gmail & Form Trigger Automation)
   * **SPA / Web App**: `react` (React 19 + TS), `react-ciderjs` (React 19 + TS + CiderJS), `vue` (Vue 3 + TS), `vue-ciderjs` (Vue 3 + TS + CiderJS), `html-js` (Vanilla HTML/JS)
 * **Modern Build & Test Toolchain**:
   * Fast server-side bundling powered by [Rolldown](https://rolldown.rs/)
@@ -40,7 +41,7 @@ Full documentation, template architecture guides, CLI options, and programmatic 
 Every scaffolded project includes a comprehensive set of AI coding agent configuration files tailored to guide AI assistants toward generating robust, idiomatically sound Google Apps Script code:
 
 * **Master Guide (`.agents/AGENTS.md`)**: Project architecture overview, core lifecycle commands, and critical constraints.
-* **Rules (`.agents/rules/`)**: Strict rules covering GAS sandbox limitations (banning Node.js/DOM APIs, spreadsheet cell batching), Biome code style, template architecture (`server`, `spa`, `ciderjs`), and anti-patterns.
+* **Rules (`.agents/rules/`)**: Strict rules covering GAS sandbox limitations (banning Node.js/DOM APIs, spreadsheet cell batching), Biome code style, template architecture (`server`, `webhook`, `automation`, `spa`, `ciderjs`), and anti-patterns.
 * **Skills (`.agents/skills/`)**: Executable, step-by-step workflows for adding server functions/endpoints, adding UI components, mocking GAS APIs with Vitest, building, pushing with clasp, and deploying.
 * **Agent Entrypoints**: Automatically pre-configured root instruction files for major AI tools:
   * `CLAUDE.md` (Claude Code)
@@ -83,7 +84,7 @@ gasbombe
 You will be asked for:
 
 1. **Project name** (or `.` to scaffold in the current directory)
-2. **Project template** (`server-ts`, `server-js`, `server-ciderjs`, `react`, `react-ciderjs`, `vue`, `vue-ciderjs`, `html-js`)
+2. **Project template** (`server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation`, `react`, `react-ciderjs`, `vue`, `vue-ciderjs`, `html-js`)
 3. **Apps Script project setup (`.clasp.json`)** (`create`, `list`, `input`, `skip`)
 4. **Package manager** (`npm`, `pnpm`, `yarn`, or skip installation)
 5. **Git repository initialization** (`true` / `false`)
@@ -102,7 +103,7 @@ gasbombe --name my-react-app --template react-ciderjs --clasp create --pkg pnpm 
 | Option | Alias | Argument | Description | Choices |
 | :--- | :--- | :--- | :--- | :--- |
 | `--name` | `-n` | `[projectName]` | The name of the project to generate (or `.` for current directory). | - |
-| `--template` | `-t` | `[templateType]` | The project template to use. | `server-ts`, `server-js`, `server-ciderjs`, `react`, `react-ciderjs`, `vue`, `vue-ciderjs`, `html-js` |
+| `--template` | `-t` | `[templateType]` | The project template to use. | `server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation`, `react`, `react-ciderjs`, `vue`, `vue-ciderjs`, `html-js` |
 | `--clasp` | `-c` | `[claspOption]` | How to set up the `.clasp.json` file.<br/>`create` and `list` require prior login to clasp (`npx @google/clasp login`). | `create`, `list`, `input`, `skip` |
 | `--pkg` | `-p` | `[packageManager]` | The package manager to use. | `npm`, `pnpm`, `yarn` |
 | `--skipInstall` | | | Skip installing dependencies. | - |
@@ -161,6 +162,17 @@ To run the unit and template verification test suites:
 
 ```bash
 pnpm run test
+```
+
+To run template scripts concurrently across all `template-projects/*` packages using [Turborepo](https://turborepo.dev/):
+
+```bash
+pnpm run templates:build     # Build all templates in parallel
+pnpm run templates:test      # Run Vitest across all templates in parallel
+pnpm run templates:check     # Run Biome check across all templates in parallel
+pnpm run templates:generate  # Run gasnuki type generation for CiderJS templates
+pnpm run templates:dev       # Start dev servers for frontend templates in parallel
+pnpm run templates:run <task> # Run any arbitrary template script (e.g. build:server, tsc)
 ```
 
 To update dependencies across all template projects (preserving TypeScript 5.x compatibility for Vue templates):

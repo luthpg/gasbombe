@@ -24,13 +24,13 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 | コマンド | 説明 |
 | :--- | :--- |
 | `npm run check` / `pnpm run check` | Biomeによるリント & フォーマット修正（コミット前に必ず実行） |
-| `npm test` / `pnpm test` | Vitestによる単体テスト実行<%= templateType.includes('ciderjs') ? '（`@ciderjs/vitest-plugin-gas-mock` 内包）' : '' %> |
+| `npm test` / `pnpm test` | Vitestによる単体テスト実行<%= isCiderjs ? '（`@ciderjs/vitest-plugin-gas-mock` 内包）' : '' %> |
 | `npm run build` / `pnpm run build` | プロジェクトの完全ビルド（型チェック、バンドル処理） |
 | `npm run push` / `pnpm run push` | `@google/clasp` による GAS へのスクリプト反映（`clasp push`） |
 | `npm run deploy` / `pnpm run deploy` | 新規 GAS デプロイの作成（`clasp create-deployment`） |
 | `npm run update` / `pnpm run update` | 既存デプロイのバージョン更新（`clasp update-deployment` + `$GAS_DEPLOYMENT_ID`） |
 
-<% if (templateType.includes('ciderjs')) { -%>
+<% if (isCiderjs) { -%>
 | `pnpm run auth <owner/repo>` | `@ciderjs/clasp-auth` で clasp 認証情報・プロジェクト情報を GitHub Secrets に登録 |
 <% } -%>
 
@@ -58,6 +58,17 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 - `tsconfig.json`（または `tsconfig.app.json`）では `"types": ["google-apps-script"]` を指定しています。
 - 新規ファイルを作成する際は、必ず `include` に含まれるディレクトリ（`src`, `tests`, `server`, `types` 等）に配置してください。
 - 詳細は [.agents/rules/tsconfig-and-types.md](.agents/rules/tsconfig-and-types.md) を参照してください。
+<% if (templateType === 'webhook') { -%>
+
+### (4) Webhook Bot 固有アーキテクチャ規約
+
+- `doGet` / `doPost` 分岐、型安全な `PropertiesService`、`LockService` 排他制御、JSON 返却ヘルパー、および GAS Web App の制約（リクエストヘッダー取得不可・HTTP ステータスコード固定）については、[.agents/rules/webhook-architecture.md](.agents/rules/webhook-architecture.md) を必ず参照してください。
+<% } else if (templateType === 'automation') { -%>
+
+### (4) 自動化・定期バッチ固有アーキテクチャ規約
+
+- 重複防止つきトリガー登録、セルフクリーニング設計、実行時間ガード付きバッチ処理、およびエラー通知フックについては、[.agents/rules/automation-architecture.md](.agents/rules/automation-architecture.md) を必ず参照してください。
+<% } -%>
 
 ---
 
@@ -66,11 +77,24 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 定型作業を実行する際は、`.agents/skills/` 内の手順書を参照・実行してください。
 
 1. **単体テストの作成・実行**: [.agents/skills/gas-test/SKILL.md](.agents/skills/gas-test/SKILL.md)
-<%= templateType.includes('ciderjs') ? '   - `@ciderjs/vitest-plugin-gas-mock` を使用した型安全な GAS API モック作成。' : '   - Vitest による GAS API モック作成と単体テスト実行。' %>
+<%= isCiderjs ? '   - `@ciderjs/vitest-plugin-gas-mock` を使用した型安全な GAS API モック作成。' : '   - Vitest による GAS API モック作成と単体テスト実行。' %>
 2. **ビルド & Push**: [.agents/skills/gas-build-and-push/SKILL.md](.agents/skills/gas-build-and-push/SKILL.md)
    - `check` → `test` → `build` → `clasp push` の検証・トラブルシュート。
 3. **デプロイ & CI/CD**: [.agents/skills/gas-deploy/SKILL.md](.agents/skills/gas-deploy/SKILL.md)
-<%= templateType.includes('ciderjs') ? '   - `@ciderjs/clasp-auth` による GitHub Actions 連携。' : '   - GitHub Actions での `CLASPRC_JSON` / `.clasp.json` シークレットを使った CI/CD 連携。' %>
+<%= isCiderjs ? '   - `@ciderjs/clasp-auth` による GitHub Actions 連携。' : '   - GitHub Actions での `CLASPRC_JSON` / `.clasp.json` シークレットを使った CI/CD 連携。' %>
+<% if (templateType === 'webhook') { -%>
+
+### Webhook 固有スキル
+
+- **Webhook ハンドラの追加**: [.agents/skills/gas-add-webhook-handler/SKILL.md](.agents/skills/gas-add-webhook-handler/SKILL.md)
+  - ルート追加、プロパティスキーマ拡張、排他制御、テスト作成。
+<% } else if (templateType === 'automation') { -%>
+
+### 自動化固有スキル
+
+- **自動化ジョブの追加**: [.agents/skills/gas-add-automation-job/SKILL.md](.agents/skills/gas-add-automation-job/SKILL.md)
+  - バッチ/イベントジョブ実装、重複防止トリガー登録、エラー通知テスト作成。
+<% } -%>
 
 ---
 

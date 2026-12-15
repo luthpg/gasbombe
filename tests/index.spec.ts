@@ -560,6 +560,38 @@ describe('generateProject', () => {
     expect(consola.log).toHaveBeenCalledWith('...and write your GAS code!');
   });
 
+  it('should show correct final message for webhook and pass ciderjs server flags', async () => {
+    await generateProject({ ...projectOptions, templateType: 'webhook' });
+    expect(ejs.render).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        templateType: 'webhook',
+        isServerOnly: true,
+        isCiderjs: true,
+      }),
+    );
+    const logCalls = vi.mocked(consola.log).mock.calls;
+    const devCommandLog = logCalls.find((call) => call[0].includes('pnpm dev'));
+    expect(devCommandLog).toBeUndefined();
+    expect(consola.log).toHaveBeenCalledWith('...and write your GAS code!');
+  });
+
+  it('should show correct final message for automation and pass ciderjs server flags', async () => {
+    await generateProject({ ...projectOptions, templateType: 'automation' });
+    expect(ejs.render).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        templateType: 'automation',
+        isServerOnly: true,
+        isCiderjs: true,
+      }),
+    );
+    const logCalls = vi.mocked(consola.log).mock.calls;
+    const devCommandLog = logCalls.find((call) => call[0].includes('pnpm dev'));
+    expect(devCommandLog).toBeUndefined();
+    expect(consola.log).toHaveBeenCalledWith('...and write your GAS code!');
+  });
+
   it('should show correct final message for other templates', async () => {
     await generateProject({ ...projectOptions, templateType: 'react' });
     expect(consola.log).toHaveBeenCalledWith('  pnpm dev');

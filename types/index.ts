@@ -3,6 +3,8 @@ export type TemplateType =
   | "server-ts"
   | "server-js"
   | "server-ciderjs"
+  | "webhook"
+  | "automation"
   | "react"
   | "react-ciderjs"
   | "vue"

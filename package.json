@@ -1,6 +1,6 @@
 {
   "name": "@ciderjs/gasbombe",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "description": "A CLI & TypeScript Project Generator for Google Apps Script (React, Vue, CiderJS, AI Agent-Ready)",
   "type": "module",
   "main": "dist/index.cjs",
@@ -24,6 +24,13 @@
   "engines": {
     "node": ">=22"
   },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^12.0.0",
+      "onFail": "ignore"
+    }
+  },
   "files": [
     "dist",
     "LICENSE",
@@ -40,6 +47,13 @@
     "generate": "tsx scripts/copyTemplates",
     "test": "vitest run --coverage",
     "build": "pnpm run tsc && unbuild && pnpm run generate",
+    "templates:build": "turbo run build --filter=\"@gasbombe/*\"",
+    "templates:test": "turbo run test --filter=\"@gasbombe/*\"",
+    "templates:check": "turbo run check --filter=\"@gasbombe/*\"",
+    "templates:generate": "turbo run generate --filter=\"@gasbombe/*\"",
+    "templates:dev": "turbo run dev --filter=\"@gasbombe/*\"",
+    "templates:run": "turbo run --filter=\"@gasbombe/*\"",
+    "templates:verify": "pnpm templates:generate && pnpm templates:check && pnpm templates:test && pnpm templates:build",
     "up:templates": "pnpm --filter \"@gasbombe/*\" --filter \"!@gasbombe/vue*\" update -L && pnpm --filter \"@gasbombe/vue*\" update -L \"!typescript\"",
     "up:all": "pnpm --filter \"!@gasbombe/vue*\" -r update -L && pnpm --filter \"@gasbombe/vue*\" update -L \"!typescript\"",
     ":react-c": "pnpm -C template-projects/react-ciderjs",
@@ -49,7 +63,9 @@
     ":html": "pnpm -C template-projects/html-js",
     ":ts": "pnpm -C template-projects/server-ts",
     ":js": "pnpm -C template-projects/server-js",
-    ":ts-c": "pnpm -C template-projects/server-ciderjs"
+    ":ts-c": "pnpm -C template-projects/server-ciderjs",
+    ":webhook": "pnpm -C template-projects/webhook",
+    ":automation": "pnpm -C template-projects/automation"
   },
   "keywords": [
     "googleappsscript",
@@ -80,30 +96,31 @@
   "homepage": "https://ciderlabs.link/docs/gasbombe",
   "devDependencies": {
     "@biomejs/biome": "catalog:",
-    "@inquirer/prompts": "^8.7.5",
+    "@inquirer/prompts": "^10.0.0",
     "@types/ejs": "^3.1.5",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "catalog:",
     "@typescript/typescript6": "^6.0.2",
     "@vitest/coverage-v8": "catalog:",
-    "commander": "^15.0.0",
+    "commander": "^15.1.0",
     "consola": "^3.4.2",
     "ejs": "^7.0.2",
-    "glob": "^14.0.3",
-    "js-yaml": "^5.5.0",
-    "markdownlint-cli2": "^0.24.0",
-    "tsx": "^4.23.15",
+    "glob": "^15.0.3",
+    "js-yaml": "^5.6.0",
+    "markdownlint-cli2": "^0.24.2",
+    "tsx": "^4.23.16",
+    "turbo": "^2.11.14",
     "typescript": "catalog:",
     "unbuild": "^3.6.1",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "@inquirer/prompts": "^7 || ^8",
+    "@inquirer/prompts": "^7 || ^8 || ^9 || ^10",
     "commander": "^14 || ^15",
     "consola": "^3",
     "ejs": "^3 || ^4 || ^5 || ^6 || ^7",
-    "glob": "^11 || ^12 || ^13 || ^14"
+    "glob": "^11 || ^12 || ^13 || ^14 || ^15"
   },
   "overrides": {
     "axios": "1.14.0"

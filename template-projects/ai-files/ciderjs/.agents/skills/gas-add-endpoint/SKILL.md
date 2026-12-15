@@ -5,18 +5,18 @@ description: CiderJS プロジェクトにおける新規 RPC エンドポイン
 
 # CiderJS エンドポイント追加スキル (gas-add-endpoint)
 
-本スキルは、新しいサーバーサイド関数を追加し、<%= templateType.startsWith('server-') ? '型安全に公開' : 'クライアントから型安全に呼び出せるように' %>する手順書です。
+本スキルは、新しいサーバーサイド関数を追加し、<%= isServerOnly ? '型安全に公開' : 'クライアントから型安全に呼び出せるように' %>する手順書です。
 
 ---
 
 ## ワークフロー
 
-### Step 1: サーバー関数の実装 (`<%= templateType.startsWith('server-') ? 'src/app.ts' : 'server/app.ts' %>`)
+### Step 1: サーバー関数の実装 (`<%= isServerOnly ? 'src/app.ts' : 'server/app.ts' %>`)
 
 1. `@ciderjs/gasnuki` の `serialize` を使用して、型情報を保持した関数を定義します。
 
 ```typescript
-// <%= templateType.startsWith('server-') ? 'src/app.ts' : 'server/app.ts' %>
+// <%= isServerOnly ? 'src/app.ts' : 'server/app.ts' %>
 import { serialize, type JsonString } from '@ciderjs/gasnuki/json';
 
 export interface Item {
@@ -35,7 +35,7 @@ export function getItemList(category: string): JsonString<Item[]> {
 }
 ```
 
-<% if (!templateType.startsWith('server-')) { -%>
+<% if (!isServerOnly) { -%>
 
 ### Step 2: 型定義の自動生成 (`gasnuki`)
 
@@ -47,7 +47,7 @@ pnpm run generate
 
 `types/appsscript/client.ts` が自動生成・更新され、`ServerScripts` インターフェースに `getItemList` が反映されます。
 <% } -%>
-<% if (!templateType.startsWith('server-')) { -%>
+<% if (!isServerOnly) { -%>
 
 ### Step 3: ローカルモックの追加 (`src/lib/server.ts`)
 
@@ -79,7 +79,7 @@ async function fetchItems() {
 
 <% } -%>
 
-### Step <%= !templateType.startsWith('server-') ? '5' : '2' %>: リント・テスト・ビルド検証
+### Step <%= !isServerOnly ? '5' : '2' %>: リント・テスト・ビルド検証
 
 ```bash
 pnpm run check && pnpm test && pnpm run build

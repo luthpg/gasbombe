@@ -55,7 +55,7 @@ clasp update-deployment <GAS_DEPLOYMENT_ID>
 
 ## 3. GitHub Actions CI/CD のセットアップ
 
-<% if (templateType.includes('ciderjs')) { -%>
+<% if (isCiderjs) { -%>
 
 ### 認証情報のアップロード（@ciderjs/clasp-auth 利用）
 

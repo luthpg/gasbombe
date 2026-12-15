@@ -28,5 +28,6 @@ dist-ssr
 .env*
 !template-projects/**/.env*
 coverage
+.turbo
 **/types/appsscript/client.ts
 **/src/generated/

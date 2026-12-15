@@ -9,7 +9,7 @@
 
 🛢 「Gasbombe」は、Google Apps Script (GAS) のためのモダン TypeScript & フロントエンドプロジェクトジェネレーターです。
 
-サーバーサイド TypeScript / JavaScript、React、Vue 3、HTML/JS、および CiderJS エコシステム統合テンプレート（全8種類）に対応し、AI コーディングエージェント向けのルール・ワークフロー資産を標準搭載した GAS プロジェクトを CLI または Node.js API から構築できます。
+サーバーサイド TypeScript / JavaScript、目的特化テンプレート（Webhook Bot / 自動化バッチ）、React、Vue 3、HTML/JS、および CiderJS エコシステム統合テンプレート（全10種類）に対応し、AI コーディングエージェント向けのルール・ワークフロー資産を標準搭載した GAS プロジェクトを CLI または Node.js API から構築できます。
 
 ## **公式リファレンス**
 
@@ -20,8 +20,9 @@
 ## **機能**
 
 * **CLI & Programmatic API**: 対話型プロンプトによるプロジェクト構築に加え、自動化スクリプトや CI/CD から呼び出せる `generateProject` API を提供します。
-* **用途に合わせて選べる8種類のテンプレート**:
-  * **サーバーサイド専用**: `server-ts` (TypeScript), `server-js` (JavaScript), `server-ciderjs` (TypeScript + CiderJS)
+* **用途に合わせて選べる10種類のテンプレート**:
+  * **サーバーサイド専用（プレーン）**: `server-ts` (TypeScript), `server-js` (JavaScript), `server-ciderjs` (TypeScript + CiderJS)
+  * **サーバーサイド専用（目的特化 / CiderJS）**: `webhook` (Google Chat / LINE / Slack / Discord 向け Webhook Bot), `automation` (定期集計＋通知・Gmail整理・フォーム回答トリガー向け自動化)
   * **SPA / Web アプリ**: `react` (React 19 + TS), `react-ciderjs` (React 19 + TS + CiderJS), `vue` (Vue 3 + TS), `vue-ciderjs` (Vue 3 + TS + CiderJS), `html-js` (Vanilla HTML/JS)
 * **モダンなビルド & テスト基盤**:
   * [Rolldown](https://rolldown.rs/) による高速なサーバーサイドコードのバンドル
@@ -40,7 +41,7 @@
 生成されるすべてのプロジェクトには、AI コーディングエージェントが GAS 特有の制約を理解し、安全かつ高精度にコード生成を行うためのコンテキスト資産が同梱されています。
 
 * **総合ガイド (`.agents/AGENTS.md`)**: プロジェクト概要、ライフサイクルコマンド、および厳守すべき制約事項。
-* **ルール集 (`.agents/rules/`)**: GAS サンドボックス制約（Node.js / ブラウザ DOM API の禁止、Spreadsheet の一括読み書き）、Biome コーディング規約、アーキテクチャ設計（`server`, `spa`, `ciderjs`）、およびアンチパターン集。
+* **ルール集 (`.agents/rules/`)**: GAS サンドボックス制約（Node.js / ブラウザ DOM API の禁止、Spreadsheet の一括読み書き）、Biome コーディング規約、アーキテクチャ設計（`server`, `webhook`, `automation`, `spa`, `ciderjs`）、およびアンチパターン集。
 * **スキル集 (`.agents/skills/`)**: サーバー関数・エンドポイントの追加、UI コンポーネントの追加、Vitest による GAS API モック作成、ビルド & `clasp push`、デプロイなどの定型作業を再現する手順書。
 * **各 AI ツール向けエントリーファイル**: 主要な AI エージェントが自動で読み込むルート指示ファイルも初期配置されます：
   * `CLAUDE.md` (Claude Code)
@@ -83,7 +84,7 @@ gasbombe
 以下の項目について順に質問されます。
 
 1. **プロジェクト名**（カレントディレクトリに展開する場合は `.`）
-2. **プロジェクトテンプレート**（`server-ts`, `server-js`, `server-ciderjs`, `react`, `react-ciderjs`, `vue`, `vue-ciderjs`, `html-js`）
+2. **プロジェクトテンプレート**（`server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation`, `react`, `react-ciderjs`, `vue`, `vue-ciderjs`, `html-js`）
 3. **Apps Script プロジェクトのセットアップ方法（`.clasp.json`）**（`create`, `list`, `input`, `skip`）
 4. **パッケージマネージャー**（`npm`, `pnpm`, `yarn`、またはインストールをスキップ）
 5. **Git リポジトリの初期化**（`true` / `false`）
@@ -102,7 +103,7 @@ gasbombe --name my-react-app --template react-ciderjs --clasp create --pkg pnpm 
 | オプション | エイリアス | 引数 | 説明 | 選択肢 |
 | :--- | :--- | :--- | :--- | :--- |
 | `--name` | `-n` | `[projectName]` | 生成するプロジェクトの名前（カレントディレクトリの場合は `.`）。 | - |
-| `--template` | `-t` | `[templateType]` | 使用するプロジェクトテンプレート。 | `server-ts`, `server-js`, `server-ciderjs`, `react`, `react-ciderjs`, `vue`, `vue-ciderjs`, `html-js` |
+| `--template` | `-t` | `[templateType]` | 使用するプロジェクトテンプレート。 | `server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation`, `react`, `react-ciderjs`, `vue`, `vue-ciderjs`, `html-js` |
 | `--clasp` | `-c` | `[claspOption]` | `.clasp.json` のセットアップ方法。<br/>`create` と `list` は事前に clasp へのログイン（`npx @google/clasp login`）が必要です。 | `create`, `list`, `input`, `skip` |
 | `--pkg` | `-p` | `[packageManager]` | 使用するパッケージマネージャー。 | `npm`, `pnpm`, `yarn` |
 | `--skipInstall` | | | 依存関係のインストールをスキップします。 | - |
@@ -161,6 +162,17 @@ pnpm run build
 
 ```bash
 pnpm run test
+```
+
+[Turborepo](https://turborepo.dev/) を使用して `template-projects/*` 内の各スクリプトをルートから並列実行するには：
+
+```bash
+pnpm run templates:build     # 全テンプレートを並列ビルド
+pnpm run templates:test      # 全テンプレートの Vitest を並列実行
+pnpm run templates:check     # 全テンプレートの Biome チェックを並列実行
+pnpm run templates:generate  # CiderJS テンプレートの gasnuki 型生成を並列実行
+pnpm run templates:dev       # フロントエンドテンプレートの開発サーバーを並列起動
+pnpm run templates:run <task> # 任意のテンプレートスクリプトを並列実行（例: build:server, tsc）
 ```
 
 全テンプレートプロジェクトの依存関係を一括で最新化する（Vue テンプレートの TypeScript 5.x 互換性を維持したまま更新する）には：

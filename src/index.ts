@@ -78,6 +78,22 @@ export const DEFAULT_CLASP_CONFIG = {
   rootDir: "dist",
 };
 
+const SERVER_ONLY_TEMPLATES: ReadonlySet<TemplateType> = new Set([
+  "server-ts",
+  "server-js",
+  "server-ciderjs",
+  "webhook",
+  "automation",
+]);
+
+const CIDERJS_TEMPLATES: ReadonlySet<TemplateType> = new Set([
+  "server-ciderjs",
+  "webhook",
+  "automation",
+  "react-ciderjs",
+  "vue-ciderjs",
+]);
+
 export async function fallbackClaspJson(
   outputDir: string,
   existingClaspJson: { [key: string]: unknown } | null,
@@ -328,11 +344,15 @@ export async function generateProject({
   await fs.mkdir(outputDir, { recursive: true });
   consola.info(`Generating project files from template '${templateType}'...`);
 
+  const isServerOnly = SERVER_ONLY_TEMPLATES.has(templateType);
+  const isCiderjs = CIDERJS_TEMPLATES.has(templateType);
   const ejsData = {
     projectName,
     templateType,
     packageManager,
     biomeVersion: catalog["@biomejs/biome"]?.replace("^", "") || "2.0.0",
+    isServerOnly,
+    isCiderjs,
   };
   const templateDirs = [commonTemplateDir, specificTemplateDir];
   for (const dir of templateDirs) {
@@ -400,8 +420,7 @@ export async function generateProject({
   const messages: string[] = [];
   projectName !== "." && messages.push(`  cd ${projectName}`);
   !install && messages.push(`  ${packageManager} install`);
-  !["server-ts", "server-js", "server-ciderjs"].includes(templateType) &&
-    messages.push(`  ${packageManager} dev`);
+  !isServerOnly && messages.push(`  ${packageManager} dev`);
 
   if (messages.length > 0) {
     consola.log(`\nTo get started, run:\n`);

@@ -1,0 +1,82 @@
+import { appProperties } from "@/config/properties";
+import { type BatchRunResult, runBatch } from "@/lib/batch";
+import { deleteTriggersByHandler, registerTrigger } from "@/lib/trigger";
+
+export interface DailyBatchItem {
+  readonly id: string;
+  readonly label: string;
+}
+
+export interface ExecuteDailySummaryOptions {
+  /** タイムアウト中断時に継続実行するハンドラ名（デフォルト: "continueDailyBatch"） */
+  readonly continuationHandlerName?: string;
+  /** 中断後の再実行待機時間（ミリ秒、デフォルト: 60000ms = 1分後） */
+  readonly continuationDelayMs?: number;
+  /** 実行時間の上限（ミリ秒）。テストやジョブ調整用に上書き可能。 */
+  readonly maxExecutionMs?: number;
+  /** テスト容易性のための現在時刻取得関数（ミリ秒）。 */
+  readonly now?: () => number;
+}
+
+/**
+ * 処理対象アイテムを取得する雛形関数。
+ * 実運用では SpreadsheetApp の getValues() 一括取得や GmailApp.search() 結果などに置き換えてください。
+ */
+export function fetchDailyItems(): DailyBatchItem[] {
+  return [{ id: "sample-1", label: "Daily summary item" }];
+}
+
+/**
+ * 1件分の処理ロジック雛形。
+ */
+export function processDailyItem(item: DailyBatchItem): void {
+  console.log(`[automation] Processed item: ${item.id} (${item.label})`);
+}
+
+/**
+ * カーソル保存・ワンショット継続トリガー予約に対応した日次バッチ処理の雛形。
+ * タイムアウト間近で中断された場合は DAILY_BATCH_CURSOR へ再開位置を保存し、
+ * 継続用ワンショットトリガー（デフォルト1分後）を自動予約します。
+ * 実運用で日次データ件数が動的に増減する場合は、数値インデックスの代わりに
+ * 処理済みフラグ列や最終処理 ID でフィルタする方式へ置き換えてください。
+ */
+export function executeDailySummaryJob(
+  items: readonly DailyBatchItem[] = fetchDailyItems(),
+  options?: ExecuteDailySummaryOptions,
+): BatchRunResult {
+  const continuationHandlerName =
+    options?.continuationHandlerName ?? "continueDailyBatch";
+  const continuationDelayMs = options?.continuationDelayMs ?? 60_000;
+  const startCursor = appProperties.get("DAILY_BATCH_CURSOR");
+  const remainingItems = items.slice(startCursor);
+
+  const result = runBatch({
+    jobName: "dailySummary",
+    items: remainingItems,
+    processItem: (item) => {
+      processDailyItem(item);
+    },
+    continueOnItemError: true,
+    ...(options?.maxExecutionMs !== undefined
+      ? { maxExecutionMs: options.maxExecutionMs }
+      : {}),
+    ...(options?.now !== undefined ? { now: options.now } : {}),
+  });
+
+  if (result.interruptedByTimeout) {
+    appProperties.set("DAILY_BATCH_CURSOR", startCursor + result.nextIndex);
+    registerTrigger(
+      {
+        type: "after",
+        handlerName: continuationHandlerName,
+        durationMs: continuationDelayMs,
+      },
+      { replace: true },
+    );
+  } else {
+    appProperties.remove("DAILY_BATCH_CURSOR");
+    deleteTriggersByHandler(continuationHandlerName);
+  }
+
+  return result;
+}

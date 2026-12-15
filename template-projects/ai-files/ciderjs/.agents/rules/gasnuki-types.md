@@ -34,7 +34,7 @@ declare const __brand: unique symbol;
 export type JsonString<T> = string & { [__brand]: T };
 ```
 
-### サーバー側の実装 (`<%= templateType.startsWith('server-') ? 'src/app.ts' : 'server/app.ts' %>`)
+### サーバー側の実装 (`<%= isServerOnly ? 'src/app.ts' : 'server/app.ts' %>`)
 
 オブジェクトをクライアントへ返す際は、必ず `@ciderjs/gasnuki` の `serialize` 関数を使用してください。
 
@@ -59,7 +59,7 @@ export function getUserProfile(userId: string): JsonString<UserProfile> {
 }
 ```
 
-<% if (!templateType.startsWith('server-')) { -%>
+<% if (!isServerOnly) { -%>
 
 ### クライアント側の実装 (`src/lib/server.ts`)
 

@@ -42,7 +42,7 @@ pnpm run build
    - `tsconfig` の `include` に含まれるディレクトリ内にファイルがあるか確認。
 2. **バンドルエラー (Rolldown)**:
    - サーバーコードに Node.js 組み込みモジュールの依存が混入していないか確認。
-<%= !templateType.startsWith('server-') ? `3. **バンドルエラー (Vite)**:
+<%= !isServerOnly ? `3. **バンドルエラー (Vite)**:
    - \`vite.config.ts\` で \`gas()\` プラグインが \`viteSingleFile()\` より前に配置されているか確認（詳細は \`spa-architecture.md\` 参照）。` : '' %>
 
 ### Step 4: GAS への Push

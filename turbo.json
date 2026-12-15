@@ -1,0 +1,50 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "tasks": {
+    "generate": {
+      "outputs": ["types/appsscript/client.ts"]
+    },
+    "build:front": {
+      "outputs": ["dist/**", "src/generated/**", "types/appsscript/client.ts"]
+    },
+    "build:server": {
+      "outputs": ["dist/**"]
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "src/generated/**", "types/appsscript/client.ts"]
+    },
+    "tsc": {
+      "outputs": []
+    },
+    "test": {
+      "outputs": ["coverage/**"]
+    },
+    "check": {
+      "cache": false
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "preview:local": {
+      "cache": false,
+      "persistent": true
+    },
+    "preview:web": {
+      "cache": false
+    },
+    "auth": {
+      "cache": false
+    },
+    "push": {
+      "cache": false
+    },
+    "deploy": {
+      "cache": false
+    },
+    "update": {
+      "cache": false
+    }
+  }
+}

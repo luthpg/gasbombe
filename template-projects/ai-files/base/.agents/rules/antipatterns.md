@@ -50,7 +50,7 @@ export function doGet(e: GoogleAppsScript.Events.DoGet) { ... }
 
 ---
 
-<% if (templateType.includes('ciderjs')) { -%>
+<% if (isCiderjs) { -%>
 
 ## 3. テストにおける GAS グローバルの手作業モック
 
@@ -114,7 +114,7 @@ describe('SpreadsheetApp を使うテスト', () => {
 
 <% } -%>
 
-<% if (!templateType.startsWith('server-')) { -%>
+<% if (!isServerOnly) { -%>
 
 ---
 
@@ -131,7 +131,7 @@ const data = await res.json();
 
 ### ⭕ Good
 
-<% if (templateType.includes('ciderjs')) { -%>
+<% if (isCiderjs) { -%>
 
 ```typescript
 import { serverScripts } from '../lib/server';

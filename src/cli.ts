@@ -28,7 +28,7 @@ export async function main(): Promise<void> {
     )
     .option(
       "-t, --template [templateType]",
-      'Project template label ("server-ts" | "server-js" | "server-ciderjs" | "react" | "react-ciderjs" | "vue" | "vue-ciderjs" | "html-js")',
+      'Project template label ("server-ts" | "server-js" | "server-ciderjs" | "webhook" | "automation" | "react" | "react-ciderjs" | "vue" | "vue-ciderjs" | "html-js")',
       "",
     )
     .option(
@@ -120,6 +120,18 @@ export async function main(): Promise<void> {
               description: "TypeScript with CiderJS (only Server-Side)",
             },
             {
+              name: "webhook",
+              value: "webhook",
+              description:
+                "Webhook Bot for Google Chat / LINE / Slack / Discord (CiderJS Server-Side)",
+            },
+            {
+              name: "automation",
+              value: "automation",
+              description:
+                "Scheduled Batch, Gmail & Form Trigger Automation (CiderJS Server-Side)",
+            },
+            {
               name: "react",
               value: "react",
               description: "TSX-React (Client-Side & Server-Side)",
@@ -150,6 +162,8 @@ export async function main(): Promise<void> {
           "server-ts",
           "server-js",
           "server-ciderjs",
+          "webhook",
+          "automation",
           "react",
           "react-ciderjs",
           "vue",
