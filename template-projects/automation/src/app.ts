@@ -1,3 +1,4 @@
+import { appProperties } from "@/config/properties";
 import { executeDailySummaryJob } from "@/jobs/dailySummary";
 import { executeFormSubmitJob } from "@/jobs/formSubmit";
 import { BatchLockError } from "@/lib/batch";
@@ -78,9 +79,12 @@ export function continueDailyBatch() {
   }
   cleanupOneShotTrigger("continueDailyBatch");
   try {
-    return executeDailySummaryJob();
+    return executeDailySummaryJob(undefined, { onlyIfCursorExists: true });
   } catch (err) {
-    if (err instanceof BatchLockError) {
+    if (
+      err instanceof BatchLockError &&
+      appProperties.getOrNull("DAILY_BATCH_CURSOR") != null
+    ) {
       registerTrigger(
         {
           type: "after",

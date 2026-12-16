@@ -120,7 +120,10 @@ function normalizeGitPath(raw: string): string {
   return unquoted.replace(/\\/g, "/");
 }
 
-function collectChangedFiles(base: string | undefined): {
+function collectChangedFiles(
+  base: string | undefined,
+  ci: boolean,
+): {
   files: string[];
   mode: string;
 } {
@@ -142,6 +145,11 @@ function collectChangedFiles(base: string | undefined): {
         }
       }
       modes.push(`diff ${base}...HEAD`);
+    } else if (ci) {
+      console.error(
+        `❌ Base ref '${base}' could not be resolved in --ci mode. Ensure actions/checkout uses 'fetch-depth: 0' and the base ref exists.`,
+      );
+      process.exit(1);
     } else {
       console.warn(
         `⚠️  Base ref '${base}' not found; falling back to working tree & latest commit inspection.`,
@@ -174,11 +182,23 @@ function collectChangedFiles(base: string | undefined): {
     }
     const payload = line.slice(3);
     const arrowIndex = payload.indexOf(" -> ");
-    const target = arrowIndex >= 0 ? payload.slice(arrowIndex + 4) : payload;
-    const file = normalizeGitPath(target);
-    if (file.length > 0) {
-      changed.add(file);
-      statusCount++;
+    if (arrowIndex >= 0) {
+      const oldFile = normalizeGitPath(payload.slice(0, arrowIndex));
+      const newFile = normalizeGitPath(payload.slice(arrowIndex + 4));
+      if (oldFile.length > 0) {
+        changed.add(oldFile);
+        statusCount++;
+      }
+      if (newFile.length > 0) {
+        changed.add(newFile);
+        statusCount++;
+      }
+    } else {
+      const file = normalizeGitPath(payload);
+      if (file.length > 0) {
+        changed.add(file);
+        statusCount++;
+      }
     }
   }
   if (statusCount > 0) {
@@ -210,7 +230,7 @@ function collectChangedFiles(base: string | undefined): {
 
 function main(): void {
   const options = parseArgs(process.argv.slice(2));
-  const { files, mode } = collectChangedFiles(options.base);
+  const { files, mode } = collectChangedFiles(options.base, options.ci);
 
   if (files.length === 0) {
     console.log(`✅ Doc-sync check passed (no changed files detected).`);

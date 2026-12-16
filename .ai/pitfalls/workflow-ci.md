@@ -5,7 +5,7 @@ GitHub Actions、Turborepo、`pnpm`、および Windows PowerShell 5.1 環境に
 ## CI の `actions/checkout` 浅いクローンによる `check:doc-sync` 失敗
 
 - **NG**: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) の `actions/checkout@v5` をデフォルト（`fetch-depth: 1`）のままにして `git diff origin/<base>...HEAD` を実行する。
-- **OK**: `actions/checkout@v5` に `with: fetch-depth: 0` を必ず設定し、さらに `check-doc-sync.ts` 側でも参照不能なベース ref に対する安全なフォールバックを用意する。
+- **OK**: `actions/checkout@v5` に `with: fetch-depth: 0` を必ず設定し、PR 時は `origin/${BASE_REF}`、`push` 時は `github.event.before`（全ゼロ時は `HEAD~1`）を比較ベースに渡す。`--ci` モードでベース ref が解決できない場合は失敗させて比較範囲欠落を検知する。
 - **理由**: 浅いクローンではマージベースが存在せず `git diff base...HEAD` が失敗し、PR の差分検知が機能しなくなる。
 - **参照**: [`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`../../scripts/knowledge/check-doc-sync.ts`](../../scripts/knowledge/check-doc-sync.ts)
 

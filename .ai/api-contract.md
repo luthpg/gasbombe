@@ -43,7 +43,7 @@ export interface ProjectOptions {
 
 | シンボル | シグネチャ | 契約・副作用 |
 | :--- | :--- | :--- |
-| `generateProject` | `(options: ProjectOptions) => Promise<void>` | `dist/templates/common` + `dist/templates/<templateType>` を EJS 展開し、`.clasp.json` 設定・依存インストール・`git init`（既定 `git = true`）を実行。既存ディレクトリ衝突時は `process.exit(1)`、`"."` 確認キャンセル時は `process.exit(0)` |
+| `generateProject` | `(options: ProjectOptions) => Promise<void>` | `dist/templates/common` + `dist/templates/<templateType>` を EJS 展開し、`.clasp.json` 設定・依存インストール・Git 初期化（既定 `git = true` 時は `git init` に加えて `git add -A` と初回 `git commit` を実行。`projectName: "."` では既存ファイルも対象になり得るため不要時は `git: false` を指定）を行う。既存ディレクトリ衝突時は `process.exit(1)`、`"."` 確認キャンセル時は `process.exit(0)` |
 | `DEFAULT_CLASP_CONFIG` | `{ $schema, scriptId, rootDir: "dist" }` | `.clasp.json` フォールバック用の既定 JSON テンプレート |
 | `fallbackClaspJson` | `(outputDir: string, existingClaspJson: Record<string, unknown> \| null) => Promise<void>` | `clasp` 連携失敗時に既存 `.clasp.json` を尊重しつつ `DEFAULT_CLASP_CONFIG` で補完書き出し |
 | `runCommand` | `(command: string, args: string[], cwd: string, capture?: boolean) => Promise<string>` | 子プロセスを実行。Windows では `shell: true`、終了コード非 0 で `Error` を reject |

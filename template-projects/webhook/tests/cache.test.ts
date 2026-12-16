@@ -71,12 +71,15 @@ describe("cache helpers", () => {
     expect(store.getJson("session")).toBeNull();
   });
 
-  test("markProcessedOnce は初回のみ true を返し、2回目以降は false を返す", () => {
+  test("markProcessedOnce と unmarkProcessed で重複排除と失敗時の解除ができる", () => {
     const store = createCacheStore({ prefix: "webhook:" });
 
     expect(store.markProcessedOnce("evt-001", 600)).toBe(true);
     expect(store.markProcessedOnce("evt-001", 600)).toBe(false);
     expect(backingStore.get("webhook:dedup:evt-001")).toBe("1");
+
+    store.unmarkProcessed("evt-001");
+    expect(store.markProcessedOnce("evt-001", 600)).toBe(true);
   });
 
   test("壊れた JSON キャッシュは warn を出して null を返す", () => {

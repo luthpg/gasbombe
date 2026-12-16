@@ -167,24 +167,37 @@ describe("automation app entrypoints", () => {
     logSpy.mockRestore();
   });
 
-  test("continueDailyBatch はワンショットトリガーを自己掃除し、BatchLockError 時はカーソル維持のまま 1 件だけ再予約する", () => {
+  test("continueDailyBatch はカーソル存在時のみ継続実行し、完走済み（カーソルなし）は再実行しない", () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
+    // カーソルがない（他実行がすでに完走済み）場合はワンショットトリガー掃除のみで 0 件終了する
     registeredTriggers.push({
       getHandlerFunction: () => "continueDailyBatch",
     } as unknown as GoogleAppsScript.Script.Trigger);
-
-    // 正常実行時は自身のワンショットトリガーを掃除して実行完了する
-    const normal = continueDailyBatch();
-    expect(normal?.processedCount).toBe(1);
+    const skipped = continueDailyBatch();
+    expect(skipped?.processedCount).toBe(0);
     expect(
       registeredTriggers.some(
         (t) => t.getHandlerFunction() === "continueDailyBatch",
       ),
     ).toBe(false);
 
-    // ロック取得失敗時はカーソルを保持したまま継続用トリガーを 1 件だけ再予約して再スローする
+    // カーソルが残っている正常継続時はワンショットトリガーを掃除して残件を実行完了する
+    backingStore.set("DAILY_BATCH_CURSOR", "0");
+    registeredTriggers.push({
+      getHandlerFunction: () => "continueDailyBatch",
+    } as unknown as GoogleAppsScript.Script.Trigger);
+    const normal = continueDailyBatch();
+    expect(normal?.processedCount).toBe(1);
+    expect(backingStore.has("DAILY_BATCH_CURSOR")).toBe(false);
+    expect(
+      registeredTriggers.some(
+        (t) => t.getHandlerFunction() === "continueDailyBatch",
+      ),
+    ).toBe(false);
+
+    // ロック取得失敗時にカーソルが残っていれば継続用トリガーを 1 件だけ再予約して再スローする
     backingStore.set("DAILY_BATCH_CURSOR", "2");
     registeredTriggers.push({
       getHandlerFunction: () => "continueDailyBatch",
@@ -198,6 +211,18 @@ describe("automation app entrypoints", () => {
         (t) => t.getHandlerFunction() === "continueDailyBatch",
       ),
     ).toHaveLength(1);
+
+    // ロック取得失敗時点でカーソルが既に消えている（別実行が完走済み）場合は再予約しない
+    backingStore.delete("DAILY_BATCH_CURSOR");
+    registeredTriggers = [];
+    tryLock.mockReturnValueOnce(false);
+
+    expect(() => continueDailyBatch()).toThrow(BatchLockError);
+    expect(
+      registeredTriggers.filter(
+        (t) => t.getHandlerFunction() === "continueDailyBatch",
+      ),
+    ).toHaveLength(0);
 
     errorSpy.mockRestore();
     logSpy.mockRestore();

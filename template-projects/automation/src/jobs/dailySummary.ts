@@ -16,6 +16,8 @@ export interface ExecuteDailySummaryOptions {
   readonly maxExecutionMs?: number;
   /** ScriptLock 取得タイムアウト（ミリ秒、デフォルト: 10000ms）。 */
   readonly lockTimeoutMs?: number;
+  /** true の場合、保存済みカーソルが存在しない（他実行が完走済み）ときは処理せず 0 件で終了する。 */
+  readonly onlyIfCursorExists?: boolean;
   /** テスト容易性のための現在時刻取得関数（ミリ秒）。 */
   readonly now?: () => number;
 }
@@ -55,7 +57,19 @@ export function executeDailySummaryJob(
   return withScriptLock(
     "dailySummary",
     () => {
-      const startCursor = appProperties.get("DAILY_BATCH_CURSOR");
+      const savedCursor = appProperties.getOrNull("DAILY_BATCH_CURSOR");
+      if (options?.onlyIfCursorExists === true && savedCursor == null) {
+        return {
+          jobName: "dailySummary",
+          totalCount: 0,
+          processedCount: 0,
+          failedCount: 0,
+          interruptedByTimeout: false,
+          nextIndex: 0,
+          durationMs: 0,
+        };
+      }
+      const startCursor = savedCursor ?? 0;
       const remainingItems = items.slice(startCursor);
 
       const result = runBatch({

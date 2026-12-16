@@ -38,6 +38,10 @@ export interface TypedCacheStore {
    * 未処理であればキャッシュに記録して `true` を返し、処理済みであれば `false` を返す。
    */
   markProcessedOnce(eventId: string, ttlSeconds?: number): boolean;
+  /**
+   * 処理失敗時のリトライ受け入れ用に、指定イベント ID の重複排除マークを解除する。
+   */
+  unmarkProcessed(eventId: string): void;
 }
 
 /**
@@ -133,6 +137,10 @@ export function createCacheStore(options?: CacheStoreOptions): TypedCacheStore {
     return true;
   }
 
+  function unmarkProcessed(eventId: string): void {
+    remove(`dedup:${eventId}`);
+  }
+
   return {
     get,
     set,
@@ -141,6 +149,7 @@ export function createCacheStore(options?: CacheStoreOptions): TypedCacheStore {
     remove,
     removeAll,
     markProcessedOnce,
+    unmarkProcessed,
   };
 }
 

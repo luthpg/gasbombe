@@ -38,6 +38,7 @@ pnpm run check:knowledge
 pnpm run check:doc-sync -- --base origin/main --ci
 pnpm run tsc
 pnpm run build
+pnpm run test
 pnpm run pack:check
 ```
 
@@ -45,7 +46,6 @@ pnpm run pack:check
 
 ```bash
 pnpm run templates:verify
-pnpm run test
 ```
 
 ## 4. Windows PowerShell 5.1 での安全な Git 操作

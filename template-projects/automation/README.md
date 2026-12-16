@@ -32,7 +32,7 @@ GAS triggers belong to the Google account that created them, so other team membe
 3. Run `clearTriggerResetFlag` to ensure the flag is cleared before registering new triggers.
 4. Have the new owner run `setupTriggers`. (**Do not** run `setupTriggers` while `TRIGGER_RESET_FLAG` is still `"true"`, or the new triggers will also self-delete.)
 
-> **Note**: If the previous owner's Google account has already been deleted, their triggers are already disabled and will never fire (so self-cleaning does not run). In that case, the new owner can safely run `setupTriggers` without risking duplicate execution.
+> **Note**: If the previous owner's Google account has already been deleted, their triggers are already disabled and will never fire (so self-cleaning does not run). In that case, the new owner can run `setupTriggers` without risking duplicate execution — if `requestTriggerReset` was already executed, be sure to run `clearTriggerResetFlag` first so the new triggers do not self-clean.
 
 ## Using Clasp authentication in CI/CD workflow with `@ciderjs/clasp-auth`
 

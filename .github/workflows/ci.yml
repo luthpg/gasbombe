@@ -52,9 +52,12 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          EVENT_BEFORE: ${{ github.event.before }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
             pnpm run check:doc-sync -- --base "origin/${BASE_REF}" --ci
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$EVENT_BEFORE" ] && [ "$EVENT_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            pnpm run check:doc-sync -- --base "${EVENT_BEFORE}" --ci
           else
             pnpm run check:doc-sync -- --base "HEAD~1" --ci
           fi

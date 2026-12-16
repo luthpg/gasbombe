@@ -242,6 +242,7 @@ function inspectFile(filePath: string, errors: RefError[]): void {
 
   let inFence = false;
   let fenceChar = "";
+  let fenceLength = 0;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? "";
@@ -250,12 +251,19 @@ function inspectFile(filePath: string, errors: RefError[]): void {
     const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
     if (fenceMatch?.[1]) {
       const marker = fenceMatch[1][0] ?? "";
+      const length = fenceMatch[1].length;
       if (!inFence) {
         inFence = true;
         fenceChar = marker;
-      } else if (marker === fenceChar) {
+        fenceLength = length;
+      } else if (
+        marker === fenceChar &&
+        length >= fenceLength &&
+        /^\s*(`{3,}|~{3,})\s*$/.test(line)
+      ) {
         inFence = false;
         fenceChar = "";
+        fenceLength = 0;
       }
       continue;
     }

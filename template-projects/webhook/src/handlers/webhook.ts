@@ -127,7 +127,14 @@ function processLineEvents(
         continue;
       }
 
-      processWebhookPayload(rawEvent);
+      try {
+        processWebhookPayload(rawEvent);
+      } catch (err) {
+        if (eventId != null) {
+          scriptCache.unmarkProcessed(eventId);
+        }
+        throw err;
+      }
       processedEvents += 1;
     }
 
@@ -221,7 +228,14 @@ export function handleWebhookEvent(
       } satisfies WebhookProcessResult;
     }
 
-    return processWebhookPayload(payload);
+    try {
+      return processWebhookPayload(payload);
+    } catch (err) {
+      if (dedupEventId != null) {
+        scriptCache.unmarkProcessed(dedupEventId);
+      }
+      throw err;
+    }
   }, lockTimeoutMs);
 
   return okJson(result);
