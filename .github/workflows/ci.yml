@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -42,6 +44,20 @@ jobs:
 
       - name: Lint & Format Check (Markdownlint)
         run: pnpm run lint:md
+
+      - name: Knowledge Ref Check
+        run: pnpm run check:knowledge
+
+      - name: Doc-Sync Check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
+            pnpm run check:doc-sync -- --base "origin/${BASE_REF}" --ci
+          else
+            pnpm run check:doc-sync -- --base "HEAD~1" --ci
+          fi
 
       - name: Type Check
         run: pnpm run tsc

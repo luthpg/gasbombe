@@ -122,6 +122,8 @@ tests/
 types/
 scripts/
 template-projects/
+AGENTS.md
+.ai/
 .agents/
 .docs/
 .local/

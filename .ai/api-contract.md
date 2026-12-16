@@ -1,0 +1,83 @@
+# Public API & CLI Contract
+
+`@ciderjs/gasbombe` の外部公開インターフェース契約。変更時は [`README.md`](../README.md)・[`README.ja.md`](../README.ja.md) および [`tests/index.spec.ts`](../tests/index.spec.ts) と必ず同期する。
+
+## 1. パッケージエントリポイント（`package.json`）
+
+- **Programmatic API (`"."`)**:
+  - ESM: `./dist/index.mjs`（型: `./dist/index.d.mts`）
+  - CJS: `./dist/index.cjs`（型: `./dist/index.d.cts`）
+  - フォールバック型: `dist/index.d.ts`
+- **CLI Binary (`bin.gasbombe`)**: `dist/cli.cjs`（`npx @ciderjs/gasbombe` / `pnpm dlx @ciderjs/gasbombe`）
+- **最小 Node.js バージョン**: `>=22`
+
+## 2. 公開型定義（[`types/index.ts`](../types/index.ts) / [`src/index.ts`](../src/index.ts) から再エクスポート）
+
+```ts
+export type PackageManager = "npm" | "pnpm" | "yarn";
+export type TemplateType =
+  | "server-ts"
+  | "server-js"
+  | "server-ciderjs"
+  | "webhook"
+  | "automation"
+  | "react"
+  | "react-ciderjs"
+  | "vue"
+  | "vue-ciderjs"
+  | "html-js";
+export type ClaspOption = "create" | "list" | "input" | "skip";
+
+export interface ProjectOptions {
+  projectName: string;
+  packageManager: PackageManager;
+  templateType: TemplateType;
+  clasp: ClaspOption;
+  claspProjectId?: string | undefined;
+  install: boolean;
+  git?: boolean;
+}
+```
+
+## 3. 公開関数・定数（[`src/index.ts`](../src/index.ts)）
+
+| シンボル | シグネチャ | 契約・副作用 |
+| :--- | :--- | :--- |
+| `generateProject` | `(options: ProjectOptions) => Promise<void>` | `dist/templates/common` + `dist/templates/<templateType>` を EJS 展開し、`.clasp.json` 設定・依存インストール・`git init`（既定 `git = true`）を実行。既存ディレクトリ衝突時は `process.exit(1)`、`"."` 確認キャンセル時は `process.exit(0)` |
+| `DEFAULT_CLASP_CONFIG` | `{ $schema, scriptId, rootDir: "dist" }` | `.clasp.json` フォールバック用の既定 JSON テンプレート |
+| `fallbackClaspJson` | `(outputDir: string, existingClaspJson: Record<string, unknown> \| null) => Promise<void>` | `clasp` 連携失敗時に既存 `.clasp.json` を尊重しつつ `DEFAULT_CLASP_CONFIG` で補完書き出し |
+| `runCommand` | `(command: string, args: string[], cwd: string, capture?: boolean) => Promise<string>` | 子プロセスを実行。Windows では `shell: true`、終了コード非 0 で `Error` を reject |
+| `isWindows` | `() => boolean` | `process.platform === "win32"` を返す |
+
+## 4. EJS テンプレート変数契約（`generateProject` 内部 → テンプレート）
+
+テンプレート（`template-projects/**` および `template-projects/ai-files/**`）が依存する変数。名称変更・削除は破壊的変更となる。
+
+| 変数 | 型 | 算出元 |
+| :--- | :--- | :--- |
+| `projectName` | `string` | `options.projectName` |
+| `templateType` | `TemplateType` | `options.templateType` |
+| `packageManager` | `PackageManager` | `options.packageManager` |
+| `biomeVersion` | `string` | `dist/catalog.json["@biomejs/biome"]` から `^` を除去（フォールバック `"2.0.0"`） |
+| `isServerOnly` | `boolean` | `server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation` |
+| `isCiderjs` | `boolean` | `server-ciderjs`, `webhook`, `automation`, `react-ciderjs`, `vue-ciderjs` |
+
+## 5. CLI オプション契約（[`src/cli.ts`](../src/cli.ts)）
+
+| オプション | 引数 / 既定値 | 挙動 |
+| :--- | :--- | :--- |
+| `-v, --version` | — | `package.json` の `version` を表示 |
+| `-n, --name [projectName]` | `""` | `"."` または `/^(?!.*\.\.)[a-zA-Z0-9_-]+$/`（`/`・`\` 不可）。未指定時は対話入力 |
+| `-p, --pkg [packageManager]` | `""` | `npm \| pnpm \| yarn`。`--skipInstall` かつ `clasp` が `create`/`list` 以外なら対話省略し `"npm"` 扱い |
+| `-t, --template [templateType]` | `""` | 10 種の `TemplateType`。不正値は `Error("Invalid project template")` |
+| `-c, --clasp [claspSetupCommand]` | `""` | `create \| list \| input \| skip`。`input` 時は追加で Script ID を対話入力 |
+| `--skipInstall` | `false` | `generateProject` の `install` を `false` にする |
+| `-g, --git [boolean]` | `undefined` | `true`/`"true"` で初期化、`false`/`"false"` でスキップ、未指定かつ `--skipGit` なしなら対話確認（既定 `true`） |
+| `--skipGit` | `false` | Git 初期化をスキップ（`--git` より優先） |
+
+- ユーザーがプロンプトを `Ctrl+C`（`SIGINT`）で中断した場合は `process.exit(0)` で正常終了する。
+
+## 6. 非推奨・破壊的変更ポリシー
+
+- 破壊的変更（公開関数シグネチャ変更・`TemplateType` 改名・CLI オプション削除・Node.js 最小バージョン引き上げ）は事前合意の上、SemVer に沿ったバージョン更新と `README.md` / `README.ja.md` の更新を同時に行う。
+- `0.x` 期間中でも、既存ユーザーがスクリプトから呼んでいる CLI フラグや `generateProject` オプションの無断変更は避ける。
