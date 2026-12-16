@@ -148,16 +148,21 @@ export function parseFormPayload(
     typeof e?.postData?.contents === "string" &&
     e.postData.contents.trim() !== ""
   ) {
-    for (const pair of e.postData.contents.split("&")) {
-      if (pair === "") {
-        continue;
+    try {
+      for (const pair of e.postData.contents.split("&")) {
+        if (pair === "") {
+          continue;
+        }
+        const eqIndex = pair.indexOf("=");
+        const rawKey = eqIndex >= 0 ? pair.slice(0, eqIndex) : pair;
+        const rawVal = eqIndex >= 0 ? pair.slice(eqIndex + 1) : "";
+        const key = decodeURIComponent(rawKey.replace(/\+/g, " "));
+        const val = decodeURIComponent(rawVal.replace(/\+/g, " "));
+        params[key] = val;
       }
-      const eqIndex = pair.indexOf("=");
-      const rawKey = eqIndex >= 0 ? pair.slice(0, eqIndex) : pair;
-      const rawVal = eqIndex >= 0 ? pair.slice(eqIndex + 1) : "";
-      const key = decodeURIComponent(rawKey.replace(/\+/g, " "));
-      const val = decodeURIComponent(rawVal.replace(/\+/g, " "));
-      params[key] = val;
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      return { ok: false, error: `Invalid URL-encoded form body: ${detail}` };
     }
   }
 

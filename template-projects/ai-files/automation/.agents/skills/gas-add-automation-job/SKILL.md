@@ -50,11 +50,14 @@ export const APP_PROPERTIES_SCHEMA = {
 
 ```typescript
 import { appProperties } from "@/config/properties";
-import { type BatchRunResult, runBatch } from "@/lib/batch";
+import { type BatchRunResult, runBatch, runSafeJob } from "@/lib/batch";
 
 export function executeGmailCleanupJob(): BatchRunResult {
   const query = appProperties.get("GMAIL_QUERY");
-  const threads = GmailApp.search(query, 0, 50);
+  // 検索段階の例外もエラー通知フックへ届ける（runBatch と二重通知にならないよう検索のみを包む）
+  const threads = runSafeJob("gmailCleanup", () =>
+    GmailApp.search(query, 0, 50),
+  );
 
   return runBatch({
     jobName: "gmailCleanup",

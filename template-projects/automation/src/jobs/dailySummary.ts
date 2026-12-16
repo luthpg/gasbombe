@@ -1,5 +1,5 @@
 import { appProperties } from "@/config/properties";
-import { type BatchRunResult, runBatch } from "@/lib/batch";
+import { type BatchRunResult, runBatch, withScriptLock } from "@/lib/batch";
 import { deleteTriggersByHandler, registerTrigger } from "@/lib/trigger";
 
 export interface DailyBatchItem {
@@ -14,6 +14,8 @@ export interface ExecuteDailySummaryOptions {
   readonly continuationDelayMs?: number;
   /** 実行時間の上限（ミリ秒）。テストやジョブ調整用に上書き可能。 */
   readonly maxExecutionMs?: number;
+  /** ScriptLock 取得タイムアウト（ミリ秒、デフォルト: 10000ms）。 */
+  readonly lockTimeoutMs?: number;
   /** テスト容易性のための現在時刻取得関数（ミリ秒）。 */
   readonly now?: () => number;
 }
@@ -35,8 +37,9 @@ export function processDailyItem(item: DailyBatchItem): void {
 
 /**
  * カーソル保存・ワンショット継続トリガー予約に対応した日次バッチ処理の雛形。
- * タイムアウト間近で中断された場合は DAILY_BATCH_CURSOR へ再開位置を保存し、
- * 継続用ワンショットトリガー（デフォルト1分後）を自動予約します。
+ * カーソル読み取り・バッチ処理・カーソル更新／継続トリガー予約までを
+ * 単一の ScriptLock 内で一貫保護し、定時実行と継続実行が重なっても
+ * カーソルの競合や二重処理が発生しないようにしています。
  * 実運用で日次データ件数が動的に増減する場合は、数値インデックスの代わりに
  * 処理済みフラグ列や最終処理 ID でフィルタする方式へ置き換えてください。
  */
@@ -47,36 +50,46 @@ export function executeDailySummaryJob(
   const continuationHandlerName =
     options?.continuationHandlerName ?? "continueDailyBatch";
   const continuationDelayMs = options?.continuationDelayMs ?? 60_000;
-  const startCursor = appProperties.get("DAILY_BATCH_CURSOR");
-  const remainingItems = items.slice(startCursor);
+  const lockTimeoutMs = options?.lockTimeoutMs ?? 10_000;
 
-  const result = runBatch({
-    jobName: "dailySummary",
-    items: remainingItems,
-    processItem: (item) => {
-      processDailyItem(item);
+  return withScriptLock(
+    "dailySummary",
+    () => {
+      const startCursor = appProperties.get("DAILY_BATCH_CURSOR");
+      const remainingItems = items.slice(startCursor);
+
+      const result = runBatch({
+        jobName: "dailySummary",
+        items: remainingItems,
+        processItem: (item) => {
+          processDailyItem(item);
+        },
+        // 既に外側で同一 ScriptLock を保持しているため内部ロックは無効化
+        lockTimeoutMs: 0,
+        continueOnItemError: true,
+        ...(options?.maxExecutionMs !== undefined
+          ? { maxExecutionMs: options.maxExecutionMs }
+          : {}),
+        ...(options?.now !== undefined ? { now: options.now } : {}),
+      });
+
+      if (result.interruptedByTimeout) {
+        appProperties.set("DAILY_BATCH_CURSOR", startCursor + result.nextIndex);
+        registerTrigger(
+          {
+            type: "after",
+            handlerName: continuationHandlerName,
+            durationMs: continuationDelayMs,
+          },
+          { replace: true },
+        );
+      } else {
+        appProperties.remove("DAILY_BATCH_CURSOR");
+        deleteTriggersByHandler(continuationHandlerName);
+      }
+
+      return result;
     },
-    continueOnItemError: true,
-    ...(options?.maxExecutionMs !== undefined
-      ? { maxExecutionMs: options.maxExecutionMs }
-      : {}),
-    ...(options?.now !== undefined ? { now: options.now } : {}),
-  });
-
-  if (result.interruptedByTimeout) {
-    appProperties.set("DAILY_BATCH_CURSOR", startCursor + result.nextIndex);
-    registerTrigger(
-      {
-        type: "after",
-        handlerName: continuationHandlerName,
-        durationMs: continuationDelayMs,
-      },
-      { replace: true },
-    );
-  } else {
-    appProperties.remove("DAILY_BATCH_CURSOR");
-    deleteTriggersByHandler(continuationHandlerName);
-  }
-
-  return result;
+    { timeoutMs: lockTimeoutMs },
+  );
 }

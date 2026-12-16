@@ -1,7 +1,13 @@
 import { mockChain } from "@ciderjs/vitest-plugin-gas-mock";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { doGet, doPost, postBotMessage } from "@/app";
-import { routePost, verifySharedToken } from "@/lib/router";
+import { okJson } from "@/lib/http";
+import {
+  createSharedTokenMiddleware,
+  resolveRouteKey,
+  routePost,
+  verifySharedToken,
+} from "@/lib/router";
 
 describe("webhook app entrypoints", () => {
   let backingStore: Map<string, string>;
@@ -226,7 +232,78 @@ describe("webhook app entrypoints", () => {
     expect(verifySharedToken("abc", "")).toBe(false);
   });
 
-  test("postBotMessage は OUTGOING_WEBHOOK_URL へ能動投稿し、失敗時はログ出力する", () => {
+  test("resolveRouteKey は前後スラッシュを線形時間で除去する", () => {
+    const e = {
+      parameter: {},
+      pathInfo: "///chat/events///",
+    } as unknown as GoogleAppsScript.Events.DoPost;
+
+    expect(resolveRouteKey(e)).toBe("chat/events");
+  });
+
+  test("routePost は Hono/Express スタイルのミドルウェアを順次実行し、共有トークンミドルウェアで追加ルートも保護できる", () => {
+    backingStore.set("WEBHOOK_SECRET", "shared-secret");
+    const order: string[] = [];
+
+    const tracingMiddleware = (
+      _e: GoogleAppsScript.Events.DoPost,
+      next: () => GoogleAppsScript.Content.TextOutput,
+    ) => {
+      order.push("before");
+      const res = next();
+      order.push("after");
+      return res;
+    };
+
+    const unauthEvent = {
+      parameter: { action: "chat" },
+      postData: { contents: JSON.stringify({ text: "hi" }) },
+    } as unknown as GoogleAppsScript.Events.DoPost;
+
+    const rejected = JSON.parse(
+      routePost(
+        unauthEvent,
+        {
+          chat: () => {
+            order.push("handler");
+            return okJson({ handled: true });
+          },
+        },
+        undefined,
+        {
+          middlewares: [createSharedTokenMiddleware(), tracingMiddleware],
+        },
+      ).getContent(),
+    );
+    expect(rejected.ok).toBe(false);
+    expect(rejected.error.code).toBe("UNAUTHORIZED");
+    expect(order).toEqual([]);
+
+    const authEvent = {
+      parameter: { action: "chat", token: "shared-secret" },
+      postData: { contents: JSON.stringify({ text: "hi" }) },
+    } as unknown as GoogleAppsScript.Events.DoPost;
+
+    const accepted = JSON.parse(
+      routePost(
+        authEvent,
+        {
+          chat: () => {
+            order.push("handler");
+            return okJson({ handled: true });
+          },
+        },
+        undefined,
+        {
+          middlewares: [createSharedTokenMiddleware(), tracingMiddleware],
+        },
+      ).getContent(),
+    );
+    expect(accepted).toEqual({ ok: true, data: { handled: true } });
+    expect(order).toEqual(["before", "handler", "after"]);
+  });
+
+  test("postBotMessage は文字列引数と時間駆動トリガーイベント引数を区別して能動投稿する", () => {
     const fetchSpy = vi
       .fn<
         (
@@ -242,6 +319,10 @@ describe("webhook app entrypoints", () => {
         getContentText: () => "ok",
       })
       .mockReturnValueOnce({
+        getResponseCode: () => 200,
+        getContentText: () => "ok",
+      })
+      .mockReturnValueOnce({
         getResponseCode: () => 500,
         getContentText: () => "server error",
       });
@@ -252,6 +333,26 @@ describe("webhook app entrypoints", () => {
     expect(okResult.ok).toBe(true);
     expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.payload))).toEqual({
       text: "起動テスト通知",
+    });
+
+    // GAS 時間駆動トリガーから第 1 引数にイベントオブジェクトが渡された場合は既定メッセージを使う
+    const triggerEvent = {
+      year: 2026,
+      month: 12,
+      "day-of-month": 16,
+      hour: 9,
+      minute: 0,
+      second: 0,
+      "day-of-week": 3,
+      "week-of-year": 51,
+      authMode: {} as GoogleAppsScript.Script.AuthMode,
+      triggerUid: "trigger-1",
+      timezone: "Asia/Tokyo",
+    } as GoogleAppsScript.Events.TimeDriven;
+    const triggerResult = postBotMessage(triggerEvent);
+    expect(triggerResult.ok).toBe(true);
+    expect(JSON.parse(String(fetchSpy.mock.calls[1]?.[1]?.payload))).toEqual({
+      text: "Hello from GAS Bot",
     });
 
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});

@@ -15,7 +15,7 @@ description: GAS デプロイ作成・バージョン更新、デプロイメン
 | :--- | :--- | :--- | :--- |
 | コードを GAS へ反映 | `pnpm run push` | `clasp push` | `dist/` の内容を GAS プロジェクトへ転送 |
 | 初回デプロイ作成 | `pnpm run deploy` | `clasp create-deployment` | 新規デプロイメント（URL・ID）を発行 |
-| 継続的な更新 | `pnpm run update` | `clasp update-deployment $GAS_DEPLOYMENT_ID` | 既存 URL のまま最新バージョンを適用 |
+| 継続的な更新 | `pnpm run update` | `clasp update-deployment %GAS_DEPLOYMENT_ID%` | 既存 URL のまま最新バージョンを適用 |
 
 > **ポイント**: `pnpm run deploy`（`create-deployment`）は新規 ID を発行するため URL が変わります。
 > 公開済みの Web App URL を保ちたい場合は `pnpm run update`（`update-deployment`）を使用してください。

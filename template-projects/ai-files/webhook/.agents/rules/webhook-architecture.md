@@ -10,7 +10,7 @@
 - NEVER read HTTP request headers from `e` in `doPost(e)` or `doGet(e)` — GAS Web Apps do NOT expose request headers (`e.headers` does not exist).
 - NEVER assume custom HTTP status codes (400/401/500) can be returned from ContentService — GAS always responds with HTTP 200 (after 302 redirect).
 - ALWAYS return responses via `jsonResponse()`, `okJson()`, or `errorJson()` in `src/lib/http.ts` so `ContentService.MimeType.JSON` is guaranteed.
-- ALWAYS route `doGet` / `doPost` through `routeGet()` / `routePost()` in `src/lib/router.ts` to prevent uncaught exceptions from leaking GAS HTML error pages.
+- ALWAYS route `doGet` / `doPost` through `routeGet()` / `routePost()` in `src/lib/router.ts` (with `middlewares: [createSharedTokenMiddleware()]` on `doPost`) to prevent uncaught exceptions from leaking GAS HTML error pages and to enforce shared-token verification across all routes.
 - ALWAYS register new secrets/config keys in `APP_PROPERTIES_SCHEMA` (`src/config/properties.ts`) and read them via `appProperties.get(...)`.
 - ALWAYS wrap stateful writes (Spreadsheet updates, deduplication, counters) in `withScriptLock()` / `withLock()` (`src/lib/lock.ts`).
 - ALWAYS use `console.log()` / `console.warn()` / `console.error()` instead of `Logger.log()` so logs integrate cleanly with Cloud Logging (Stackdriver).
@@ -33,7 +33,7 @@
 | `src/lib/lock.ts` | `LockService` ラッパー（`withScriptLock`, `withLock`：`try/finally` で確実に解放） |
 | `src/lib/cache.ts` | `CacheService` ラッパー（`createCacheStore`, `scriptCache`：TTL クランプ・JSON 保存・`markProcessedOnce` 重複排除） |
 | `src/lib/notifier.ts` | 未捕捉例外時のチャット Webhook 通知フック（`createDefaultErrorNotifier`, `createWebhookErrorNotifier`） |
-| `src/lib/router.ts` | `doGet` / `doPost` の `?action=` / `pathInfo` 分岐、エラー捕捉・通知、共有トークン検証 |
+| `src/lib/router.ts` | `doGet` / `doPost` の `?action=` / `pathInfo` 分岐、ミドルウェア合成（`createSharedTokenMiddleware`）、エラー捕捉・通知 |
 | `src/handlers/` | ルートごとのビジネスロジック（`health.ts`, `webhook.ts` および追加ハンドラ） |
 
 ---
@@ -69,12 +69,16 @@ return okJson({ eventId: "evt_123" });
 return errorJson("INVALID_PAYLOAD", "event field is required");
 ```
 
-### (4) 応答タイムアウトとリトライ対策
+### (4) 応答タイムアウト・ロック競合への運用レベル別ガイド
 
-Slack（3秒以内）や LINE / Google Chat などの Webhook は応答遅延時にリトライを発生させます。
+Slack（3秒以内）や LINE / Google Chat などの Webhook は応答遅延時にリトライを発生させます。また GAS の `doPost` は HTTP ステータスコードを非 2xx へ変更できないため、**利用者の運用規模やスキルレベルに応じて** 以下の段階から適切な方式を選択してください。
 
-- 書き込み処理や重複排除チェックは `withScriptLock()` 内で短時間に完了させてください。
-- 外部 API 呼び出しや重い集計を伴う場合は、受信イベントをキュー（スプレッドシートや `CacheService` / `PropertiesService`）へ積んで即座に JSON 応答を返し、非同期トリガーで処理する設計を検討してください。
+- **ライト運用（個人利用・小規模チーム向け）**:
+  - 現行テンプレートのまま、`withScriptLock()` 内の処理を短く保ち、`LOCK_TIMEOUT_MS` を調整して運用します。ロック競合時は `LOCK_TIMEOUT` JSON を返しつつ `ERROR_WEBHOOK_URL` へアラート通知されるため、必要に応じて手動リカバリします。
+- **中規模運用（GAS 単体で応答速度・取りこぼし耐性を高めたい場合）**:
+  - `doPost` では重い処理や外部 API 呼び出しを行わず、受信ペイロードをスプレッドシート等へ軽量追記して即座に 200 JSON を返し、実処理は時間駆動トリガーで非同期実行する構成へ分離します。
+- **高トラフィック・欠損不可（本格本番運用向け）**:
+  - GAS Web App 単体の制約（HTTP 非 2xx 応答不可・リクエストヘッダー非公開・同時実行上限）を超える要件では、前段にプロキシ／メッセージキュー（Cloudflare Workers / Cloud Run / Cloud Tasks 等）を配置して署名検証・リトライ制御を担う構成へステップアップします。
 
 ---
 

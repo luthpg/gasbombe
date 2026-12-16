@@ -1,7 +1,9 @@
 import { handleHealthCheck } from "@/handlers/health";
 import { handleWebhookEvent } from "@/handlers/webhook";
 import { postOutgoingWebhook, type SendMessageResult } from "@/lib/messenger";
-import { routeGet, routePost } from "@/lib/router";
+import { createSharedTokenMiddleware, routeGet, routePost } from "@/lib/router";
+
+const DEFAULT_BOT_MESSAGE = "Hello from GAS Bot";
 
 /**
  * Web App GET エンドポイント（疎通確認・ステータス照会など）。
@@ -21,7 +23,8 @@ export function doGet(
 
 /**
  * Web App POST エンドポイント（Google Chat / LINE / Slack / Discord 等の Webhook 受信）。
- * `?action=webhook` またはルート未指定時にデフォルトの Webhook ハンドラを実行します。
+ * `createSharedTokenMiddleware()` を通すことで、追加した全 POST ルートにも
+ * `WEBHOOK_SECRET` 設定時の共有トークン検証が自動的に適用されます。
  */
 export function doPost(
   e: GoogleAppsScript.Events.DoPost,
@@ -32,16 +35,22 @@ export function doPost(
       webhook: handleWebhookEvent,
     },
     handleWebhookEvent,
+    {
+      middlewares: [createSharedTokenMiddleware()],
+    },
   );
 }
 
 /**
  * Bot からの能動投稿エントリーポイント（GAS エディタからの手動実行や時間駆動トリガーから呼び出し可能）。
- * ScriptProperties の `OUTGOING_WEBHOOK_URL` / `OUTGOING_WEBHOOK_FORMAT` を使用して投稿します。
- * プラットフォーム固有 API（LINE Push / Slack chat.postMessage / Discord Bot API / Google Chat スレッド投稿）を
- * 使う場合は `src/lib/messenger.ts` の各関数を呼び出してください。
+ * 時間駆動トリガーから起動された場合は GAS が第 1 引数へイベントオブジェクトを渡すため、
+ * 文字列引数と区別して既定メッセージを使用します。
  */
-export function postBotMessage(text = "Hello from GAS Bot"): SendMessageResult {
+export function postBotMessage(
+  input?: string | GoogleAppsScript.Events.TimeDriven,
+): SendMessageResult {
+  const text =
+    typeof input === "string" && input !== "" ? input : DEFAULT_BOT_MESSAGE;
   const result = postOutgoingWebhook(text);
   if (!result.ok) {
     console.error(`[webhook] Failed to post bot message: ${result.error}`);

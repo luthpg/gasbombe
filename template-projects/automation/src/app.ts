@@ -1,5 +1,6 @@
 import { executeDailySummaryJob } from "@/jobs/dailySummary";
 import { executeFormSubmitJob } from "@/jobs/formSubmit";
+import { BatchLockError } from "@/lib/batch";
 import {
   cleanupOneShotTrigger,
   deleteAllTriggers,
@@ -68,13 +69,29 @@ export function runDailyBatch() {
 /**
  * タイムアウト中断時に自動予約される継続実行用エントリーポイント（ワンショットトリガー）。
  * 自身のワンショットトリガーを掃除してから、保存済みカーソル位置よりバッチを再開します。
+ * 他ジョブが ScriptLock を保持していて `BatchLockError` で開始できなかった場合は、
+ * カーソルを維持したまま継続用トリガーを 1 件だけ再予約（`replace: true`）して再試行に備えます。
  */
 export function continueDailyBatch() {
   if (shouldSelfCleanTrigger("continueDailyBatch")) {
     return null;
   }
   cleanupOneShotTrigger("continueDailyBatch");
-  return executeDailySummaryJob();
+  try {
+    return executeDailySummaryJob();
+  } catch (err) {
+    if (err instanceof BatchLockError) {
+      registerTrigger(
+        {
+          type: "after",
+          handlerName: "continueDailyBatch",
+          durationMs: 60_000,
+        },
+        { replace: true },
+      );
+    }
+    throw err;
+  }
 }
 
 /**

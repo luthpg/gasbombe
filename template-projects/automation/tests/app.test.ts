@@ -10,15 +10,20 @@ import {
   setupTriggers,
 } from "@/app";
 import { executeDailySummaryJob } from "@/jobs/dailySummary";
+import { BatchLockError } from "@/lib/batch";
 
 describe("automation app entrypoints", () => {
   let backingStore: Map<string, string>;
   let registeredTriggers: GoogleAppsScript.Script.Trigger[];
+  let tryLock: ReturnType<typeof vi.fn>;
+  let releaseLock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     backingStore = new Map<string, string>();
     registeredTriggers = [];
+    tryLock = vi.fn().mockReturnValue(true);
+    releaseLock = vi.fn();
 
     mockChain("PropertiesService.getScriptProperties", () => ({
       getProperty: (key: string) => backingStore.get(key) ?? null,
@@ -33,8 +38,8 @@ describe("automation app entrypoints", () => {
     }));
 
     mockChain("LockService.getScriptLock", () => ({
-      tryLock: vi.fn().mockReturnValue(true),
-      releaseLock: vi.fn(),
+      tryLock,
+      releaseLock,
     }));
 
     mockChain<
@@ -109,7 +114,7 @@ describe("automation app entrypoints", () => {
     logSpy.mockRestore();
   });
 
-  test("タイムアウト中断時はカーソル保存と継続用ワンショットトリガーを予約し、continueDailyBatch で再開・完走できる", () => {
+  test("タイムアウト中断時はカーソル保存と継続用ワンショットトリガーを予約し、同じデータで残件2件を再開・完走できる", () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -130,24 +135,71 @@ describe("automation app entrypoints", () => {
     });
 
     expect(interrupted.interruptedByTimeout).toBe(true);
+    expect(interrupted.processedCount).toBe(1);
     expect(backingStore.get("DAILY_BATCH_CURSOR")).toBe("1");
     expect(
       registeredTriggers.some(
         (t) => t.getHandlerFunction() === "continueDailyBatch",
       ),
     ).toBe(true);
+    expect(tryLock).toHaveBeenCalledTimes(1);
+    expect(releaseLock).toHaveBeenCalledTimes(1);
 
-    // continueDailyBatch は自身のワンショットトリガーを掃除して再実行する
-    const resumed = continueDailyBatch();
-    expect(resumed).not.toBeNull();
+    // 同じ items に対して再開し、カーソル 1 以降の残件 2 件 (id: "2", "3") が処理されて完走すること
+    logSpy.mockClear();
+    const resumed = executeDailySummaryJob(items, {
+      maxExecutionMs: 10_000,
+    });
+    expect(resumed.interruptedByTimeout).toBe(false);
+    expect(resumed.processedCount).toBe(2);
+    expect(logSpy).toHaveBeenCalledWith("[automation] Processed item: 2 (two)");
+    expect(logSpy).toHaveBeenCalledWith(
+      "[automation] Processed item: 3 (three)",
+    );
+    expect(backingStore.has("DAILY_BATCH_CURSOR")).toBe(false);
     expect(
       registeredTriggers.some(
         (t) => t.getHandlerFunction() === "continueDailyBatch",
       ),
     ).toBe(false);
-    expect(backingStore.has("DAILY_BATCH_CURSOR")).toBe(false);
 
     warnSpy.mockRestore();
+    logSpy.mockRestore();
+  });
+
+  test("continueDailyBatch はワンショットトリガーを自己掃除し、BatchLockError 時はカーソル維持のまま 1 件だけ再予約する", () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    registeredTriggers.push({
+      getHandlerFunction: () => "continueDailyBatch",
+    } as unknown as GoogleAppsScript.Script.Trigger);
+
+    // 正常実行時は自身のワンショットトリガーを掃除して実行完了する
+    const normal = continueDailyBatch();
+    expect(normal?.processedCount).toBe(1);
+    expect(
+      registeredTriggers.some(
+        (t) => t.getHandlerFunction() === "continueDailyBatch",
+      ),
+    ).toBe(false);
+
+    // ロック取得失敗時はカーソルを保持したまま継続用トリガーを 1 件だけ再予約して再スローする
+    backingStore.set("DAILY_BATCH_CURSOR", "2");
+    registeredTriggers.push({
+      getHandlerFunction: () => "continueDailyBatch",
+    } as unknown as GoogleAppsScript.Script.Trigger);
+    tryLock.mockReturnValueOnce(false);
+
+    expect(() => continueDailyBatch()).toThrow(BatchLockError);
+    expect(backingStore.get("DAILY_BATCH_CURSOR")).toBe("2");
+    expect(
+      registeredTriggers.filter(
+        (t) => t.getHandlerFunction() === "continueDailyBatch",
+      ),
+    ).toHaveLength(1);
+
+    errorSpy.mockRestore();
     logSpy.mockRestore();
   });
 

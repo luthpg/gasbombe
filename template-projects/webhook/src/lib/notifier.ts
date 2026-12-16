@@ -9,6 +9,27 @@ export interface WebhookErrorContext {
 
 export type WebhookErrorNotifier = (context: WebhookErrorContext) => void;
 
+/** Discord Webhook `content` フィールドの最大文字数 */
+export const DISCORD_MAX_CONTENT_LENGTH = 2_000;
+
+const TRUNCATION_SUFFIX = "\n... (truncated)";
+
+/**
+ * Discord の文字数上限（2000文字）を超えるメッセージを安全に短縮する。
+ */
+export function truncateForDiscord(
+  message: string,
+  maxLength = DISCORD_MAX_CONTENT_LENGTH,
+): string {
+  if (message.length <= maxLength) {
+    return message;
+  }
+  if (maxLength <= TRUNCATION_SUFFIX.length) {
+    return message.slice(0, maxLength);
+  }
+  return `${message.slice(0, maxLength - TRUNCATION_SUFFIX.length)}${TRUNCATION_SUFFIX}`;
+}
+
 /**
  * エラー通知用の可読メッセージを生成する。
  */
@@ -37,7 +58,9 @@ export function createWebhookErrorNotifier(
   return (context: WebhookErrorContext) => {
     const message = formatWebhookErrorMessage(context);
     const body =
-      format === "content" ? { content: message } : { text: message };
+      format === "content"
+        ? { content: truncateForDiscord(message) }
+        : { text: message };
 
     const response = UrlFetchApp.fetch(webhookUrl, {
       method: "post",

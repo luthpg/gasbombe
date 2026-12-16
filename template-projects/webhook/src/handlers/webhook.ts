@@ -2,7 +2,6 @@ import { appProperties } from "@/config/properties";
 import { scriptCache } from "@/lib/cache";
 import {
   errorJson,
-  getQueryParam,
   isFormUrlEncodedPost,
   isRecord,
   jsonResponse,
@@ -11,7 +10,6 @@ import {
   parseJsonBody,
 } from "@/lib/http";
 import { withScriptLock } from "@/lib/lock";
-import { verifySharedToken } from "@/lib/router";
 
 export interface WebhookProcessResult {
   readonly received: true;
@@ -144,24 +142,22 @@ function processLineEvents(
 
 /**
  * doPost 用の汎用 Webhook ハンドラ雛形。
+ * ※ 共有トークン検証（`WEBHOOK_SECRET`）は `doPost` の `createSharedTokenMiddleware()` で一括適用されます。
  * 1. JSON またはフォーム送信（Slack Slash Command / Interactivity）のパース
- * 2. WEBHOOK_SECRET 設定時の共有トークン検証（クエリ `?token=` またはボディ `token`）
- * 3. 各プラットフォームの検証ハンドシェイク（Slack `url_verification`, LINE 空 `events`, Discord `type: 1` PING）への即時応答
- * 4. リトライ重複排除（CacheService）と Bot 自己メッセージ無限ループ防止
- * 5. LockService による排他制御付きイベント処理
+ * 2. 各プラットフォームの検証ハンドシェイク（Slack `url_verification`, LINE 空 `events`, Discord `type: 1` PING）への即時応答
+ * 3. リトライ重複排除（CacheService）と Bot 自己メッセージ無限ループ防止
+ * 4. LockService による排他制御付きイベント処理
  */
 export function handleWebhookEvent(
   e: GoogleAppsScript.Events.DoPost,
 ): GoogleAppsScript.Content.TextOutput {
   let payload: Record<string, unknown>;
-  let fallbackBodyToken: string | undefined;
 
   if (isFormUrlEncodedPost(e)) {
     const parsedForm = parseFormPayload(e);
     if (!parsedForm.ok) {
       return errorJson("INVALID_FORM", parsedForm.error);
     }
-    fallbackBodyToken = parsedForm.data.params.token;
     payload = parsedForm.data.jsonPayload ?? { ...parsedForm.data.params };
   } else {
     const parsed = parseJsonBody<unknown>(e);
@@ -175,18 +171,6 @@ export function handleWebhookEvent(
       );
     }
     payload = parsed.data;
-  }
-
-  const expectedSecret = appProperties.get("WEBHOOK_SECRET");
-  if (expectedSecret !== "") {
-    const queryToken = getQueryParam(e, "token");
-    const bodyToken =
-      typeof payload.token === "string" ? payload.token : fallbackBodyToken;
-    const providedToken = queryToken ?? bodyToken;
-
-    if (!verifySharedToken(providedToken, expectedSecret)) {
-      return errorJson("UNAUTHORIZED", "Invalid webhook token.");
-    }
   }
 
   // Slack Events API の URL 検証チャレンジ即時応答

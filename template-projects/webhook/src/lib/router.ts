@@ -1,8 +1,16 @@
 import {
+  appProperties,
   InvalidPropertyValueError,
   MissingPropertyError,
 } from "@/config/properties";
-import { errorJson, getQueryParam } from "@/lib/http";
+import {
+  errorJson,
+  getQueryParam,
+  isFormUrlEncodedPost,
+  isRecord,
+  parseFormPayload,
+  parseJsonBody,
+} from "@/lib/http";
 import { LockTimeoutError } from "@/lib/lock";
 import {
   createDefaultErrorNotifier,
@@ -17,13 +25,48 @@ export type PostHandler = (
   e: GoogleAppsScript.Events.DoPost,
 ) => GoogleAppsScript.Content.TextOutput;
 
+export type MiddlewareNext = () => GoogleAppsScript.Content.TextOutput;
+
+export type GetMiddleware = (
+  e: GoogleAppsScript.Events.DoGet,
+  next: MiddlewareNext,
+) => GoogleAppsScript.Content.TextOutput;
+
+export type PostMiddleware = (
+  e: GoogleAppsScript.Events.DoPost,
+  next: MiddlewareNext,
+) => GoogleAppsScript.Content.TextOutput;
+
 export type RouteMap<THandler> = Readonly<Record<string, THandler>>;
 
-export interface RouteOptions {
+export interface RouteOptions<TMiddleware = never> {
   /** ルーティングに使用するクエリパラメータ名（デフォルト: "action"） */
   readonly actionParam?: string;
   /** 未捕捉例外時に呼び出されるエラー通知フック（未指定時はデフォルト通知フックを使用） */
   readonly onError?: WebhookErrorNotifier;
+  /** ハンドラ実行前に順次適用されるミドルウェア（Hono / Express スタイル） */
+  readonly middlewares?: readonly TMiddleware[];
+}
+
+export interface SharedTokenMiddlewareOptions {
+  /** クエリパラメータ名（デフォルト: "token"） */
+  readonly queryParam?: string;
+  /** 期待する共有シークレットの取得関数（デフォルト: ScriptProperties の WEBHOOK_SECRET） */
+  readonly getExpectedSecret?: () => string;
+}
+
+function trimSlashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+
+  while (start < end && value.charCodeAt(start) === 47) {
+    start += 1;
+  }
+  while (end > start && value.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+
+  return value.slice(start, end);
 }
 
 /**
@@ -40,7 +83,7 @@ export function resolveRouteKey(
 
   const rawPathInfo = e?.pathInfo;
   if (typeof rawPathInfo === "string") {
-    const normalized = rawPathInfo.replace(/^\/+|\/+$/g, "");
+    const normalized = trimSlashes(rawPathInfo);
     if (normalized !== "") {
       return normalized;
     }
@@ -72,6 +115,95 @@ export function verifySharedToken(
   }
 
   return mismatch === 0;
+}
+
+function extractPostToken(
+  e: GoogleAppsScript.Events.DoPost,
+  queryParam: string,
+): string | undefined {
+  const queryToken = getQueryParam(e, queryParam);
+  if (queryToken !== undefined) {
+    return queryToken;
+  }
+
+  if (isFormUrlEncodedPost(e)) {
+    const parsedForm = parseFormPayload(e);
+    if (!parsedForm.ok) {
+      return undefined;
+    }
+    const payloadToken = parsedForm.data.jsonPayload?.token;
+    if (typeof payloadToken === "string" && payloadToken !== "") {
+      return payloadToken;
+    }
+    const paramToken = parsedForm.data.params.token;
+    return typeof paramToken === "string" && paramToken !== ""
+      ? paramToken
+      : undefined;
+  }
+
+  const parsedJson = parseJsonBody<unknown>(e);
+  if (parsedJson.ok && isRecord(parsedJson.data)) {
+    const bodyToken = parsedJson.data.token;
+    if (typeof bodyToken === "string" && bodyToken !== "") {
+      return bodyToken;
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * `WEBHOOK_SECRET` が設定されている場合に共有トークンを検証する POST 用標準ミドルウェア。
+ * クエリ `?token=...`、フォーム `token` / `payload.token`、または JSON ボディ `token` を検証し、
+ * 不一致の場合はハンドラを実行せず `UNAUTHORIZED` JSON を返します。
+ */
+export function createSharedTokenMiddleware(
+  options?: SharedTokenMiddlewareOptions,
+): PostMiddleware {
+  const queryParam = options?.queryParam ?? "token";
+  const getExpectedSecret =
+    options?.getExpectedSecret ?? (() => appProperties.get("WEBHOOK_SECRET"));
+
+  return (e, next) => {
+    const expectedSecret = getExpectedSecret();
+    if (expectedSecret === "") {
+      return next();
+    }
+
+    const providedToken = extractPostToken(e, queryParam);
+    if (!verifySharedToken(providedToken, expectedSecret)) {
+      return errorJson("UNAUTHORIZED", "Invalid webhook token.");
+    }
+
+    return next();
+  };
+}
+
+function executeWithMiddlewares<TEvent>(
+  e: TEvent,
+  middlewares: readonly ((
+    event: TEvent,
+    next: MiddlewareNext,
+  ) => GoogleAppsScript.Content.TextOutput)[],
+  handler: (event: TEvent) => GoogleAppsScript.Content.TextOutput,
+): GoogleAppsScript.Content.TextOutput {
+  let index = -1;
+
+  const dispatch = (i: number): GoogleAppsScript.Content.TextOutput => {
+    if (i <= index) {
+      throw new Error("Middleware called next() multiple times.");
+    }
+    index = i;
+
+    const middleware = middlewares[i];
+    if (middleware == null) {
+      return handler(e);
+    }
+
+    return middleware(e, () => dispatch(i + 1));
+  };
+
+  return dispatch(0);
 }
 
 function handleRouteError(
@@ -113,13 +245,13 @@ function handleRouteError(
 }
 
 /**
- * doGet リクエストをルートマップへ安全にディスパッチする。
+ * doGet リクエストをルートマップおよびミドルウェアチェーンへ安全にディスパッチする。
  */
 export function routeGet(
   e: GoogleAppsScript.Events.DoGet,
   routes: RouteMap<GetHandler>,
   fallback?: GetHandler,
-  options?: RouteOptions,
+  options?: RouteOptions<GetMiddleware>,
 ): GoogleAppsScript.Content.TextOutput {
   const routeKey = resolveRouteKey(e, options?.actionParam);
 
@@ -136,20 +268,20 @@ export function routeGet(
       );
     }
 
-    return handler(e);
+    return executeWithMiddlewares(e, options?.middlewares ?? [], handler);
   } catch (err) {
     return handleRouteError("GET", routeKey, err, options?.onError);
   }
 }
 
 /**
- * doPost リクエストをルートマップへ安全にディスパッチする。
+ * doPost リクエストをルートマップおよびミドルウェアチェーンへ安全にディスパッチする。
  */
 export function routePost(
   e: GoogleAppsScript.Events.DoPost,
   routes: RouteMap<PostHandler>,
   fallback?: PostHandler,
-  options?: RouteOptions,
+  options?: RouteOptions<PostMiddleware>,
 ): GoogleAppsScript.Content.TextOutput {
   const routeKey = resolveRouteKey(e, options?.actionParam);
 
@@ -166,7 +298,7 @@ export function routePost(
       );
     }
 
-    return handler(e);
+    return executeWithMiddlewares(e, options?.middlewares ?? [], handler);
   } catch (err) {
     return handleRouteError("POST", routeKey, err, options?.onError);
   }

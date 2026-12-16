@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   createDefaultErrorNotifier,
   createWebhookNotifier,
+  DISCORD_MAX_CONTENT_LENGTH,
   formatErrorMessage,
 } from "@/lib/notifier";
 
@@ -65,6 +66,18 @@ describe("notifier helpers", () => {
     expect(message).toContain("2026-01-02T03:04:05.000Z");
     expect(message).toContain("Error: Sheet missing");
     expect(message).toContain('{"itemIndex":3}');
+
+    // 循環参照メタデータでも例外を投げず元エラーを保持する
+    const circular: Record<string, unknown> = { label: "loop" };
+    circular.self = circular;
+    const circularMessage = formatErrorMessage({
+      jobName: "dailySummary",
+      error: new Error("Original failure"),
+      occurredAt: new Date("2026-01-02T03:04:05.000Z"),
+      metadata: circular,
+    });
+    expect(circularMessage).toContain("Error: Original failure");
+    expect(circularMessage).toContain("[unserializable metadata]");
   });
 
   test("createWebhookNotifier は text / content 形式で POST する", () => {
@@ -105,6 +118,19 @@ describe("notifier helpers", () => {
       String(fetchSpy.mock.calls[1]?.[1]?.payload),
     );
     expect(typeof discordPayload.content).toBe("string");
+
+    discordNotifier({
+      jobName: "sync",
+      error: "x".repeat(2_500),
+      occurredAt: new Date("2026-01-01T00:00:00.000Z"),
+    });
+    const truncatedPayload = JSON.parse(
+      String(fetchSpy.mock.calls[2]?.[1]?.payload),
+    );
+    expect(truncatedPayload.content.length).toBeLessThanOrEqual(
+      DISCORD_MAX_CONTENT_LENGTH,
+    );
+    expect(truncatedPayload.content).toContain("... (truncated)");
   });
 
   test("createDefaultErrorNotifier は Webhook 未設定時はログのみ出力し、送信失敗時も例外を漏らさない", () => {

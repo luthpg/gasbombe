@@ -211,6 +211,14 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
   describe("テンプレート固有の .agents ルール・スキル配置検証", () => {
     const distTemplatesDir = path.resolve(ROOT_DIR, "dist", "templates");
 
+    beforeAll(async () => {
+      try {
+        await fs.access(path.resolve(distTemplatesDir, "common"));
+      } catch {
+        await execAsync("pnpm run generate", EXEC_OPTIONS);
+      }
+    });
+
     it("webhook テンプレートに固有ルール・スキルが配置され EJS が正常に展開されること", async () => {
       const webhookRule = await fs.readFile(
         path.resolve(
@@ -254,8 +262,10 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
         "gas-add-webhook-handler",
       );
       const renderedGuide = ejs.render(agentsGuide, ejsData);
-      expect(renderedGuide).toContain("webhook-architecture.md");
-      expect(renderedGuide).toContain("gas-add-webhook-handler/SKILL.md");
+      expect(renderedGuide).toContain("(rules/webhook-architecture.md)");
+      expect(renderedGuide).toContain(
+        "(skills/gas-add-webhook-handler/SKILL.md)",
+      );
       expect(renderedGuide).toContain("@ciderjs/vitest-plugin-gas-mock");
     });
 
@@ -302,8 +312,10 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
         "gas-add-automation-job",
       );
       const renderedGuide = ejs.render(agentsGuide, ejsData);
-      expect(renderedGuide).toContain("automation-architecture.md");
-      expect(renderedGuide).toContain("gas-add-automation-job/SKILL.md");
+      expect(renderedGuide).toContain("(rules/automation-architecture.md)");
+      expect(renderedGuide).toContain(
+        "(skills/gas-add-automation-job/SKILL.md)",
+      );
       expect(renderedGuide).toContain("@ciderjs/clasp-auth");
     });
   });

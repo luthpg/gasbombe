@@ -9,8 +9,38 @@ export interface ErrorNotificationContext {
 
 export type ErrorNotifier = (context: ErrorNotificationContext) => void;
 
+/** Discord Webhook `content` フィールドの最大文字数 */
+export const DISCORD_MAX_CONTENT_LENGTH = 2_000;
+
+const TRUNCATION_SUFFIX = "\n... (truncated)";
+
+/**
+ * Discord の文字数上限（2000文字）を超えるメッセージを安全に短縮する。
+ */
+export function truncateForDiscord(
+  message: string,
+  maxLength = DISCORD_MAX_CONTENT_LENGTH,
+): string {
+  if (message.length <= maxLength) {
+    return message;
+  }
+  if (maxLength <= TRUNCATION_SUFFIX.length) {
+    return message.slice(0, maxLength);
+  }
+  return `${message.slice(0, maxLength - TRUNCATION_SUFFIX.length)}${TRUNCATION_SUFFIX}`;
+}
+
+function serializeMetadata(metadata: Record<string, unknown>): string {
+  try {
+    return JSON.stringify(metadata);
+  } catch {
+    return "[unserializable metadata]";
+  }
+}
+
 /**
  * エラー通知用の可読メッセージを生成する。
+ * メタデータに循環参照等が含まれていても例外を送出せず、元エラー情報を維持します。
  */
 export function formatErrorMessage(context: ErrorNotificationContext): string {
   const errorText =
@@ -25,7 +55,7 @@ export function formatErrorMessage(context: ErrorNotificationContext): string {
   ];
 
   if (context.metadata != null && Object.keys(context.metadata).length > 0) {
-    lines.push(`Metadata: ${JSON.stringify(context.metadata)}`);
+    lines.push(`Metadata: ${serializeMetadata(context.metadata)}`);
   }
 
   return lines.join("\n");
@@ -41,7 +71,9 @@ export function createWebhookNotifier(
   return (context: ErrorNotificationContext) => {
     const message = formatErrorMessage(context);
     const body =
-      format === "content" ? { content: message } : { text: message };
+      format === "content"
+        ? { content: truncateForDiscord(message) }
+        : { text: message };
 
     const response = UrlFetchApp.fetch(webhookUrl, {
       method: "post",

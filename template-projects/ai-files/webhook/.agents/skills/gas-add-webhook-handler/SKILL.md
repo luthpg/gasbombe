@@ -45,8 +45,9 @@ export const APP_PROPERTIES_SCHEMA = {
 
 ```typescript
 import { appProperties } from "@/config/properties";
-import { errorJson, isRecord, jsonResponse, parseJsonBody } from "@/lib/http";
+import { errorJson, isRecord, parseJsonBody } from "@/lib/http";
 import { withScriptLock } from "@/lib/lock";
+import { createGoogleChatReply } from "@/lib/messenger";
 
 export function handleGoogleChat(
   e: GoogleAppsScript.Events.DoPost,
@@ -56,20 +57,22 @@ export function handleGoogleChat(
     return errorJson("INVALID_PAYLOAD", "Expected a JSON object.");
   }
 
+  // TypeScript の制御フロー解析はクロージャ内でプロパティの型絞り込みを引き継がないため、ローカル変数へ束縛する
+  const data = parsed.data;
   const lockTimeoutMs = appProperties.get("LOCK_TIMEOUT_MS");
   const replyText = withScriptLock(() => {
-    const message = isRecord(parsed.data.message) ? parsed.data.message : null;
+    const message = isRecord(data.message) ? data.message : null;
     const text = typeof message?.text === "string" ? message.text : "";
     return `Received: ${text}`;
   }, lockTimeoutMs);
 
-  return jsonResponse({ text: replyText });
+  return createGoogleChatReply({ text: replyText });
 }
 ```
 
 ### Step 3: ルーターへ登録 (`src/app.ts`)
 
-`src/app.ts` の `routePost`（または `routeGet`）マップへハンドラを登録します。
+`src/app.ts` の `routePost`（または `routeGet`）マップへハンドラを登録します。`doPost` では `middlewares: [createSharedTokenMiddleware()]` が設定されているため、追加したルートにも `WEBHOOK_SECRET` による共有トークン検証が自動適用されます（ログ計測などのカスタムミドルウェアも同じ配列へ追加できます）。
 
 ```typescript
 export function doPost(
@@ -82,6 +85,9 @@ export function doPost(
       chat: handleGoogleChat,
     },
     handleWebhookEvent,
+    {
+      middlewares: [createSharedTokenMiddleware()],
+    },
   );
 }
 ```

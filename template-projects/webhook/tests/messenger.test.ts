@@ -119,6 +119,16 @@ describe("messenger (能動投稿・返信クライアント)", () => {
         text: "日次レポートです",
         thread: { threadKey: "daily-2026-12-15" },
       });
+
+      const strictResult = postToGoogleChat({
+        text: "既存スレッド厳格返信",
+        threadKey: "daily-2026-12-15",
+        replyFallbackToNewThread: false,
+      });
+      expect(strictResult.ok).toBe(true);
+      expect(fetchSpy.mock.calls[1]?.[0]).toBe(
+        "https://chat.googleapis.com/v1/spaces/AAA/messages?key=k&token=t&messageReplyOption=REPLY_MESSAGE_OR_FAIL",
+      );
     });
 
     test("Cards v2 のみ指定して投稿でき、空投稿はバリデーションエラーになる", () => {
@@ -211,9 +221,16 @@ describe("messenger (能動投稿・返信クライアント)", () => {
 
   describe("Slack 能動投稿 (Incoming Webhook / response_url / chat.postMessage)", () => {
     test("postToSlackWebhook が blocks と response_type を送信できる", () => {
+      const blocks = [
+        {
+          type: "section",
+          text: { type: "mrkdwn", text: "*処理が完了しました*" },
+        },
+      ];
       const result = postToSlackWebhook({
         webhookUrl: "https://hooks.slack.com/actions/T000/111/xxx",
         text: "処理が完了しました",
+        blocks,
         responseType: "in_channel",
         threadTs: "1700000000.000100",
       });
@@ -221,6 +238,7 @@ describe("messenger (能動投稿・返信クライアント)", () => {
       expect(result.ok).toBe(true);
       expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.payload))).toEqual({
         text: "処理が完了しました",
+        blocks,
         response_type: "in_channel",
         thread_ts: "1700000000.000100",
       });

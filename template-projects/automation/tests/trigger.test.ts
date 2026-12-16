@@ -7,8 +7,10 @@ import {
   disableTriggerResetFlag,
   enableTriggerResetFlag,
   hasTrigger,
+  MAX_TRIGGERS_PER_USER_PER_SCRIPT,
   registerTrigger,
   shouldSelfCleanTrigger,
+  TriggerLimitError,
 } from "@/lib/trigger";
 
 function createFakeTrigger(handlerName: string) {
@@ -147,7 +149,9 @@ describe("trigger helpers", () => {
     expect(registeredTriggers).toHaveLength(1);
   });
 
-  test("不正な時間パラメータは RangeError を投げる", () => {
+  test("不正な時間パラメータは RangeError を投げ、replace: true でも既存トリガーを保持する", () => {
+    registeredTriggers.push(createFakeTrigger("continueDailyBatch"));
+
     expect(() =>
       registerTrigger({
         type: "everyDays",
@@ -155,6 +159,53 @@ describe("trigger helpers", () => {
         atHour: 25,
       }),
     ).toThrow(RangeError);
+
+    expect(() =>
+      registerTrigger(
+        {
+          type: "after",
+          handlerName: "continueDailyBatch",
+          durationMs: 0,
+        },
+        { replace: true },
+      ),
+    ).toThrow(RangeError);
+    expect(hasTrigger("continueDailyBatch")).toBe(true);
+    expect(registeredTriggers).toHaveLength(1);
+  });
+
+  test("GAS の同時トリガー上限（20個）到達時は TriggerLimitError を投げ、replace: true の置換は枠内なら成功する", () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    for (let i = 0; i < MAX_TRIGGERS_PER_USER_PER_SCRIPT; i++) {
+      registeredTriggers.push(createFakeTrigger(`job_${i}`));
+    }
+
+    expect(() =>
+      registerTrigger({
+        type: "everyDays",
+        handlerName: "newJob",
+        atHour: 9,
+      }),
+    ).toThrow(TriggerLimitError);
+
+    // 既存トリガーの replace: true は削除後に空き枠ができるため成功する
+    const replaced = registerTrigger(
+      {
+        type: "everyDays",
+        handlerName: "job_0",
+        atHour: 10,
+      },
+      { replace: true },
+    );
+    expect(replaced).toEqual({
+      status: "replaced",
+      handlerName: "job_0",
+      removedCount: 1,
+    });
+    expect(registeredTriggers).toHaveLength(MAX_TRIGGERS_PER_USER_PER_SCRIPT);
+    expect(warnSpy).toHaveBeenCalled();
+    warnSpy.mockRestore();
   });
 
   test("イベントトリガー（spreadsheetOnFormSubmit / formOnSubmit）を登録できる", () => {
@@ -211,7 +262,7 @@ describe("trigger helpers", () => {
     ).toThrow(RangeError);
   });
 
-  test("shouldSelfCleanTrigger は TRIGGER_RESET_FLAG=true 時に自身のトリガーを削除してフラグを消す", () => {
+  test("shouldSelfCleanTrigger は既定で共有フラグを維持し、autoClearFlag: true 時のみ自動解除する", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     registeredTriggers.push(createFakeTrigger("runDailyBatch"));
 
@@ -222,8 +273,17 @@ describe("trigger helpers", () => {
     disableTriggerResetFlag();
     expect(backingStore.has("TRIGGER_RESET_FLAG")).toBe(false);
 
+    // 既定動作: 複数所有者・複数トリガー環境での取りこぼしを防ぐため共有フラグは保持する
     enableTriggerResetFlag();
     expect(shouldSelfCleanTrigger("runDailyBatch")).toBe(true);
+    expect(registeredTriggers).toHaveLength(0);
+    expect(backingStore.get("TRIGGER_RESET_FLAG")).toBe("true");
+
+    // 単一トリガー・単一所有者運用向け: autoClearFlag: true で即解除
+    registeredTriggers.push(createFakeTrigger("runSingleTask"));
+    expect(
+      shouldSelfCleanTrigger("runSingleTask", { autoClearFlag: true }),
+    ).toBe(true);
     expect(registeredTriggers).toHaveLength(0);
     expect(backingStore.has("TRIGGER_RESET_FLAG")).toBe(false);
     warnSpy.mockRestore();

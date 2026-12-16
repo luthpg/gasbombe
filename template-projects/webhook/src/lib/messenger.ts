@@ -171,13 +171,11 @@ export function postToGoogleChat(
   }
   if (options.threadKey != null && options.threadKey !== "") {
     payload.thread = { threadKey: options.threadKey };
-    if (options.replyFallbackToNewThread !== false) {
-      url = appendQueryParam(
-        url,
-        "messageReplyOption",
-        "REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD",
-      );
-    }
+    const replyOption =
+      options.replyFallbackToNewThread === false
+        ? "REPLY_MESSAGE_OR_FAIL"
+        : "REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD";
+    url = appendQueryParam(url, "messageReplyOption", replyOption);
   }
 
   return postJson(url, payload);

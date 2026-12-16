@@ -106,17 +106,30 @@ describe("http helpers", () => {
       parameter: {},
       postData: {
         type: "application/x-www-form-urlencoded",
-        contents: "command=%2Fping&text=hello+gas",
+        contents: "command=%2Fping&text=hello+gas+100%25",
       },
     } as unknown as GoogleAppsScript.Events.DoPost;
 
     expect(parseFormPayload(fallbackRawEvent)).toEqual({
       ok: true,
       data: {
-        params: { command: "/ping", text: "hello gas" },
+        params: { command: "/ping", text: "hello gas 100%" },
         jsonPayload: null,
       },
     });
+
+    const malformedPercentEvent = {
+      parameter: {},
+      postData: {
+        type: "application/x-www-form-urlencoded",
+        contents: "text=%",
+      },
+    } as unknown as GoogleAppsScript.Events.DoPost;
+    const malformedResult = parseFormPayload(malformedPercentEvent);
+    expect(malformedResult.ok).toBe(false);
+    if (!malformedResult.ok) {
+      expect(malformedResult.error).toContain("Invalid URL-encoded form body");
+    }
 
     const brokenPayloadEvent = {
       parameter: { payload: "{broken" },

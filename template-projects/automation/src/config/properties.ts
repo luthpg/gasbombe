@@ -7,11 +7,17 @@ export interface RequiredPropertyDef<T = string> {
   readonly parse?: (raw: string) => T;
 }
 
-export interface OptionalWithDefaultPropertyDef<T = string> {
-  readonly required?: false;
-  readonly defaultValue: T;
-  readonly parse?: (raw: string) => T;
-}
+export type OptionalWithDefaultPropertyDef<T = string> =
+  | {
+      readonly required?: false;
+      readonly defaultValue: string;
+      readonly parse?: (raw: string) => string;
+    }
+  | {
+      readonly required?: false;
+      readonly defaultValue: T;
+      readonly parse: (raw: string) => T;
+    };
 
 export interface OptionalPropertyDef<T = string> {
   readonly required?: false;
