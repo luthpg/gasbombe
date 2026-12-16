@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 
 type Severity = "REQUIRED" | "RECOMMENDED" | "CHECK_IF_SPEC_CHANGED";
 
@@ -251,7 +253,10 @@ function main(): void {
       continue;
     }
 
-    const updatedDocs = rule.docs.filter((doc) => changedSet.has(doc));
+    const updatedDocs = rule.docs.filter(
+      (doc) =>
+        changedSet.has(doc) && fs.existsSync(path.join(process.cwd(), doc)),
+    );
     if (updatedDocs.length > 0) {
       console.log(
         `  ✅ [${rule.severity}] ${rule.id}: synced via ${updatedDocs.join(", ")}`,

@@ -82,7 +82,7 @@ export function runDailyBatch() {
 1. `requestTriggerReset()` を実行して `TRIGGER_RESET_FLAG=true` をセットする。
 2. 旧担当者のトリガーが次回発火で自己削除されたことを実行ログで確認する。
 3. `clearTriggerResetFlag()` で共有フラグを明示解除する（`ScriptApp.getProjectTriggers()` は実行者所有分しか返さないため、複数トリガー／複数所有者環境での取りこぼしを防ぐ目的で既定では自動解除されません。単一トリガー・単一所有者運用で即解除したい場合のみ `shouldSelfCleanTrigger(name, { autoClearFlag: true })` を指定してください）。
-4. 新担当者が `setupTriggers()` を実行する（`TRIGGER_RESET_FLAG=true` のまま `setupTriggers()` を実行すると新トリガーも自爆するため注意。また、前任者の個人 Gmail 等を対象とするジョブを引き継ぐ場合は、必要に応じて `DAILY_BATCH_CURSOR` も削除してから開始してください）。
+4. 新担当者が `setupTriggers()` を実行する（`TRIGGER_RESET_FLAG=true` のまま `setupTriggers()` を実行すると新トリガーも自爆するため注意）。新担当者が別のデータ集合を処理する場合（前任者の個人 Gmail 等を対象とするジョブを含む）は、開始前に `DAILY_BATCH_CURSOR` を削除してください。同じデータ集合の中断処理を再開する場合は、カーソルを保持してください。
 
 > **補足（前任者アカウントが既に完全削除済みの場合）**: 削除済みアカウントのトリガーは無効化されており起動自体しないため、セルフクリーニングは発火しません。管理画面上に無効設定が残るだけで二重稼働は起きないため、新担当者が `setupTriggers()` を実行して移行できます（すでに手順 1 の `requestTriggerReset()` を実行していた場合は、必ず先に `clearTriggerResetFlag()` でフラグを解除してから `setupTriggers()` を実行してください）。
 

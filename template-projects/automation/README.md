@@ -31,6 +31,8 @@ GAS triggers belong to the Google account that created them, so other team membe
 2. Wait for the previous owner's triggers to fire once and self-delete (confirm in execution logs).
 3. Run `clearTriggerResetFlag` to ensure the flag is cleared before registering new triggers.
 4. Have the new owner run `setupTriggers`. (**Do not** run `setupTriggers` while `TRIGGER_RESET_FLAG` is still `"true"`, or the new triggers will also self-delete.)
+5. If the previous owner manually created a form submission trigger (`onFormSubmit`), recreate it in the Apps Script editor after `clearTriggerResetFlag` (`setupTriggers` only registers `runDailyBatch`; do not create it while `TRIGGER_RESET_FLAG` is `"true"`).
+6. If the new owner processes a different dataset (for example, personal Gmail), delete `DAILY_BATCH_CURSOR` before starting. If you want to resume an interrupted batch on the same dataset immediately instead of waiting for the next scheduled run, run `continueDailyBatch` once manually (it exits with 0 items processed if no cursor exists).
 
 > **Note**: If the previous owner's Google account has already been deleted, their triggers are already disabled and will never fire (so self-cleaning does not run). In that case, the new owner can run `setupTriggers` without risking duplicate execution — if `requestTriggerReset` was already executed, be sure to run `clearTriggerResetFlag` first so the new triggers do not self-clean.
 
