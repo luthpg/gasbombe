@@ -8,6 +8,9 @@
   - ESM: `./dist/index.mjs`（型: `./dist/index.d.mts`）
   - CJS: `./dist/index.cjs`（型: `./dist/index.d.cts`）
   - フォールバック型: `dist/index.d.ts`
+- **CLI Subpath (`"./cli"`)**:
+  - ESM: `./dist/cli.mjs`（型: `./dist/cli.d.mts`）
+  - CJS: `./dist/cli.cjs`（型: `./dist/cli.d.cts`）— `create-gasbombe` ラッパーからの呼び出し用
 - **CLI Binary (`bin.gasbombe`)**: `dist/cli.cjs`（`npx @ciderjs/gasbombe` / `pnpm dlx @ciderjs/gasbombe`）
 - **最小 Node.js バージョン**: `>=22`
 

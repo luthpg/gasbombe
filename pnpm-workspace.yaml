@@ -1,5 +1,6 @@
 packages:
   - template-projects/*
+  - packages/*
   - .
 
 allowBuilds:

@@ -17,7 +17,16 @@
         "default": "./dist/index.cjs"
       }
     },
-    "./cli": "./dist/cli.cjs"
+    "./cli": {
+      "import": {
+        "types": "./dist/cli.d.mts",
+        "default": "./dist/cli.mjs"
+      },
+      "require": {
+        "types": "./dist/cli.d.cts",
+        "default": "./dist/cli.cjs"
+      }
+    }
   },
   "bin": {
     "gasbombe": "dist/cli.cjs"

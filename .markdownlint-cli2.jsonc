@@ -11,6 +11,8 @@
     ".local/**",
     "template-projects/**/node_modules/**",
     "template-projects/**/dist/**",
+    "packages/**/node_modules/**",
+    "packages/**/dist/**",
     "src/**"
   ],
   "config": {

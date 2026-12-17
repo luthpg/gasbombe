@@ -1,5 +1,7 @@
 # Webhook Bot Template (CiderJS)
 
+> [日本語文は英語文の下部にあります](#日本語)
+
 This template provides a TypeScript Google Apps Script Web App foundation tailored for Webhook bots (Google Chat, LINE Messaging API, Slack, Discord, etc.), scaffolded by [Gasbombe](https://ciderlabs.link/docs/gasbombe).
 
 ## Included Building Blocks
@@ -44,3 +46,52 @@ Configure the following keys in **Project Settings > Script Properties** as need
 ## Documentation
 
 - [Gasbombe Official Reference](https://ciderlabs.link/docs/gasbombe)
+
+---
+
+## 日本語
+
+本テンプレートは、Google Chat / LINE Messaging API / Slack / Discord などの Webhook Bot 向けに設計された TypeScript 製 Google Apps Script Web アプリ基盤です（[Gasbombe](https://ciderlabs.link/docs/gasbombe) により生成）。
+
+### 同梱コンポーネント
+
+- **`doGet` / `doPost` ルーター＆ミドルウェア** (`src/lib/router.ts`): `?action=...` または `pathInfo` によるルート分岐、Hono / Express ライクな合成可能ミドルウェア（`createSharedTokenMiddleware()`）、エラー通知フック連携つきの共通例外捕捉を提供します。
+- **マルチプラットフォーム受信＆ハンドシェイク** (`src/handlers/webhook.ts`): Google Chat（`MESSAGE` / Workspace Add-on）、LINE Messaging API（空 `events` 検証・複数イベント処理・`webhookEventId` 重複排除）、Slack（`url_verification`、`event_callback` 重複排除＋`bot_id` ループ防止、`application/x-www-form-urlencoded` 形式の Slash Commands / Interactivity）、Discord Interactions（`type: 1` PING → PONG、`type: 2` コマンド重複排除）を標準サポートします。
+- **Bot 能動投稿メッセンジャー** (`src/lib/messenger.ts`, `src/app.ts` の `postBotMessage`): Google Chat（Webhook / Cards v2 / スレッド返信）、LINE（`reply` / `push` / `broadcast`）、Slack（Incoming Webhook / `response_url` / `chat.postMessage`）、Discord（Webhook / Bot REST API）向けの投稿・返信ヘルパーを備えています。
+- **型安全な `PropertiesService`** (`src/config/properties.ts`): 必須チェック・既定値・値パーサを備えたスキーマ駆動の `ScriptProperties` ストアです。
+- **`LockService` ヘルパー** (`src/lib/lock.ts`): `finally` 内で確実に `releaseLock()` を呼ぶ `withScriptLock` / `withLock` ラッパーです。
+- **`CacheService` ヘルパー** (`src/lib/cache.ts`): プレフィックス付与・TTL 自動クランプ（`1..21600` 秒）・JSON ヘルパー・Webhook 再送重複排除用の `markProcessedOnce` を備えたキャッシュラッパーです。
+- **エラー通知フック** (`src/lib/notifier.ts`): ルート内の未捕捉エラー発生時に Slack / Google Chat（`text`）または Discord（`content`）へ任意でアラート送信します。
+- **JSON / フォーム / 外部 POST ヘルパー** (`src/lib/http.ts`): `jsonResponse`, `okJson`, `errorJson`, `parseJsonBody`, `parseFormPayload`, `postJson` を提供します。
+- **CiderJS ツールチェーン**:
+  - [@ciderjs/vitest-plugin-gas-mock](https://github.com/luthpg/vitest-plugin-gas-mock)（Vitest での GAS API モック）
+  - [rolldown](https://github.com/rolldown/rolldown)（TypeScript サーバーコードのバンドル）
+
+### スクリプトプロパティ
+
+必要に応じて **プロジェクトの設定 > スクリプト プロパティ** に以下のキーを設定してください。
+
+| キー | 必須 | 既定値 | 説明 |
+| :--- | :--- | :--- | :--- |
+| `WEBHOOK_SECRET` | いいえ | `""` | 設定時に `?token=...` または `payload.token` と照合する共有トークン（**空のままにするのはローカル／開発時のみとし、本番では必ず設定してください**） |
+| `OUTGOING_WEBHOOK_URL` | いいえ | `""` | `postBotMessage` や各プラットフォームの Webhook ヘルパーが使用する送信先 URL |
+| `OUTGOING_WEBHOOK_FORMAT` | いいえ | `"text"` | `postOutgoingWebhook` の既定ペイロード形式: `"text"`（Slack / Google Chat）または `"content"`（Discord） |
+| `LINE_CHANNEL_ACCESS_TOKEN` | いいえ | `""` | LINE Reply / Push / Broadcast API 用のチャネルアクセストークン |
+| `SLACK_BOT_TOKEN` | いいえ | `""` | Slack `chat.postMessage` 用の Bot User OAuth Token（`xoxb-...`） |
+| `DISCORD_BOT_TOKEN` | いいえ | `""` | Discord Bot REST API によるチャンネル投稿用の Bot Token |
+| `ERROR_WEBHOOK_URL` | いいえ | `""` | ルート内の未捕捉エラーを通知する任意の Incoming Webhook URL |
+| `ERROR_WEBHOOK_FORMAT` | いいえ | `"text"` | エラー通知 Webhook のペイロード形式: `"text"`（Slack / Google Chat）または `"content"`（Discord） |
+| `LOCK_TIMEOUT_MS` | いいえ | `10000` | ScriptLock 取得のタイムアウト時間（ミリ秒） |
+
+> **ヒント（`curl` による検証と 302 リダイレクト）**: GAS Web アプリは応答時に `script.googleusercontent.com` へ `302 Found` を返します。`curl` で `doPost` を検証する際は `curl -L -H "Content-Type: application/json" -d '{"type":"ping"}' "<WEB_APP_URL>"` のように実行し、**`-X POST` は付けないでください**（リダイレクト先にも `POST` が送られて HTTP 405 で失敗します）。
+
+### `@ciderjs/clasp-auth` を使った CI/CD ワークフローでの Clasp 認証
+
+1. `pnpm install` で依存関係をインストールし、生成された `pnpm-lock.yaml` をコミットします。
+2. `pnpm exec clasp login` と `gh auth login` を実行します。`.clasp.json` が対象の Apps Script プロジェクトを指しており、`rootDir` が `dist` になっていることを確認してください。
+3. プロジェクトディレクトリで `pnpm run auth repoOwner/repoName` を実行し、`CLASPRC_JSON` と `CLASP_JSON` を GitHub Actions Secrets へアップロードします。
+4. 初回の Web アプリ公開時は `pnpm run build`、`pnpm run push`、`pnpm run deploy` を順に実行し、発行された Deployment ID を `GAS_DEPLOYMENT_ID` として保存してください。以降は `pnpm run update` を使うことで同じ Webhook URL を維持したまま更新できます。
+
+### ドキュメント
+
+- [Gasbombe 公式リファレンス](https://ciderlabs.link/docs/gasbombe)

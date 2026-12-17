@@ -121,6 +121,7 @@ src/
 tests/
 types/
 scripts/
+packages/
 template-projects/
 AGENTS.md
 .ai/
