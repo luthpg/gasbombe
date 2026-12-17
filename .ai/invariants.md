@@ -1,0 +1,44 @@
+# Invariants（破壊厳禁の不変条件）
+
+本リポジトリの変更において、ユーザーの明示的な破壊的変更合意なしに破ってはならない契約と制約。
+
+## 1. Public API & SemVer 契約
+
+- `package.json` の `exports["."]`（ESM / CJS + 型定義）と `bin.gasbombe` の公開経路を維持する。
+- [`src/index.ts`](../src/index.ts) の公開関数（`generateProject`, `runCommand`, `fallbackClaspJson`, `isWindows`）・定数（`DEFAULT_CLASP_CONFIG`）・公開型（`ProjectOptions`, `TemplateType`, `PackageManager`, `ClaspOption`）の既存シグネチャを後方非互換に変更しない。
+- [`src/cli.ts`](../src/cli.ts) の既存 CLI フラグ（`-n/--name`, `-p/--pkg`, `-t/--template`, `-c/--clasp`, `--skipInstall`, `-g/--git`, `--skipGit`, `-v/--version`）の意味と既定動作を破壊しない。
+- 新しい `TemplateType` を追加するときは以下を同期更新する:
+  - [`types/index.ts`](../types/index.ts) の `TemplateType`
+  - [`src/cli.ts`](../src/cli.ts) の `-t` ヘルプ・`select` 選択肢・`templateTypes` 検証配列
+  - [`src/index.ts`](../src/index.ts) の `SERVER_ONLY_TEMPLATES` / `CIDERJS_TEMPLATES`
+  - [`scripts/copyTemplates.ts`](../scripts/copyTemplates.ts) の `TEMPLATE_AI_MAPPING`
+  - [`tests/templates.spec.ts`](../tests/templates.spec.ts) の `TEMPLATES`・`TYPECHECK_COMMANDS`
+  - [`README.md`](../README.md)・[`README.ja.md`](../README.ja.md)・[`package.json`](../package.json) ショートカット
+
+## 2. パッケージング・型整合性・Tarball クリーン性
+
+- `package.json` の `"files": ["dist", "LICENSE", "README.md", "README.ja.md"]` を公開物の SSoT とする。`.npmignore` にも開発専用ディレクトリ（`AGENTS.md`, `.ai/`, `.agents/`, `scripts/`, `tests/`, `template-projects/`）を明示して二重保護する。
+- `exports["."]` の条件は必ず `"types"` を `"default"` より先頭に置く（`import.types` → `import.default`、`require.types` → `require.default`）。
+- 公開ソース（`src/`, `types/`）では相対パスインポートのみを使用し、非標準パスエイリアス（`@/*` 等）を導入しない。
+- `scripts/knowledge/*.ts` は `tsconfig.json` で型チェック対象としつつ、`build.config.ts` の `entries` には絶対に含めない（`dist/` 汚染禁止）。
+- `devDependencies` のうち `build.config.ts` の `externals` に列挙されたパッケージ（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）のメジャーバージョンを更新したら、必ず `package.json` の `peerDependencies` レンジも拡張する。
+
+## 3. テンプレート生成パイプライン不変条件
+
+- **Vue テンプレートの TypeScript 5.x 維持**: `template-projects/vue` と `template-projects/vue-ciderjs` の `"typescript"` は `vue-tsc` 互換のため `^5.8.3` を維持し、サーバー型チェックは `"@typescript/v7"` で分離する（`pnpm -r update -L` の無条件実行禁止）。
+- **クロスプラットフォーム変数展開**: 全 10 テンプレートの `package.json` の `update` スクリプトは `cross-var` 互換のため `%GAS_DEPLOYMENT_ID%` 記法を用いる（`$GAS_DEPLOYMENT_ID` 禁止）。
+- **`.agents/AGENTS.md` の相対リンク**: ユーザー生成物向け `template-projects/ai-files/base/.agents/AGENTS.md` 内のリンクは `.agents/` 起点の相対パス（`rules/...`, `skills/...`）で統一する。
+- **クリーンな `dist/templates/` 生成**: `template-projects/` 配下に一時生成物（`src/generated/`, `types/appsscript/client.ts` 等）が残存した状態で公開用ビルドを実行しない（`.ai/pitfalls/packaging-and-types.md` 参照）。
+- **テンプレート用プレースホルダー `.env`**: テンプレート配下のダミー `.env`（`GAS_DEPLOYMENT_ID=input your deployment id`）は意図的に追跡・配布しており、誤って削除・無視しない（逆に実運用シークレットを含む `.env` は絶対にコミット・閲覧しない）。
+
+## 4. セキュリティ不変条件
+
+- CLI のプロジェクト名検証（`isValidProjectName`）で下位相対パス（例: `apps/my-app`）は許可しつつ、上位トラバーサル（`..`）と絶対パスを拒否する契約を維持する。
+- ReDoS を招く入れ子量指定子・多項式正規表現を書かない（文字列トリム等は線形時間実装を優先）。
+- 外部コマンド実行では引数配列を用いる（`scripts/knowledge/` では `execFileSync` を使用しシェル展開を避ける）。
+
+## 5. CI / リリース整合性
+
+- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) の `actions/checkout` は `fetch-depth: 0` を維持し、PR ベースブランチとの diff 検証（`check:doc-sync`）を動作させる。
+- ワークフロー変更時は `actionlint` を通過させる。
+- ルート `package.json` の `devEngines.packageManager` は Turborepo の単一メジャー制約と CI の `pnpm/action-setup` の両立を意識して維持する（`.ai/pitfalls/workflow-ci.md` 参照）。

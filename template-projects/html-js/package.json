@@ -12,7 +12,7 @@
     "test": "vitest run --coverage",
     "push": "clasp push",
     "deploy": "clasp create-deployment",
-    "update": "dotenv cross-var \"clasp update-deployment $GAS_DEPLOYMENT_ID\"",
+    "update": "dotenv cross-var \"clasp update-deployment %GAS_DEPLOYMENT_ID%\"",
     "preview:local": "vite preview",
     "preview:web": "clasp open-web-app"
   },

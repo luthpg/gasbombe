@@ -41,3 +41,19 @@ jobs:
         env:
           # Your NPM_TOKEN must be set in the repository's secrets
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Sync version and publish create-gasbombe
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const root = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const pkgPath = "packages/create-gasbombe/package.json";
+            const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+            pkg.version = root.version;
+            pkg.dependencies["@ciderjs/gasbombe"] = root.version;
+            fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+          '
+          cd packages/create-gasbombe
+          npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

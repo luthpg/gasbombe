@@ -18,7 +18,7 @@ export async function main(): Promise<void> {
     .description("Create project for GoogleAppsScript")
     .option(
       "-n, --name [projectName]",
-      'Project name what you want to generate\n* Project name must be "." or a valid folder name without path characters.',
+      'Project name or nested relative path what you want to generate\n* Must be ".", a folder name, or a nested relative path (e.g. "apps/my-app"); parent ("..") and absolute paths are not allowed.',
       "",
     )
     .option(
@@ -28,7 +28,7 @@ export async function main(): Promise<void> {
     )
     .option(
       "-t, --template [templateType]",
-      'Project template label ("server-ts" | "server-js" | "server-ciderjs" | "react" | "react-ciderjs" | "vue" | "vue-ciderjs" | "html-js")',
+      'Project template label ("server-ts" | "server-js" | "server-ciderjs" | "webhook" | "automation" | "react" | "react-ciderjs" | "vue" | "vue-ciderjs" | "html-js")',
       "",
     )
     .option(
@@ -77,15 +77,42 @@ export async function main(): Promise<void> {
 
       try {
         const isValidProjectName = (name: string): boolean => {
-          if (name === ".") {
+          const trimmed = name.trim();
+          if (trimmed === "") {
+            return false;
+          }
+          if (trimmed === "." || trimmed === "./" || trimmed === ".\\") {
             return true;
           }
-          const validProjectNameRegex = /^(?!.*\.\.)[a-zA-Z0-9_-]+$/;
-          return (
-            validProjectNameRegex.test(name) &&
-            !name.includes("/") &&
-            !name.includes("\\")
-          );
+          if (
+            trimmed.startsWith("/") ||
+            trimmed.startsWith("\\") ||
+            /^[a-zA-Z]:/.test(trimmed)
+          ) {
+            return false;
+          }
+
+          let normalized = trimmed.replaceAll("\\", "/");
+          if (normalized.startsWith("./")) {
+            normalized = normalized.slice(2);
+          }
+          if (normalized.endsWith("/")) {
+            normalized = normalized.slice(0, -1);
+          }
+          if (normalized === "") {
+            return false;
+          }
+
+          const validSegmentRegex = /^[a-zA-Z0-9_-]+$/;
+          return normalized
+            .split("/")
+            .every(
+              (segment) =>
+                segment !== "" &&
+                segment !== "." &&
+                segment !== ".." &&
+                validSegmentRegex.test(segment),
+            );
         };
 
         projectName ||= await input({
@@ -94,7 +121,7 @@ export async function main(): Promise<void> {
             if (isValidProjectName(value)) {
               return true;
             }
-            return 'Project name must be "." or a valid folder name without path characters.';
+            return 'Project name must be ".", a folder name, or a nested relative path (e.g. "apps/my-app") without ".." or absolute paths.';
           },
         });
         if (!isValidProjectName(projectName)) {
@@ -118,6 +145,18 @@ export async function main(): Promise<void> {
               name: "server-ciderjs",
               value: "server-ciderjs",
               description: "TypeScript with CiderJS (only Server-Side)",
+            },
+            {
+              name: "webhook",
+              value: "webhook",
+              description:
+                "Webhook Bot for Google Chat / LINE / Slack / Discord (CiderJS Server-Side)",
+            },
+            {
+              name: "automation",
+              value: "automation",
+              description:
+                "Scheduled Batch, Gmail & Form Trigger Automation (CiderJS Server-Side)",
             },
             {
               name: "react",
@@ -150,6 +189,8 @@ export async function main(): Promise<void> {
           "server-ts",
           "server-js",
           "server-ciderjs",
+          "webhook",
+          "automation",
           "react",
           "react-ciderjs",
           "vue",

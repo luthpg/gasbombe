@@ -82,7 +82,7 @@ await generateProject({
 export interface ProjectOptions {
   projectName: string;
   packageManager: 'npm' | 'pnpm' | 'yarn';
-  templateType: 'server-ts' | 'server-js' | 'server-ciderjs' | 'react' | 'react-ciderjs' | 'vue' | 'vue-ciderjs' | 'html-js';
+  templateType: 'server-ts' | 'server-js' | 'server-ciderjs' | 'webhook' | 'automation' | 'react' | 'react-ciderjs' | 'vue' | 'vue-ciderjs' | 'html-js';
   clasp: 'create' | 'list' | 'input' | 'skip';
   claspProjectId?: string | undefined;
   install: boolean;

@@ -1,11 +1,11 @@
 ---
 name: gas-test
-description: <%= templateType.includes('ciderjs') ? 'Vitest と @ciderjs/vitest-plugin-gas-mock を使用した GAS ロジックの単体テスト作成・実行手順' : 'Vitest を使用した GAS ロジックの単体テスト作成・実行手順' %>
+description: <%= isCiderjs ? 'Vitest と @ciderjs/vitest-plugin-gas-mock を使用した GAS ロジックの単体テスト作成・実行手順' : 'Vitest を使用した GAS ロジックの単体テスト作成・実行手順' %>
 ---
 
 # GAS テスト作成スキル (gas-test)
 
-本スキルは、<%= templateType.includes('ciderjs') ? '`@ciderjs/vitest-plugin-gas-mock` を活用して、' : '' %>Google Apps Script の API を呼び出すロジックの単体テストを安全かつ高速に作成・実行する手順書です。
+本スキルは、<%= isCiderjs ? '`@ciderjs/vitest-plugin-gas-mock` を活用して、' : '' %>Google Apps Script の API を呼び出すロジックの単体テストを安全かつ高速に作成・実行する手順書です。
 
 ---
 
@@ -14,7 +14,7 @@ description: <%= templateType.includes('ciderjs') ? 'Vitest と @ciderjs/vitest-
 ### 1. テストファイルの作成場所
 
 テストファイルは `tests/` ディレクトリ配下に `<%= templateType === 'server-js' ? '*.test.js' : '*.test.ts' %>` として配置します。
-<% if (templateType.includes('ciderjs')) { -%>
+<% if (isCiderjs) { -%>
 
 ### 2. 基本的なテスト記述
 
@@ -112,7 +112,27 @@ it('シート名を取得するテスト', () => {
 
 <% } -%>
 
-### <%= templateType.includes('ciderjs') ? '5' : '4' %>. テストの実行と検証
+<% if (templateType === 'webhook' || templateType === 'automation') { -%>
+
+### 同梱テストフェイクヘルパー (`tests/helpers/`)
+
+本テンプレートには Spreadsheet / Gmail のインメモリフェイクが同梱されています。`mockChain` と組み合わせることで、セル読み書き・行追加・未読状態・ラベル・アーカイブ操作を簡潔に検証できます。
+
+- `~/tests/helpers/fakeSheet`: `createFakeSheet`, `createFakeSpreadsheet`
+- `~/tests/helpers/fakeGmail`: `createFakeGmailMessage`, `createFakeGmailThread`
+
+```typescript
+import { mockChain } from "@ciderjs/vitest-plugin-gas-mock";
+import { createFakeSpreadsheet } from "~/tests/helpers/fakeSheet";
+
+const fakeSs = createFakeSpreadsheet({ Events: [["timestamp", "type"]] });
+mockChain("SpreadsheetApp.openById", () => fakeSs.spreadsheet);
+// 実行後は fakeSs.getSheetRows("Events") で書き込まれた行を検証可能
+```
+
+<% } -%>
+
+### <%= isCiderjs ? '5' : '4' %>. テストの実行と検証
 
 以下のコマンドを実行してテストを確認します。
 

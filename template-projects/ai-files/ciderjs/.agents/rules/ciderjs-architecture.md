@@ -20,12 +20,12 @@
 
 ## 1. サーバーサイド関数公開と `rolldown-plugin-remove-export`
 
-- **サーバー側エントリーポイント**: `<%= templateType.startsWith('server-') ? 'src/app.ts' : 'server/app.ts' %>`
+- **サーバー側エントリーポイント**: `<%= isServerOnly ? 'src/app.ts' : 'server/app.ts' %>`
 - **バンドル出力先**: `dist/app.js`
 - **ルール**:
   GAS から実行させたい関数（Web App, トリガー, RPC）は通常通り `export function ...` として定義してください。
   Rolldown ビルド時に `removeExportPlugin` が末尾の export 宣言を除去し、GAS のグローバルスコープに関数宣言を展開します。
-<% if (!templateType.startsWith('server-')) { -%>
+<% if (!isServerOnly) { -%>
 
 ---
 

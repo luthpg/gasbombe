@@ -1,0 +1,40 @@
+{
+  "name": "create-gasbombe",
+  "version": "0.6.0",
+  "description": "Scaffold a modern TypeScript & AI Agent-Ready Google Apps Script project via npm create gasbombe",
+  "type": "module",
+  "bin": {
+    "create-gasbombe": "./bin.js"
+  },
+  "files": [
+    "bin.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@ciderjs/gasbombe": "workspace:*"
+  },
+  "keywords": [
+    "create",
+    "google-apps-script",
+    "googleappsscript",
+    "gas",
+    "clasp",
+    "typescript",
+    "react",
+    "vue",
+    "vite",
+    "rolldown",
+    "ai-agent",
+    "scaffold"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luthpg/gasbombe.git",
+    "directory": "packages/create-gasbombe"
+  },
+  "homepage": "https://ciderlabs.link/docs/gasbombe",
+  "license": "MIT"
+}

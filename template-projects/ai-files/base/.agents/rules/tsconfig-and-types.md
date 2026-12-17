@@ -46,7 +46,7 @@ GAS のグローバル API（`SpreadsheetApp`, `DriveApp`, `Logger` 等）をグ
 
 ### 特に重要な注意点
 
-<% if (templateType.includes('ciderjs')) { -%>
+<% if (isCiderjs && !isServerOnly) { -%>
 
 - **`types` ディレクトリ**:
   `gasnuki` の自動生成ファイル（`types/appsscript/client.ts`）はここに出力されます。これが `include` から外れると、型推論が失われ、ビルドエラーの原因になります。

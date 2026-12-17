@@ -2,6 +2,7 @@ import { exec } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import ejs from "ejs";
 import { createServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -17,6 +18,8 @@ const TEMPLATES = [
   "server-js",
   "server-ts",
   "server-ciderjs",
+  "webhook",
+  "automation",
 ] as const;
 
 type TemplateName = (typeof TEMPLATES)[number];
@@ -38,6 +41,8 @@ const TYPECHECK_COMMANDS: Partial<Record<TemplateName, string>> = {
   "vue-ciderjs": "pnpm -C template-projects/vue-ciderjs exec vue-tsc -b",
   "server-ts": "pnpm -C template-projects/server-ts exec tsc",
   "server-ciderjs": "pnpm -C template-projects/server-ciderjs exec tsc",
+  webhook: "pnpm -C template-projects/webhook exec tsc",
+  automation: "pnpm -C template-projects/automation exec tsc",
 };
 
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -200,6 +205,118 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
         EXEC_OPTIONS,
       );
       expect(stderr).not.toContain("FAIL");
+    });
+  });
+
+  describe("テンプレート固有の .agents ルール・スキル配置検証", () => {
+    const distTemplatesDir = path.resolve(ROOT_DIR, "dist", "templates");
+
+    beforeAll(async () => {
+      try {
+        await fs.access(path.resolve(distTemplatesDir, "common"));
+      } catch {
+        await execAsync("pnpm run generate", EXEC_OPTIONS);
+      }
+    });
+
+    it("webhook テンプレートに固有ルール・スキルが配置され EJS が正常に展開されること", async () => {
+      const webhookRule = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "webhook",
+          ".agents",
+          "rules",
+          "webhook-architecture.md.ejs",
+        ),
+        "utf-8",
+      );
+      const webhookSkill = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "webhook",
+          ".agents",
+          "skills",
+          "gas-add-webhook-handler",
+          "SKILL.md.ejs",
+        ),
+        "utf-8",
+      );
+      const agentsGuide = await fs.readFile(
+        path.resolve(distTemplatesDir, "common", ".agents", "AGENTS.md.ejs"),
+        "utf-8",
+      );
+
+      const ejsData = {
+        projectName: "my-webhook-bot",
+        templateType: "webhook",
+        packageManager: "pnpm",
+        biomeVersion: "2.6.4",
+        isServerOnly: true,
+        isCiderjs: true,
+      };
+
+      expect(ejs.render(webhookRule, ejsData)).toContain(
+        "webhook-architecture",
+      );
+      expect(ejs.render(webhookSkill, ejsData)).toContain(
+        "gas-add-webhook-handler",
+      );
+      const renderedGuide = ejs.render(agentsGuide, ejsData);
+      expect(renderedGuide).toContain("(rules/webhook-architecture.md)");
+      expect(renderedGuide).toContain(
+        "(skills/gas-add-webhook-handler/SKILL.md)",
+      );
+      expect(renderedGuide).toContain("@ciderjs/vitest-plugin-gas-mock");
+    });
+
+    it("automation テンプレートに固有ルール・スキルが配置され EJS が正常に展開されること", async () => {
+      const automationRule = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "automation",
+          ".agents",
+          "rules",
+          "automation-architecture.md.ejs",
+        ),
+        "utf-8",
+      );
+      const automationSkill = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "automation",
+          ".agents",
+          "skills",
+          "gas-add-automation-job",
+          "SKILL.md.ejs",
+        ),
+        "utf-8",
+      );
+      const agentsGuide = await fs.readFile(
+        path.resolve(distTemplatesDir, "common", ".agents", "AGENTS.md.ejs"),
+        "utf-8",
+      );
+
+      const ejsData = {
+        projectName: "my-automation",
+        templateType: "automation",
+        packageManager: "pnpm",
+        biomeVersion: "2.6.4",
+        isServerOnly: true,
+        isCiderjs: true,
+      };
+
+      expect(ejs.render(automationRule, ejsData)).toContain(
+        "automation-architecture",
+      );
+      expect(ejs.render(automationSkill, ejsData)).toContain(
+        "gas-add-automation-job",
+      );
+      const renderedGuide = ejs.render(agentsGuide, ejsData);
+      expect(renderedGuide).toContain("(rules/automation-architecture.md)");
+      expect(renderedGuide).toContain(
+        "(skills/gas-add-automation-job/SKILL.md)",
+      );
+      expect(renderedGuide).toContain("@ciderjs/clasp-auth");
     });
   });
 });

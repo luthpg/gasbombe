@@ -105,6 +105,7 @@ async function copyAndRenameFilesRecursively(
       "build",
       "coverage",
       ".git",
+      ".turbo",
       "ai-files",
     ];
 
@@ -144,6 +145,8 @@ const TEMPLATE_AI_MAPPING: Record<string, string[]> = {
   "server-ts": ["server"],
   "server-js": ["server"],
   "server-ciderjs": ["server", "ciderjs"],
+  webhook: ["server", "webhook"],
+  automation: ["server", "automation"],
   react: ["spa"],
   vue: ["spa"],
   "html-js": ["spa"],
