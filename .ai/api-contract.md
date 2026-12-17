@@ -58,7 +58,7 @@ export interface ProjectOptions {
 
 | 変数 | 型 | 算出元 |
 | :--- | :--- | :--- |
-| `projectName` | `string` | `options.projectName` |
+| `projectName` | `string` | `path.basename(outputDir)` を npm パッケージ名互換へ正規化した値（例: `apps/my-bot` → `my-bot`、`.` → カレントフォルダ名） |
 | `templateType` | `TemplateType` | `options.templateType` |
 | `packageManager` | `PackageManager` | `options.packageManager` |
 | `biomeVersion` | `string` | `dist/catalog.json["@biomejs/biome"]` から `^` を除去（フォールバック `"2.0.0"`） |
@@ -70,7 +70,7 @@ export interface ProjectOptions {
 | オプション | 引数 / 既定値 | 挙動 |
 | :--- | :--- | :--- |
 | `-v, --version` | — | `package.json` の `version` を表示 |
-| `-n, --name [projectName]` | `""` | `"."` または `/^(?!.*\.\.)[a-zA-Z0-9_-]+$/`（`/`・`\` 不可）。未指定時は対話入力 |
+| `-n, --name [projectName]` | `""` | `"."`、単一フォルダ名、または下位相対パス（例: `apps/my-app`）。`..`・絶対パスは不可。未指定時は対話入力 |
 | `-p, --pkg [packageManager]` | `""` | `npm \| pnpm \| yarn`。`--skipInstall` かつ `clasp` が `create`/`list` 以外なら対話省略し `"npm"` 扱い |
 | `-t, --template [templateType]` | `""` | 10 種の `TemplateType`。不正値は `Error("Invalid project template")` |
 | `-c, --clasp [claspSetupCommand]` | `""` | `create \| list \| input \| skip`。`input` 時は追加で Script ID を対話入力 |

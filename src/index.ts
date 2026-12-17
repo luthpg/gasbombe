@@ -25,6 +25,34 @@ export function isWindows(): boolean {
   return process.platform === "win32";
 }
 
+function trimEdgeHyphens(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === "-") {
+    start++;
+  }
+  while (end > start && value[end - 1] === "-") {
+    end--;
+  }
+  return value.slice(start, end);
+}
+
+function toValidPackageName(dirName: string): string {
+  const lowered = dirName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-");
+  let start = 0;
+  while (
+    start < lowered.length &&
+    (lowered[start] === "." || lowered[start] === "_" || lowered[start] === "-")
+  ) {
+    start++;
+  }
+  const trimmed = trimEdgeHyphens(lowered.slice(start));
+  return trimmed || "gas-project";
+}
+
 /**
  * Execute child process command
  */
@@ -300,6 +328,8 @@ export async function generateProject({
   git = true,
 }: ProjectOptions): Promise<void> {
   const outputDir = path.resolve(process.cwd(), projectName);
+  const isCurrentDir = outputDir === process.cwd();
+  const packageName = toValidPackageName(path.basename(outputDir));
   const templateBaseDir = path.resolve(__dirname, "..", "dist", "templates");
   const commonTemplateDir = path.resolve(templateBaseDir, "common");
   const specificTemplateDir = path.resolve(templateBaseDir, templateType);
@@ -312,7 +342,7 @@ export async function generateProject({
     `Creating a new Project for GoogleAppsScript in ${outputDir}...`,
   );
 
-  if (projectName === ".") {
+  if (isCurrentDir) {
     try {
       const files = await fs.readdir(outputDir);
       const relevantFiles = files.filter((file) => !file.startsWith("."));
@@ -347,7 +377,7 @@ export async function generateProject({
   const isServerOnly = SERVER_ONLY_TEMPLATES.has(templateType);
   const isCiderjs = CIDERJS_TEMPLATES.has(templateType);
   const ejsData = {
-    projectName,
+    projectName: packageName,
     templateType,
     packageManager,
     biomeVersion: catalog["@biomejs/biome"]?.replace("^", "") || "2.0.0",
@@ -379,7 +409,7 @@ export async function generateProject({
 
   await handleClaspSetup(
     clasp,
-    projectName,
+    packageName,
     outputDir,
     claspProjectId,
     packageManager,
@@ -418,7 +448,7 @@ export async function generateProject({
   consola.success(`Project '${projectName}' created successfully!`);
 
   const messages: string[] = [];
-  projectName !== "." && messages.push(`  cd ${projectName}`);
+  !isCurrentDir && messages.push(`  cd ${projectName}`);
   !install && messages.push(`  ${packageManager} install`);
   !isServerOnly && messages.push(`  ${packageManager} dev`);
 

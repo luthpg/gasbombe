@@ -147,9 +147,33 @@ describe('generateProject', () => {
     await generateProject({ ...projectOptions, projectName: '.' });
 
     expect(fs.mkdir).toHaveBeenCalledWith(process.cwd(), { recursive: true });
+    expect(ejs.render).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        projectName: path.basename(process.cwd()).toLowerCase(),
+      }),
+    );
     expect(consola.info).toHaveBeenCalledWith(
       expect.stringContaining("Generating project files from template"),
     );
+  });
+
+  it('should support nested relative project paths and normalize basename for package name', async () => {
+    const nestedPath = 'apps/My_Gas-Bot';
+    const expectedOutputDir = path.resolve(process.cwd(), nestedPath);
+
+    await generateProject({ ...projectOptions, projectName: nestedPath });
+
+    expect(fs.mkdir).toHaveBeenCalledWith(expectedOutputDir, {
+      recursive: true,
+    });
+    expect(ejs.render).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        projectName: 'my_gas-bot',
+      }),
+    );
+    expect(consola.log).toHaveBeenCalledWith(`  cd ${nestedPath}`);
   });
 
   it('should create project files from templates', async () => {

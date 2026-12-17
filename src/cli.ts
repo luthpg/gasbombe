@@ -18,7 +18,7 @@ export async function main(): Promise<void> {
     .description("Create project for GoogleAppsScript")
     .option(
       "-n, --name [projectName]",
-      'Project name what you want to generate\n* Project name must be "." or a valid folder name without path characters.',
+      'Project name or nested relative path what you want to generate\n* Must be ".", a folder name, or a nested relative path (e.g. "apps/my-app"); parent ("..") and absolute paths are not allowed.',
       "",
     )
     .option(
@@ -77,15 +77,42 @@ export async function main(): Promise<void> {
 
       try {
         const isValidProjectName = (name: string): boolean => {
-          if (name === ".") {
+          const trimmed = name.trim();
+          if (trimmed === "") {
+            return false;
+          }
+          if (trimmed === "." || trimmed === "./" || trimmed === ".\\") {
             return true;
           }
-          const validProjectNameRegex = /^(?!.*\.\.)[a-zA-Z0-9_-]+$/;
-          return (
-            validProjectNameRegex.test(name) &&
-            !name.includes("/") &&
-            !name.includes("\\")
-          );
+          if (
+            trimmed.startsWith("/") ||
+            trimmed.startsWith("\\") ||
+            /^[a-zA-Z]:/.test(trimmed)
+          ) {
+            return false;
+          }
+
+          let normalized = trimmed.replaceAll("\\", "/");
+          if (normalized.startsWith("./")) {
+            normalized = normalized.slice(2);
+          }
+          if (normalized.endsWith("/")) {
+            normalized = normalized.slice(0, -1);
+          }
+          if (normalized === "") {
+            return false;
+          }
+
+          const validSegmentRegex = /^[a-zA-Z0-9_-]+$/;
+          return normalized
+            .split("/")
+            .every(
+              (segment) =>
+                segment !== "" &&
+                segment !== "." &&
+                segment !== ".." &&
+                validSegmentRegex.test(segment),
+            );
         };
 
         projectName ||= await input({
@@ -94,7 +121,7 @@ export async function main(): Promise<void> {
             if (isValidProjectName(value)) {
               return true;
             }
-            return 'Project name must be "." or a valid folder name without path characters.';
+            return 'Project name must be ".", a folder name, or a nested relative path (e.g. "apps/my-app") without ".." or absolute paths.';
           },
         });
         if (!isValidProjectName(projectName)) {
