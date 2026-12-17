@@ -10,6 +10,7 @@ This template provides a TypeScript Google Apps Script foundation for scheduled 
 - **Batch Runner & Safe Job Wrapper** (`src/lib/batch.ts`): `runBatch` with ScriptLock concurrency protection, GAS 6-minute timeout safety margin (default 4 minutes), automatic one-shot continuation (`continueDailyBatch`), and `runSafeJob` for event triggers.
 - **Error Notification Hooks** (`src/lib/notifier.ts`): Pluggable `ErrorNotifier` hook with built-in Stackdriver logging and Slack / Google Chat (`text`) / Discord (`content`) Webhook notification support.
 - **Type-Safe `PropertiesService`** (`src/config/properties.ts`): Schema-driven `ScriptProperties` access for webhook URLs, trigger reset flags, and batch resume cursors.
+- **In-Memory GAS Test Helpers** (`tests/helpers/fakeSheet.ts`, `tests/helpers/fakeGmail.ts`): Lightweight `createFakeSheet` / `createFakeSpreadsheet` and `createFakeGmailMessage` / `createFakeGmailThread` fakes ready to pair with `mockChain` in Vitest.
 - **CiderJS Toolchain**:
   - [@ciderjs/vitest-plugin-gas-mock](https://github.com/luthpg/vitest-plugin-gas-mock) for GAS API Mocking in Vitest
   - [rolldown](https://github.com/rolldown/rolldown) for bundling TypeScript server code
@@ -61,6 +62,7 @@ GAS triggers belong to the Google account that created them, so other team membe
 - **バッチランナー＆安全ジョブラッパー** (`src/lib/batch.ts`): ScriptLock による排他制御、GAS の 6 分実行制限に対する安全マージン（既定 4 分）、自動ワンショット継続（`continueDailyBatch`）を備えた `runBatch` と、イベントトリガー向けの `runSafeJob` を提供します。
 - **エラー通知フック** (`src/lib/notifier.ts`): Stackdriver（Cloud Logging）へのログ記録と、Slack / Google Chat（`text`）・Discord（`content`）への Webhook 通知に対応した差し替え可能な `ErrorNotifier` フックです。
 - **型安全な `PropertiesService`** (`src/config/properties.ts`): Webhook URL、トリガーリセットフラグ、バッチ再開カーソルをスキーマ定義ベースで安全に扱う `ScriptProperties` ストアです。
+- **インメモリ GAS テストヘルパー** (`tests/helpers/fakeSheet.ts`, `tests/helpers/fakeGmail.ts`): Vitest の `mockChain` と組み合わせて使える軽量フェイク（`createFakeSheet` / `createFakeSpreadsheet`、`createFakeGmailMessage` / `createFakeGmailThread`）を同梱しています。
 - **CiderJS ツールチェーン**:
   - [@ciderjs/vitest-plugin-gas-mock](https://github.com/luthpg/vitest-plugin-gas-mock)（Vitest での GAS API モック）
   - [rolldown](https://github.com/rolldown/rolldown)（TypeScript サーバーコードのバンドル）

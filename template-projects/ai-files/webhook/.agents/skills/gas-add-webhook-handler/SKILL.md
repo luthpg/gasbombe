@@ -95,6 +95,7 @@ export function doPost(
 ### Step 4: 単体テストを追加 (`tests/`)
 
 `@ciderjs/vitest-plugin-gas-mock` の `mockChain` を用いて `PropertiesService`, `LockService`, `ContentService` をモックし、正常系・不正 JSON・トークン不一致・ロックタイムアウトをテストします。
+Spreadsheet への記録や Gmail 連携を含むハンドラの場合は、同梱の `~/tests/helpers/fakeSheet`（`createFakeSheet`, `createFakeSpreadsheet`）および `~/tests/helpers/fakeGmail`（`createFakeGmailMessage`, `createFakeGmailThread`）を活用してください。
 
 ### Step 5: 検証とビルド
 

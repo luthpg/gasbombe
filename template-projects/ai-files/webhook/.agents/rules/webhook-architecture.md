@@ -35,6 +35,7 @@
 | `src/lib/notifier.ts` | 未捕捉例外時のチャット Webhook 通知フック（`createDefaultErrorNotifier`, `createWebhookErrorNotifier`） |
 | `src/lib/router.ts` | `doGet` / `doPost` の `?action=` / `pathInfo` 分岐、ミドルウェア合成（`createSharedTokenMiddleware`）、エラー捕捉・通知 |
 | `src/handlers/` | ルートごとのビジネスロジック（`health.ts`, `webhook.ts` および追加ハンドラ） |
+| `tests/helpers/` | Spreadsheet / Gmail のインメモリテストフェイク（`fakeSheet.ts`, `fakeGmail.ts`） |
 
 ---
 
@@ -118,7 +119,7 @@ export const APP_PROPERTIES_SCHEMA = {
 
 ---
 
-## 5. テスト時のモック指針 (`ContentService`)
+## 5. テスト時のモック指針 (`ContentService` / 同梱フェイクヘルパー)
 
 `@ciderjs/vitest-plugin-gas-mock` の `mockChain` は `PropertiesService` や `LockService` を自動補完します。`ContentService` のようにデフォルトの `GasRegistry` に含まれないサービスをモックする場合は、第 2 型引数へ `typeof ContentService.createTextOutput` を明示すると `any` を使わずに型安全にモックできます。
 
@@ -135,6 +136,8 @@ mockChain<
   return output;
 });
 ```
+
+Webhook 受信データを Spreadsheet へ記録する、あるいは Gmail を操作するハンドラをテストする場合は、同梱の `~/tests/helpers/fakeSheet`（`createFakeSheet`, `createFakeSpreadsheet`）および `~/tests/helpers/fakeGmail`（`createFakeGmailMessage`, `createFakeGmailThread`）を `mockChain` と組み合わせて使用してください。
 
 ---
 

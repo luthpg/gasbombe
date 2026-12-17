@@ -36,7 +36,7 @@ catalog:
   rolldown: 1.5.0
   rolldown-plugin-remove-export: ^0.1.4
   typescript: ^7.0.2
-  vite: ^8.4.2
+  vite: ^8.4.4
   vite-plugin-google-apps-script: ^0.4.1
   vite-plugin-singlefile: ^2.3.4
   vitest: ^5.1.2

@@ -32,6 +32,7 @@
 | `src/lib/batch.ts` | 実行時間ガード・ScriptLock 排他・エラー通知フック連携を備えたバッチランナー（`runBatch`, `runSafeJob`） |
 | `src/lib/notifier.ts` | エラー通知フック（`ErrorNotifier`, `createWebhookNotifier`, `createDefaultErrorNotifier`） |
 | `src/jobs/` | 業務ジョブ実装（`dailySummary.ts`, `formSubmit.ts` および追加ジョブ） |
+| `tests/helpers/` | Spreadsheet / Gmail のインメモリテストフェイク（`fakeSheet.ts`, `fakeGmail.ts`） |
 
 ---
 
@@ -121,7 +122,7 @@ GAS の 1 回の実行上限は **6 分** です。大量の行データや Gmai
 
 ---
 
-## 5. テスト時のモック指針 (`ScriptApp`)
+## 5. テスト時のモック指針 (`ScriptApp` / 同梱フェイクヘルパー)
 
 `@ciderjs/vitest-plugin-gas-mock` の `mockChain` で `ScriptApp` のようにデフォルトの `GasRegistry` に含まれないサービスをモックする場合は、第 2 型引数へメソッドの型を明示して型安全に記述してください。
 
@@ -130,4 +131,25 @@ mockChain<
   "ScriptApp.getProjectTriggers",
   typeof ScriptApp.getProjectTriggers
 >("ScriptApp.getProjectTriggers", () => [...registeredTriggers]);
+```
+
+Spreadsheet や Gmail を扱うジョブのテストでは、手作業でモックを組み立てず同梱のヘルパー（`~/tests/helpers/fakeSheet`, `~/tests/helpers/fakeGmail`）を `mockChain` と組み合わせて使用してください。
+
+```typescript
+import { mockChain } from "@ciderjs/vitest-plugin-gas-mock";
+import { createFakeGmailThread } from "~/tests/helpers/fakeGmail";
+import { createFakeSpreadsheet } from "~/tests/helpers/fakeSheet";
+
+const fakeSs = createFakeSpreadsheet({
+  Logs: [["id", "status"]],
+});
+mockChain("SpreadsheetApp.openById", () => fakeSs.spreadsheet);
+
+const fakeThread = createFakeGmailThread([
+  { id: "m1", subject: "Notice", body: "Hello" },
+]);
+mockChain<"GmailApp.search", typeof GmailApp.search>(
+  "GmailApp.search",
+  () => [fakeThread.thread],
+);
 ```

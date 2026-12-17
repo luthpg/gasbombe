@@ -103,6 +103,20 @@ export function runGmailCleanup() {
 ### Step 4: 単体テストを追加 (`tests/`)
 
 `@ciderjs/vitest-plugin-gas-mock` の `mockChain` を用いて対象サービス（`GmailApp`, `SpreadsheetApp`, `ScriptApp`, `PropertiesService`, `LockService`）をモックし、正常系・タイムアウト中断・エラー通知発火を検証します。
+Gmail や Spreadsheet を扱う場合は、同梱の `~/tests/helpers/fakeGmail`（`createFakeGmailMessage`, `createFakeGmailThread`）や `~/tests/helpers/fakeSheet`（`createFakeSheet`, `createFakeSpreadsheet`）を利用してください。
+
+```typescript
+import { mockChain } from "@ciderjs/vitest-plugin-gas-mock";
+import { createFakeGmailThread } from "~/tests/helpers/fakeGmail";
+
+const handle = createFakeGmailThread([
+  { id: "msg-1", subject: "Old mail", body: "body" },
+]);
+mockChain<"GmailApp.search", typeof GmailApp.search>("GmailApp.search", () => [
+  handle.thread,
+]);
+// 実行後は handle.moveToArchive / handle.isInInbox() / handle.labels で状態を検証可能
+```
 
 ### Step 5: 検証とビルド
 

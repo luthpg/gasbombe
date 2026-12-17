@@ -14,6 +14,7 @@ This template provides a TypeScript Google Apps Script Web App foundation tailor
 - **`CacheService` Helper** (`src/lib/cache.ts`): Prefixed cache wrapper with automatic TTL clamping (`1..21600s`), JSON helpers, and `markProcessedOnce` for webhook retry deduplication.
 - **Error Notification Hook** (`src/lib/notifier.ts`): Optional Slack / Google Chat (`text`) or Discord (`content`) alert delivery on unhandled route errors.
 - **JSON / Form / Outgoing HTTP Helpers** (`src/lib/http.ts`): `jsonResponse`, `okJson`, `errorJson`, `parseJsonBody`, `parseFormPayload`, and `postJson`.
+- **In-Memory GAS Test Helpers** (`tests/helpers/fakeSheet.ts`, `tests/helpers/fakeGmail.ts`): Lightweight `createFakeSheet` / `createFakeSpreadsheet` and `createFakeGmailMessage` / `createFakeGmailThread` fakes ready to pair with `mockChain` when testing handlers that touch Spreadsheets or Gmail.
 - **CiderJS Toolchain**:
   - [@ciderjs/vitest-plugin-gas-mock](https://github.com/luthpg/vitest-plugin-gas-mock) for GAS API Mocking in Vitest
   - [rolldown](https://github.com/rolldown/rolldown) for bundling TypeScript server code
@@ -63,6 +64,7 @@ Configure the following keys in **Project Settings > Script Properties** as need
 - **`CacheService` ヘルパー** (`src/lib/cache.ts`): プレフィックス付与・TTL 自動クランプ（`1..21600` 秒）・JSON ヘルパー・Webhook 再送重複排除用の `markProcessedOnce` を備えたキャッシュラッパーです。
 - **エラー通知フック** (`src/lib/notifier.ts`): ルート内の未捕捉エラー発生時に Slack / Google Chat（`text`）または Discord（`content`）へ任意でアラート送信します。
 - **JSON / フォーム / 外部 POST ヘルパー** (`src/lib/http.ts`): `jsonResponse`, `okJson`, `errorJson`, `parseJsonBody`, `parseFormPayload`, `postJson` を提供します。
+- **インメモリ GAS テストヘルパー** (`tests/helpers/fakeSheet.ts`, `tests/helpers/fakeGmail.ts`): Spreadsheet や Gmail と連携するハンドラのテスト時に `mockChain` と組み合わせて使える軽量フェイク（`createFakeSheet` / `createFakeSpreadsheet`、`createFakeGmailMessage` / `createFakeGmailThread`）を同梱しています。
 - **CiderJS ツールチェーン**:
   - [@ciderjs/vitest-plugin-gas-mock](https://github.com/luthpg/vitest-plugin-gas-mock)（Vitest での GAS API モック）
   - [rolldown](https://github.com/rolldown/rolldown)（TypeScript サーバーコードのバンドル）

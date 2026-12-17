@@ -112,6 +112,26 @@ it('シート名を取得するテスト', () => {
 
 <% } -%>
 
+<% if (templateType === 'webhook' || templateType === 'automation') { -%>
+
+### 同梱テストフェイクヘルパー (`tests/helpers/`)
+
+本テンプレートには Spreadsheet / Gmail のインメモリフェイクが同梱されています。`mockChain` と組み合わせることで、セル読み書き・行追加・未読状態・ラベル・アーカイブ操作を簡潔に検証できます。
+
+- `~/tests/helpers/fakeSheet`: `createFakeSheet`, `createFakeSpreadsheet`
+- `~/tests/helpers/fakeGmail`: `createFakeGmailMessage`, `createFakeGmailThread`
+
+```typescript
+import { mockChain } from "@ciderjs/vitest-plugin-gas-mock";
+import { createFakeSpreadsheet } from "~/tests/helpers/fakeSheet";
+
+const fakeSs = createFakeSpreadsheet({ Events: [["timestamp", "type"]] });
+mockChain("SpreadsheetApp.openById", () => fakeSs.spreadsheet);
+// 実行後は fakeSs.getSheetRows("Events") で書き込まれた行を検証可能
+```
+
+<% } -%>
+
 ### <%= isCiderjs ? '5' : '4' %>. テストの実行と検証
 
 以下のコマンドを実行してテストを確認します。
