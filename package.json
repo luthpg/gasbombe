@@ -16,7 +16,8 @@
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
-    }
+    },
+    "./cli": "./dist/cli.cjs"
   },
   "bin": {
     "gasbombe": "dist/cli.cjs"
