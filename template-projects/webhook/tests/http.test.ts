@@ -13,17 +13,27 @@ import {
 } from "@/lib/http";
 
 describe("http helpers", () => {
-  let setMimeType: ReturnType<typeof vi.fn>;
+  let setMimeType: ReturnType<
+    typeof vi.fn<
+      (mimeType: GoogleAppsScript.Content.MimeType) => {
+        getContent: () => string;
+      }
+    >
+  >;
   let lastContent: string;
 
   beforeEach(() => {
     vi.clearAllMocks();
     lastContent = "";
-    setMimeType = vi.fn().mockImplementation(function (this: {
-      getContent: () => string;
-    }) {
-      return this;
-    });
+    setMimeType = vi
+      .fn<
+        (mimeType: GoogleAppsScript.Content.MimeType) => {
+          getContent: () => string;
+        }
+      >()
+      .mockImplementation(function (this: { getContent: () => string }) {
+        return this;
+      });
 
     mockChain<
       "ContentService.createTextOutput",

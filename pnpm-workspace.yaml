@@ -12,7 +12,7 @@ catalog:
   '@ciderjs/city-gas': ^1.1.1
   '@ciderjs/clasp-auth': ^0.3.0
   '@ciderjs/gasnuki': ^0.5.8
-  '@ciderjs/vitest-plugin-gas-mock': ^0.2.1
+  '@ciderjs/vitest-plugin-gas-mock': ^0.3.0
   '@google/clasp': ^3.4.1
   '@testing-library/dom': ^10.4.2
   '@testing-library/jest-dom': ^8.0.0

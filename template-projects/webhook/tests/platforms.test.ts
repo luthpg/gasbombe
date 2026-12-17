@@ -14,8 +14,8 @@ import { routePost } from "@/lib/router";
 describe("プラットフォーム別 Webhook ユースケース (Google Chat / LINE / Slack / Discord)", () => {
   let propStore: Map<string, string>;
   let cacheStore: Map<string, string>;
-  let tryLock: ReturnType<typeof vi.fn>;
-  let releaseLock: ReturnType<typeof vi.fn>;
+  let tryLock: ReturnType<typeof vi.fn<(timeoutInMillis: number) => boolean>>;
+  let releaseLock: ReturnType<typeof vi.fn<() => void>>;
   let fetchSpy: ReturnType<
     typeof vi.fn<
       (
@@ -32,8 +32,10 @@ describe("プラットフォーム別 Webhook ユースケース (Google Chat / 
     vi.clearAllMocks();
     propStore = new Map<string, string>();
     cacheStore = new Map<string, string>();
-    tryLock = vi.fn().mockReturnValue(true);
-    releaseLock = vi.fn();
+    tryLock = vi
+      .fn<(timeoutInMillis: number) => boolean>()
+      .mockReturnValue(true);
+    releaseLock = vi.fn<() => void>();
     fetchSpy = vi
       .fn<
         (

@@ -15,15 +15,17 @@ import { BatchLockError } from "@/lib/batch";
 describe("automation app entrypoints", () => {
   let backingStore: Map<string, string>;
   let registeredTriggers: GoogleAppsScript.Script.Trigger[];
-  let tryLock: ReturnType<typeof vi.fn>;
-  let releaseLock: ReturnType<typeof vi.fn>;
+  let tryLock: ReturnType<typeof vi.fn<(timeoutInMillis: number) => boolean>>;
+  let releaseLock: ReturnType<typeof vi.fn<() => void>>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     backingStore = new Map<string, string>();
     registeredTriggers = [];
-    tryLock = vi.fn().mockReturnValue(true);
-    releaseLock = vi.fn();
+    tryLock = vi
+      .fn<(timeoutInMillis: number) => boolean>()
+      .mockReturnValue(true);
+    releaseLock = vi.fn<() => void>();
 
     mockChain("PropertiesService.getScriptProperties", () => ({
       getProperty: (key: string) => backingStore.get(key) ?? null,
