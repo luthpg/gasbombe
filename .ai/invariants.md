@@ -42,3 +42,4 @@
 - [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) の `actions/checkout` は `fetch-depth: 0` を維持し、PR ベースブランチとの diff 検証（`check:doc-sync`）を動作させる。
 - ワークフロー変更時は `actionlint` を通過させる。
 - ルート `package.json` の `devEngines.packageManager` は Turborepo の単一メジャー制約と CI の `pnpm/action-setup` の両立を意識して維持する（`.ai/pitfalls/workflow-ci.md` 参照）。
+- テンプレートの GitHub Actions（`template-projects/*/.github/workflows/appsscript.yml` と `gas-deploy` スキル）が参照する clasp 認証アクションは `ciderjs/setup-clasp-auth`（v0.4.0）で統一し、`pnpm-workspace.yaml` の catalog `@ciderjs/clasp-auth` のメジャー・マイナーと揃える。

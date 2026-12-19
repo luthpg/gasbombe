@@ -13,8 +13,8 @@ catalogs:
       specifier: ^1.1.1
       version: 1.1.1
     '@ciderjs/clasp-auth':
-      specifier: ^0.3.0
-      version: 0.3.0
+      specifier: ^0.4.0
+      version: 0.4.0
     '@ciderjs/gasnuki':
       specifier: ^0.5.8
       version: 0.5.9
@@ -187,7 +187,7 @@ importers:
         version: 2.6.11
       '@ciderjs/clasp-auth':
         specifier: 'catalog:'
-        version: 0.3.0(@types/node@26.6.12)
+        version: 0.4.0(@types/node@26.6.12)
       '@ciderjs/vitest-plugin-gas-mock':
         specifier: 'catalog:'
         version: 0.3.0(vitest@5.1.2)
@@ -381,7 +381,7 @@ importers:
         version: 2.6.11
       '@ciderjs/clasp-auth':
         specifier: 'catalog:'
-        version: 0.3.0(@types/node@26.6.12)
+        version: 0.4.0(@types/node@26.6.12)
       '@ciderjs/vitest-plugin-gas-mock':
         specifier: 'catalog:'
         version: 0.3.0(vitest@5.1.2)
@@ -456,7 +456,7 @@ importers:
         version: 2.6.11
       '@ciderjs/clasp-auth':
         specifier: 'catalog:'
-        version: 0.3.0(@types/node@26.6.12)
+        version: 0.4.0(@types/node@26.6.12)
       '@ciderjs/vitest-plugin-gas-mock':
         specifier: 'catalog:'
         version: 0.3.0(vitest@5.1.2)
@@ -662,7 +662,7 @@ importers:
         version: 2.6.11
       '@ciderjs/clasp-auth':
         specifier: 'catalog:'
-        version: 0.3.0(@types/node@26.6.12)
+        version: 0.4.0(@types/node@26.6.12)
       '@ciderjs/vitest-plugin-gas-mock':
         specifier: 'catalog:'
         version: 0.3.0(vitest@5.1.2)
@@ -737,7 +737,7 @@ importers:
         version: 2.6.11
       '@ciderjs/clasp-auth':
         specifier: 'catalog:'
-        version: 0.3.0(@types/node@26.6.12)
+        version: 0.4.0(@types/node@26.6.12)
       '@ciderjs/vitest-plugin-gas-mock':
         specifier: 'catalog:'
         version: 0.3.0(vitest@5.1.2)
@@ -926,8 +926,8 @@ packages:
       react-dom:
         optional: true
 
-  '@ciderjs/clasp-auth@0.3.0':
-    resolution: {integrity: sha512-EXdnc2NHDIwV402r3kr/+XMKMxBhAhY1ch1pQDRbQ2Dw14rYU7NIrr/XHGiX4vTpJEn1zpsUz9ooG4wf25A9Tw==}
+  '@ciderjs/clasp-auth@0.4.0':
+    resolution: {integrity: sha512-cCOQOsJl/q4dM/CwV/AAqGHNRmAAAgvbXFO0p1MEZSXT92FN2NDHleGCyflyIVD8XNK6m5M33alHYIfiFyJD6A==}
     hasBin: true
 
   '@ciderjs/gasnuki@0.5.9':
@@ -2456,6 +2456,11 @@ packages:
 
   ajv-formats@3.0.1:
     resolution: {integrity: sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==}
+    peerDependencies:
+      ajv: ^8.0.0
+    peerDependenciesMeta:
+      ajv:
+        optional: true
 
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
@@ -5372,7 +5377,7 @@ snapshots:
     optionalDependencies:
       react-dom: 19.3.1(react@19.3.1)
 
-  '@ciderjs/clasp-auth@0.3.0(@types/node@26.6.12)':
+  '@ciderjs/clasp-auth@0.4.0(@types/node@26.6.12)':
     dependencies:
       '@actions/core': 3.0.1
       '@inquirer/prompts': 8.8.2(@types/node@26.6.12)
