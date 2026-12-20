@@ -1,6 +1,6 @@
 # Pitfalls: Packaging, Build & Types
 
-`unbuild` ビルド、`pnpm pack` の tarball 品質、`copyTemplates.ts`、および型・依存整合性に関する落とし穴。
+`tsdown` ビルド、`pnpm pack` の tarball 品質、`copyTemplates.ts`、および型・依存整合性に関する落とし穴。
 
 ## `templates:verify` 直後の `pnpm run build` による一時生成物混入
 

@@ -22,7 +22,7 @@
   - `pnpm run tsc` — ルート TypeScript 型チェック（`tsc --noEmit`）
   - `pnpm run check:ci` / `pnpm run check` — Biome リント＆フォーマット検証・修正
   - `pnpm run lint:md` — Markdownlint 検証
-  - `pnpm run build` — `tsc` → `unbuild` → `tsx scripts/copyTemplates`（`dist/` + `dist/templates/` 生成）
+  - `pnpm run build` — `tsc` → `tsdown` → `tsx scripts/copyTemplates`（`dist/` + `dist/templates/` 生成）
   - `pnpm run test` — ルート Vitest（`tests/index.spec.ts` + `tests/templates.spec.ts`）
   - `pnpm run templates:verify` — Turborepo で全 `@gasbombe/*` の `generate` / `check` / `test` / `build` を実行
   - `pnpm run pack:check` — `pnpm pack --dry-run` による公開 tarball 内容確認

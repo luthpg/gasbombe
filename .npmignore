@@ -112,7 +112,7 @@ pnpm-workspace.yaml
 tsconfig.json
 
 # Build config
-build.config.ts
+tsdown.config.ts
 turbo.json
 .turbo/
 

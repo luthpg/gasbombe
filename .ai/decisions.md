@@ -33,3 +33,8 @@
 
 - **決定**: `scripts/knowledge/check-knowledge-refs.ts` と `scripts/knowledge/check-doc-sync.ts` は Node.js 標準モジュール（`node:child_process`, `node:fs`, `node:path`）のみで記述し、既存の `tsx` で実行する。
 - **理由**: `devDependencies` やランタイム依存を増やさず、メンテナンスコストとサプライチェーンリスクを最小化するため。
+
+## ADR-007: バンドラを`unbuild`から`tsdown`にマイグレーション
+
+- **決定**: `unbuild`を削除し、[`tsdown.config.ts`](../tsdown.config.ts) で `tsdown`（`emitCJS: true`, `cjsBridge: true`, `declaration: "compatible"`）を使用し、`src/index.ts` と `src/cli.ts` をビルドする。
+- **理由**: TypeScript v7.x.xに対応しているため。

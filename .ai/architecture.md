@@ -5,9 +5,9 @@
 ## ランタイムとモジュール境界
 
 - **対応ランタイム**: Node.js `>=22`（`package.json` `engines.node`）。ブラウザ・Edge ランタイム非対応（`node:fs/promises`, `node:child_process`, `node:path`, `node:url` を使用）。
-- **パッケージ種別**: `"type": "module"`。`unbuild`（[`build.config.ts`](../build.config.ts)）により ESM と CJS の dual output を生成する。
+- **パッケージ種別**: `"type": "module"`。`tsdown`（[`tsdown.config.ts`](../tsdown.config.ts)）により ESM と CJS の dual output を生成する。
 - **依存関係方針**:
-  - `dependencies` は空で、`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob` を `peerDependencies` と `devDependencies` に宣言し、`build.config.ts` の `externals` で外部化している。
+  - `dependencies` は空で、`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob` を `peerDependencies` と `devDependencies` に宣言し、`tsdown.config.ts` の `externals` で外部化している。
   - `scripts/knowledge/` の検証スクリプトは Node.js 標準モジュールのみを使用し、新規依存を追加しない。
 
 ## ソース構成と責務
@@ -26,7 +26,7 @@
 `pnpm run build` は以下の 3 段階を直列実行する。
 
 1. **`pnpm run tsc`**: [`tsconfig.json`](../tsconfig.json) に基づき `src/`, `types/`, `scripts/`, `tests/` を型チェック（`template-projects/` と `dist/` は除外）。
-2. **`unbuild`**: [`build.config.ts`](../build.config.ts) に従い `src/index.ts` と `src/cli.ts` のみをバンドル。
+2. **`tsdown`**: [`tsdown.config.ts`](../tsdown.config.ts) に従い `src/index.ts` と `src/cli.ts` のみをバンドル。
    - 出力: `dist/index.{mjs,cjs,d.mts,d.cts,d.ts}`, `dist/cli.{mjs,cjs,d.mts,d.cts,d.ts}`
    - `scripts/knowledge/*.ts` は `entries` 外のため `dist/` へ混入しない。
 3. **`pnpm run generate`（`tsx scripts/copyTemplates`）**:

@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "dgs": {
+      "commit": "c3659242c40d763d5ffd2d704a0377f48917aed3",
+      "computedHash": "7579812e4948fdf1848ac25258ac6bcc87401763ec9aeadb034c0a2ed050bad0",
+      "skillPath": "skills/dgs/SKILL.md",
+      "source": "ciderjs/dgs",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

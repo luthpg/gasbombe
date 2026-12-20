@@ -1,6 +1,6 @@
 {
   "name": "@ciderjs/gasbombe",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "A CLI & TypeScript Project Generator for Google Apps Script (React, Vue, CiderJS, AI Agent-Ready)",
   "type": "module",
   "main": "dist/index.cjs",
@@ -59,7 +59,7 @@
     "pack:check": "pnpm pack --dry-run",
     "generate": "tsx scripts/copyTemplates",
     "test": "vitest run --coverage",
-    "build": "pnpm run tsc && unbuild && pnpm run generate",
+    "build": "pnpm run tsc && tsdown && pnpm run generate",
     "templates:build": "turbo run build --filter=\"@gasbombe/*\"",
     "templates:test": "turbo run test --filter=\"@gasbombe/*\"",
     "templates:check": "turbo run check --filter=\"@gasbombe/*\"",
@@ -121,10 +121,10 @@
     "glob": "^15.0.5",
     "js-yaml": "^5.6.0",
     "markdownlint-cli2": "^0.24.2",
+    "tsdown": "^0.23.10",
     "tsx": "^4.23.16",
     "turbo": "^2.11.16",
     "typescript": "catalog:",
-    "unbuild": "^3.6.1",
     "vite": "catalog:",
     "vitest": "catalog:"
   },

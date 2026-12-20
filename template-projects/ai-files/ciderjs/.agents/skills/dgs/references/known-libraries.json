@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "libraries": [
+    {
+      "id": "oauth2",
+      "canonicalNamespace": "OAuth2",
+      "userSymbol": "OAuth2",
+      "libraryId": "1B7FSrk5Zi6L1rSxxTDgDEUsPzlukDsi4KGuTMorsTQHhGBzBkMun4iDF",
+      "bundledTypes": "assets/types/oauth2.d.ts",
+      "sourceRepo": "https://github.com/googleworkspace/apps-script-oauth2",
+      "category": "gas-native",
+      "preferNpmWhenBundled": false,
+      "notes": "Google official OAuth2 library for Apps Script."
+    },
+    {
+      "id": "firestore-app",
+      "canonicalNamespace": "FirestoreApp",
+      "userSymbol": "FirestoreApp",
+      "libraryId": "1VUSl4b1r1eoNcRWotZM3e87ygkxvXltOgyDZhixqncz9lQ3MjfT1iKFw",
+      "bundledTypes": "assets/types/firestore-app.d.ts",
+      "sourceRepo": "https://github.com/grahamearley/FirestoreGoogleAppsScript",
+      "category": "gas-native",
+      "preferNpmWhenBundled": false,
+      "notes": "Cloud Firestore client built for Apps Script."
+    },
+    {
+      "id": "cheeriogs",
+      "canonicalNamespace": "Cheerio",
+      "userSymbol": "Cheerio",
+      "libraryId": "1ReeQ6WO8kKNxoaA_O0XEQ589cIrRvEBA9qcWpNqdOP17i47u6N9M5Xh0",
+      "bundledTypes": "assets/types/cheeriogs.d.ts",
+      "sourceRepo": "https://github.com/tani/cheeriogs",
+      "category": "gas-native",
+      "preferNpmWhenBundled": false,
+      "notes": "Cheerio port for GAS; npm cheerio relies on Node APIs and is hard to bundle for GAS."
+    },
+    {
+      "id": "img-app",
+      "canonicalNamespace": "ImgApp",
+      "userSymbol": "ImgApp",
+      "libraryId": "1T03nYHRho6XMWYcaumClcWr6ble65mAT8OLJqRFJ5lukPVogAN2NDl-y",
+      "bundledTypes": "assets/types/img-app.d.ts",
+      "sourceRepo": "https://github.com/tanaikech/ImgApp",
+      "category": "gas-native",
+      "preferNpmWhenBundled": false,
+      "notes": "Image metadata extraction, resizing, editing, and OCR using GAS Blob/Drive services."
+    },
+    {
+      "id": "better-log",
+      "canonicalNamespace": "BetterLog",
+      "userSymbol": "BetterLog",
+      "libraryId": "1DSyxam1ceq72bMHsE6aOVeOl94X78WCwiYPytKi7chlg4x5GqiNXSw0l",
+      "bundledTypes": "assets/types/better-log.d.ts",
+      "sourceRepo": "https://github.com/peterherrmann/BetterLog",
+      "category": "gas-native",
+      "preferNpmWhenBundled": false,
+      "notes": "Logger that persists logs into a Google Spreadsheet."
+    },
+    {
+      "id": "parser",
+      "canonicalNamespace": "Parser",
+      "userSymbol": "Parser",
+      "libraryId": "1Mc8BthYthXx6CoIz90-JiSzSafVnT6U3t0z_W3hLTAX5ek4w0G_EIrNw",
+      "bundledTypes": "assets/types/parser.d.ts",
+      "sourceRepo": "https://github.com/kutil/Parser",
+      "category": "gas-native",
+      "preferNpmWhenBundled": false,
+      "notes": "Lightweight text/HTML scraping helper for GAS."
+    },
+    {
+      "id": "slack-app",
+      "canonicalNamespace": "SlackApp",
+      "userSymbol": "SlackApp",
+      "libraryId": "1on93YOYfSmV92R5q59NpKmsyWIQD8qnoLYk-gkQBI92C58SPyA2x1-bq",
+      "bundledTypes": "assets/types/slack-app.d.ts",
+      "sourceRepo": "https://github.com/soundTricker/SlackApp",
+      "category": "gas-native",
+      "preferNpmWhenBundled": false,
+      "notes": "Slack Web API wrapper for GAS."
+    },
+    {
+      "id": "chatwork-client",
+      "canonicalNamespace": "ChatWorkClient",
+      "userSymbol": "ChatWorkClient",
+      "libraryId": "1nf253qsOnZ-RcdcFu1Y2v4pGwTuuDxN5EbuvKEZprBWg764tjwA5fLav",
+      "bundledTypes": "assets/types/chatwork-client.d.ts",
+      "sourceRepo": "https://github.com/chatwork/chatwork-client-gas",
+      "category": "gas-native",
+      "preferNpmWhenBundled": false,
+      "notes": "Chatwork API client for GAS."
+    },
+    {
+      "id": "spreadsheets-sql",
+      "canonicalNamespace": "SpreadSheetsSQL",
+      "userSymbol": "SpreadSheetsSQL",
+      "libraryId": "17p1ghyOkbWOhdE4bdBFhOXL079I-yt5xd0LAi00Zs5N-bUzpQtN7iT1a",
+      "bundledTypes": "assets/types/spreadsheets-sql.d.ts",
+      "sourceRepo": "https://github.com/roana0229/spreadsheets-sql",
+      "category": "gas-native",
+      "preferNpmWhenBundled": false,
+      "notes": "SQL-like CRUD wrapper for Google Sheets."
+    },
+    {
+      "id": "dayjs",
+      "canonicalNamespace": "dayjs",
+      "userSymbol": "dayjs",
+      "libraryId": "1ShsRhHc8tgPy5wGOzUvgEhOedJUQD53m-gd8lG2MOgs-dXC_aCZn9lFB",
+      "bundledTypes": "assets/types/dayjs.d.ts",
+      "sourceRepo": null,
+      "category": "js-utility",
+      "preferNpmWhenBundled": true,
+      "notes": "Based on dayjs@1.9.3 with ja locale. Prefer `npm install dayjs` when using a bundler."
+    },
+    {
+      "id": "lodash",
+      "canonicalNamespace": "LodashGS",
+      "userSymbol": "lodash",
+      "libraryId": "1SQ0PlSMwndIuOAgtVJdjxsuXueECtY9OGejVDS37ckSVbMll73EXf2PW",
+      "bundledTypes": null,
+      "sourceRepo": "https://github.com/contributorpw/lodashgs",
+      "category": "js-utility",
+      "preferNpmWhenBundled": true,
+      "notes": "Prefer `npm install lodash-es` or `es-toolkit` when using a bundler."
+    },
+    {
+      "id": "underscore",
+      "canonicalNamespace": "Underscore",
+      "userSymbol": "Underscore",
+      "libraryId": "1PcEHcGVC1njZd8SfXtmgQk19djwVd2GrrW1gd7U5hNk033tzi6IUvIAV",
+      "bundledTypes": null,
+      "sourceRepo": null,
+      "category": "js-utility",
+      "preferNpmWhenBundled": true,
+      "notes": "Legacy utility library. Prefer native ES2020+ methods or npm packages when using a bundler."
+    }
+  ]
+}
