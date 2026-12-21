@@ -15,7 +15,7 @@ declare namespace GoogleAppsScript {
       interface PostMessageOptions {
         username?: string;
         as_user?: boolean;
-        parse?: 'full' | 'none';
+        parse?: "full" | "none";
         link_names?: number;
         attachments?: string;
         blocks?: string;

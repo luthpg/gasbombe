@@ -21,18 +21,18 @@ declare namespace GoogleAppsScript {
         body: string;
         to_id_list: (string | number)[];
         limit?: number;
-        limit_type?: 'none' | 'date' | 'time';
+        limit_type?: "none" | "date" | "time";
       }
 
       interface RoomTaskQueryParams {
         account_id?: string | number;
         assigned_by_account_id?: string | number;
-        status?: 'open' | 'done';
+        status?: "open" | "done";
       }
 
       interface MyTaskQueryParams {
         assigned_by_account_id?: string | number;
-        status?: 'open' | 'done';
+        status?: "open" | "done";
       }
 
       interface ChatWorkInstance {

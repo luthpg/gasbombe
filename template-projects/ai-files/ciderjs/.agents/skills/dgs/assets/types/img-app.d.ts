@@ -7,7 +7,7 @@ declare namespace GoogleAppsScript {
      */
     namespace ImgApp {
       type ImageIdentification =
-        'png' | 'jpg' | 'gif' | 'bmp' | 'tiff' | string;
+        "png" | "jpg" | "gif" | "bmp" | "tiff" | string;
 
       interface SizeResult {
         identification: ImageIdentification;
@@ -36,7 +36,7 @@ declare namespace GoogleAppsScript {
 
       interface CropOptions {
         blob: GoogleAppsScript.Base.Blob;
-        unit: 'pixel' | 'percent';
+        unit: "pixel" | "percent";
         crop: {
           t?: number;
           b?: number;

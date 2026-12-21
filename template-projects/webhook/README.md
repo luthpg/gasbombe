@@ -44,6 +44,14 @@ Configure the following keys in **Project Settings > Script Properties** as need
 3. Run `pnpm run auth repoOwner/repoName` from the project directory to upload `CLASPRC_JSON` and `CLASP_JSON` to GitHub Actions Secrets.
 4. For the initial Web App deployment, run `pnpm run build`, `pnpm run push`, and `pnpm run deploy`, then store the Deployment ID as `GAS_DEPLOYMENT_ID` so future updates keep the same Webhook URL via `pnpm run update`.
 
+## Managing GAS External Libraries with `dgs` (Agent Skill)
+
+This template bundles the **`dgs`** Agent Skill in `.agents/skills/dgs/` for managing external Google Apps Script libraries in `src/appsscript.json` and wiring global TypeScript type definitions (`src/types/dgs/*.d.ts` and `globals.d.ts`) into your local `clasp` project.
+
+- **Bundled type definitions**: Ready-to-use `.d.ts` files for popular GAS libraries (`OAuth2`, `FirestoreApp`, `Cheerio`, `ImgApp`, `BetterLog`, `Parser`, `SlackApp`, `ChatWorkClient`, `SpreadSheetsSQL`, `Day.js`) plus workflow support for generating types for unlisted or private GAS libraries.
+- **Bundler-first guardrail**: For general-purpose JS utilities (e.g., `dayjs`), `dgs` recommends installing via `npm`/`pnpm` so Rolldown can bundle them directly, while using GAS libraries for GAS-native or private libraries.
+- **Prerequisite**: Log in with `@google/clasp` (`pnpm exec clasp login`) before fetching library versions. Ask your AI coding agent (e.g., "Add the OAuth2 GAS library using dgs") or run `node .agents/skills/dgs/scripts/dgs-helper.mjs inspect`.
+
 ## Documentation
 
 - [Gasbombe Official Reference](https://ciderlabs.link/docs/gasbombe)
@@ -93,6 +101,14 @@ Configure the following keys in **Project Settings > Script Properties** as need
 2. `pnpm exec clasp login` と `gh auth login` を実行します。`.clasp.json` が対象の Apps Script プロジェクトを指しており、`rootDir` が `dist` になっていることを確認してください。
 3. プロジェクトディレクトリで `pnpm run auth repoOwner/repoName` を実行し、`CLASPRC_JSON` と `CLASP_JSON` を GitHub Actions Secrets へアップロードします。
 4. 初回の Web アプリ公開時は `pnpm run build`、`pnpm run push`、`pnpm run deploy` を順に実行し、発行された Deployment ID を `GAS_DEPLOYMENT_ID` として保存してください。以降は `pnpm run update` を使うことで同じ Webhook URL を維持したまま更新できます。
+
+### GAS 外部ライブラリ管理（`dgs` Agent Skill）
+
+このテンプレートには `.agents/skills/dgs/` に **`dgs`** スキルが同梱されています。`src/appsscript.json` への GAS 外部ライブラリ追加と、TypeScript グローバル型定義（`src/types/dgs/*.d.ts` および `globals.d.ts`）の配置・同期を自動化できます。
+
+- **同梱型定義**: `OAuth2`、`FirestoreApp`、`Cheerio`、`ImgApp`、`BetterLog`、`Parser`、`SlackApp`、`ChatWorkClient`、`SpreadSheetsSQL`、`Day.js` などの `.d.ts` を同梱。未掲載・プライベート GAS ライブラリの型生成手順にも対応しています。
+- **バンドラー優先ガードレール**: 汎用 JS ライブラリ（`dayjs` など）は Rolldown でのバンドル（`pnpm add`）を優先案内し、GAS ネイティブ／プライベートライブラリに GAS ライブラリ機能を使います。
+- **前提**: バージョン一覧取得には `@google/clasp` でのログイン（`pnpm exec clasp login`）が必要です。AI エージェントに「`dgs` で OAuth2 ライブラリを追加して」と依頼するか、`node .agents/skills/dgs/scripts/dgs-helper.mjs inspect` を実行してください。
 
 ### ドキュメント
 

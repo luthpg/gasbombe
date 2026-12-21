@@ -7,15 +7,15 @@ declare namespace GoogleAppsScript {
      */
     namespace BetterLog {
       type LogLevel =
-        | 'OFF'
-        | 'SEVERE'
-        | 'WARNING'
-        | 'INFO'
-        | 'CONFIG'
-        | 'FINE'
-        | 'FINER'
-        | 'FINEST'
-        | 'ALL';
+        | "OFF"
+        | "SEVERE"
+        | "WARNING"
+        | "INFO"
+        | "CONFIG"
+        | "FINE"
+        | "FINER"
+        | "FINEST"
+        | "ALL";
 
       interface BetterLogger {
         useSpreadsheet(optKey?: string, optSheetName?: string): BetterLogger;

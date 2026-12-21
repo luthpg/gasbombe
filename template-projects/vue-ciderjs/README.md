@@ -33,6 +33,14 @@ You can upload your Clasp authentication json file to your GitHub repository, an
 2. Push code, and set Version Tag in GitHub
 3. ...and your codes are pushed and deployed to Apps-Script!
 
+## Managing GAS External Libraries with `dgs` (Agent Skill)
+
+This template bundles the **`dgs`** Agent Skill in `.agents/skills/dgs/` for managing external Google Apps Script libraries in `server/appsscript.json` and wiring global TypeScript type definitions (`server/types/dgs/*.d.ts` and `globals.d.ts`) into the server-side `tsconfig` scope.
+
+- **Bundled type definitions**: Ready-to-use `.d.ts` files for popular GAS libraries (`OAuth2`, `FirestoreApp`, `Cheerio`, `ImgApp`, `BetterLog`, `Parser`, `SlackApp`, `ChatWorkClient`, `SpreadSheetsSQL`, `Day.js`) plus workflow support for generating types for unlisted or private GAS libraries.
+- **Bundler-first guardrail**: For general-purpose JS utilities (e.g., `dayjs`), `dgs` recommends installing via `npm`/`pnpm` so Rolldown can bundle them directly, while using GAS libraries for GAS-native or private libraries.
+- **Prerequisite**: Log in with `@google/clasp` (`pnpm exec clasp login`) before fetching library versions. Ask your AI coding agent (e.g., "Add the OAuth2 GAS library using dgs") or run `node .agents/skills/dgs/scripts/dgs-helper.mjs inspect`.
+
 ## Documentation
 
 - [Gasbombe Official Reference](https://ciderlabs.link/docs/gasbombe)

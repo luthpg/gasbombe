@@ -7,8 +7,8 @@ declare namespace GoogleAppsScript {
      */
     namespace OAuth2 {
       const TOKEN_FORMAT: {
-        readonly JSON: 'application/json';
-        readonly FORM_URL_ENCODED: 'application/x-www-form-urlencoded';
+        readonly JSON: "application/json";
+        readonly FORM_URL_ENCODED: "application/x-www-form-urlencoded";
       };
 
       type TokenFormat = (typeof TOKEN_FORMAT)[keyof typeof TOKEN_FORMAT];
@@ -55,7 +55,7 @@ declare namespace GoogleAppsScript {
         /** Upstream method name in apps-script-oauth2 (spelled "Verififer"). */
         setCodeVerififer(codeVerifier: string): OAuth2Service;
         generateCodeVerifier(): OAuth2Service;
-        setCodeChallengeMethod(method: 'S256' | 'plain'): OAuth2Service;
+        setCodeChallengeMethod(method: "S256" | "plain"): OAuth2Service;
         setTokenPayloadHandler(
           tokenHandler: TokenPayloadHandler,
         ): OAuth2Service;

@@ -15,20 +15,20 @@ declare namespace GoogleAppsScript {
           | string
           | string[];
 
-        type UnitTypeShort = 'd' | 'D' | 'M' | 'y' | 'h' | 'm' | 's' | 'ms';
+        type UnitTypeShort = "d" | "D" | "M" | "y" | "h" | "m" | "s" | "ms";
         type UnitType =
-          | 'millisecond'
-          | 'second'
-          | 'minute'
-          | 'hour'
-          | 'day'
-          | 'month'
-          | 'year'
-          | 'date'
+          | "millisecond"
+          | "second"
+          | "minute"
+          | "hour"
+          | "day"
+          | "month"
+          | "year"
+          | "date"
           | UnitTypeShort;
 
-        type OpUnitType = UnitType | 'week' | 'w';
-        type QUnitType = UnitType | 'quarter' | 'Q';
+        type OpUnitType = UnitType | "week" | "w";
+        type QUnitType = UnitType | "quarter" | "Q";
 
         interface ILocale {
           name: string;

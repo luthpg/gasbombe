@@ -9,7 +9,7 @@ declare namespace GoogleAppsScript {
     namespace Parser {
       function data(content: string): ParserInstance;
 
-      type Direction = 'from' | 'to';
+      type Direction = "from" | "to";
 
       interface ParserInstance {
         content: string;

@@ -6,21 +6,21 @@ declare namespace GoogleAppsScript {
      * @see https://github.com/grahamearley/FirestoreGoogleAppsScript
      */
     namespace FirestoreApp {
-      type ApiVersion = 'v1' | 'v1beta1' | 'v1beta2';
+      type ApiVersion = "v1" | "v1beta1" | "v1beta2";
 
       type FilterOperator =
-        | '<'
-        | '<='
-        | '>'
-        | '>='
-        | '=='
-        | 'contains'
-        | 'in'
-        | 'contains_any'
-        | 'nan'
-        | 'null';
+        | "<"
+        | "<="
+        | ">"
+        | ">="
+        | "=="
+        | "contains"
+        | "in"
+        | "contains_any"
+        | "nan"
+        | "null";
 
-      type OrderDirection = 'asc' | 'desc' | 'ASCENDING' | 'DESCENDING';
+      type OrderDirection = "asc" | "desc" | "ASCENDING" | "DESCENDING";
 
       interface Document {
         fields?: Record<string, unknown>;
