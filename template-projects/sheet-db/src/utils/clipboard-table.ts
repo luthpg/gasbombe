@@ -1,5 +1,6 @@
 import {
   ASSET_COLUMNS,
+  ASSET_STATUS_LABELS,
   ASSET_STATUS_VALUES,
   type AssetInput,
   type AssetStatus,
@@ -15,7 +16,16 @@ export interface ParsedClipboardTable {
   rows: string[][];
 }
 
+export interface MapRowsResult {
+  inputs: AssetInput[];
+  warnings: string[];
+}
+
 const INPUT_COLUMNS = ASSET_COLUMNS.filter((c) => !c.system);
+
+const STATUS_LABEL_TO_CODE = new Map<string, AssetStatus>(
+  ASSET_STATUS_VALUES.map((code) => [ASSET_STATUS_LABELS[code], code]),
+);
 
 /**
  * RFC 4180 準拠の TSV パーサー。
@@ -127,13 +137,15 @@ export function parseClipboardTable(text: string): ParsedClipboardTable {
 }
 
 /**
- * パース済み行と列マッピングから AssetInput 配列へ変換する。
+ * パース済み行と列マッピングから AssetInput 配列＋変換警告一覧へ変換する。
+ * 日本語ステータス名（「在庫」「貸出中」等）の逆引きにも対応する。
  */
-export function mapRowsToAssetInputs(
+export function mapRowsToAssetInputsWithWarnings(
   rows: readonly string[][],
   columnMapping: readonly (InputFieldKey | null)[],
-): AssetInput[] {
-  return rows.map((row) => {
+): MapRowsResult {
+  const warnings: string[] = [];
+  const inputs = rows.map((row, rowIdx) => {
     const item = createEmptyAssetInput();
     for (let c = 0; c < columnMapping.length; c++) {
       const field = columnMapping[c];
@@ -142,11 +154,31 @@ export function mapRowsToAssetInputs(
 
       if (field === "purchasePrice") {
         const cleaned = raw.replace(/[,¥￥円\s]/g, "");
-        item.purchasePrice = cleaned === "" ? 0 : Number(cleaned) || 0;
+        if (cleaned === "") {
+          item.purchasePrice = 0;
+        } else {
+          const parsedNum = Number(cleaned);
+          if (!Number.isFinite(parsedNum) || parsedNum < 0) {
+            item.purchasePrice = 0;
+            warnings.push(
+              `行 ${rowIdx + 1}: 購入金額 "${raw}" を数値解釈できなかったため 0 に設定しました`,
+            );
+          } else {
+            item.purchasePrice = Math.trunc(parsedNum);
+          }
+        }
       } else if (field === "status") {
+        if (raw === "") continue;
         const upper = raw.toUpperCase();
+        const byLabel = STATUS_LABEL_TO_CODE.get(raw);
         if ((ASSET_STATUS_VALUES as readonly string[]).includes(upper)) {
           item.status = upper as AssetStatus;
+        } else if (byLabel != null) {
+          item.status = byLabel;
+        } else {
+          warnings.push(
+            `行 ${rowIdx + 1}: ステータス "${raw}" を認識できなかったため「在庫 (IN_STOCK)」に設定しました`,
+          );
         }
       } else {
         item[field] = raw;
@@ -154,4 +186,16 @@ export function mapRowsToAssetInputs(
     }
     return item;
   });
+
+  return { inputs, warnings };
+}
+
+/**
+ * パース済み行と列マッピングから AssetInput 配列へ変換する。
+ */
+export function mapRowsToAssetInputs(
+  rows: readonly string[][],
+  columnMapping: readonly (InputFieldKey | null)[],
+): AssetInput[] {
+  return mapRowsToAssetInputsWithWarnings(rows, columnMapping).inputs;
 }

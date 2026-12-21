@@ -10,13 +10,13 @@ description: Add a new master data category or entry to sheet-db (Masters sheet,
 ## 手順
 
 1. **既存マスタ種別に項目だけを追加する場合**
-   - スプレッドシートの `Masters` シートに行を追加し、`/settings` から「マスタ入力規則を同期（`syncDataValidations`）」を実行すればコード変更なしで反映されます。
+   - スプレッドシートの `Masters` シートに行を追加し、Web アプリの `/settings` から「マスタ入力規則を同期（`runSyncValidations`）」を実行すればコード変更なしで反映されます。
    - 初期セットアップ時のデフォルト値にも含める場合は `server/config/sheets.ts` の `DEFAULT_MASTERS` に追加します。
-2. **新しいマスタ種別（`masterType`）を追加する場合**
-   - `shared/types.ts` の `MasterType` ユニオン型に新しい種別を追加する。
+2. **新しいマスタ種別（`masterType` 文字列）を追加する場合**
+   - `shared/types.ts` の `MasterItem["masterType"]` のドキュメントや必要に応じたリテラル型・ユニオン定義を更新する。
    - `server/config/sheets.ts` の `DEFAULT_MASTERS` に初期シード行を追加する。
-   - `server/db/setup.ts` の `syncDataValidations()` に対象列と `masterType` の紐付けを追加する。
-   - `server/validation/server-validator.ts` で、入力されたコードが有効なマスタに存在するかの検証を追加する。
+   - `server/db/setup.ts` の `syncDataValidationsUnlocked()` に対象列と `masterType` の紐付けを追加する。
+   - `server/validation/server-validator.ts`（`validateOperations`）で、入力されたコードが有効なマスタに存在するかの検証を追加する。
    - `src/pages/index.tsx` / `src/pages/bulk.tsx` のプルダウン選択肢を `masters` から生成するように接続する。
    - `src/lib/server.ts` のモックマスタデータにもサンプルを追加する。
 3. **検証**

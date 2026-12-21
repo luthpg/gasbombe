@@ -229,19 +229,31 @@ function createTriggerFromSpec(spec: TriggerSpec): void {
       return;
     }
     case "spreadsheetOnFormSubmit": {
-      const spreadsheetBuilder =
-        spec.spreadsheetId != null && spec.spreadsheetId !== ""
-          ? builder.forSpreadsheet(spec.spreadsheetId)
-          : builder.forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet());
-      spreadsheetBuilder.onFormSubmit().create();
+      if (spec.spreadsheetId != null && spec.spreadsheetId !== "") {
+        builder.forSpreadsheet(spec.spreadsheetId).onFormSubmit().create();
+      } else {
+        const active = SpreadsheetApp.getActiveSpreadsheet();
+        if (active == null) {
+          throw new Error(
+            "spreadsheetOnFormSubmit requires spreadsheetId in standalone Apps Script projects.",
+          );
+        }
+        builder.forSpreadsheet(active).onFormSubmit().create();
+      }
       return;
     }
     case "spreadsheetOnEdit": {
-      const spreadsheetBuilder =
-        spec.spreadsheetId != null && spec.spreadsheetId !== ""
-          ? builder.forSpreadsheet(spec.spreadsheetId)
-          : builder.forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet());
-      spreadsheetBuilder.onEdit().create();
+      if (spec.spreadsheetId != null && spec.spreadsheetId !== "") {
+        builder.forSpreadsheet(spec.spreadsheetId).onEdit().create();
+      } else {
+        const active = SpreadsheetApp.getActiveSpreadsheet();
+        if (active == null) {
+          throw new Error(
+            "spreadsheetOnEdit requires spreadsheetId in standalone Apps Script projects.",
+          );
+        }
+        builder.forSpreadsheet(active).onEdit().create();
+      }
       return;
     }
     case "formOnSubmit": {

@@ -7,54 +7,205 @@ import type {
   SystemHealthResult,
 } from "~/shared/types";
 
+function toClientError(err: unknown): ApiErrorPayload {
+  return {
+    code: "RETRYABLE_GAS_ERROR",
+    message:
+      err instanceof Error ? err.message : "サーバー通信に失敗しました。",
+    correlationId: `client-${Date.now()}`,
+    retryable: true,
+  };
+}
+
 export default function SettingsPage() {
   const [health, setHealth] = useState<SystemHealthResult | null>(null);
+  const [ssInput, setSsInput] = useState("");
+  const [newSsTitle, setNewSsTitle] = useState("sheet-db 資産管理台帳");
   const [error, setError] = useState<ApiErrorPayload | null>(null);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
   const loadHealth = useCallback(async () => {
-    const res = await serverScripts.getSystemHealth();
-    if (!res.ok) {
-      setError(res.error);
-      return;
+    try {
+      const res = await serverScripts.getSystemHealth();
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setHealth(res.data);
+      if (res.data.spreadsheetId != null) {
+        setSsInput(res.data.spreadsheetId);
+      }
+    } catch (err) {
+      setError(toClientError(err));
     }
-    setHealth(res.data);
   }, []);
 
   useEffect(() => {
     void loadHealth();
   }, [loadHealth]);
 
-  const handleRebind = async (role: SheetRole, targetSheetId: number) => {
-    setBusy(true);
-    setError(null);
-    const res = await serverScripts.rebindSheet(role, targetSheetId);
-    setBusy(false);
-    if (!res.ok) {
-      setError(res.error);
+  const handleConfigure = async (initialize: boolean) => {
+    if (ssInput.trim() === "") {
+      setNotice("スプレッドシート ID または URL を入力してください。");
       return;
     }
-    setNotice(
-      `ロール "${role}" の紐付け先を "${res.data.sheetName}" へ変更しました。`,
-    );
-    await loadHealth();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await serverScripts.configureSpreadsheet(
+        ssInput.trim(),
+        initialize,
+      );
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setNotice(
+        `接続先スプレッドシートを "${res.data.spreadsheetName}" に設定しました。`,
+      );
+      await loadHealth();
+    } catch (err) {
+      setError(toClientError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCreateSpreadsheet = async () => {
+    if (
+      !window.confirm(
+        `新規スプレッドシート「${newSsTitle}」を作成し、初期 5 シートを構築して接続しますか？`,
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await serverScripts.createAndBindSpreadsheet(newSsTitle);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setNotice(
+        `新規台帳 "${res.data.spreadsheetName}" を作成・接続しました: ${res.data.spreadsheetUrl}`,
+      );
+      await loadHealth();
+    } catch (err) {
+      setError(toClientError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRebind = async (role: SheetRole, targetSheetId: number) => {
+    const targetName =
+      health?.allSheetOptions.find((opt) => opt.sheetId === targetSheetId)
+        ?.name ?? `#${targetSheetId}`;
+    if (
+      !window.confirm(
+        `ロール "${role}" の紐付け先を "${targetName}" へ変更しますか？（対象シートの A1 マーカーが更新されます）`,
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await serverScripts.rebindSheet(role, targetSheetId);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setNotice(
+        `ロール "${role}" の紐付け先を "${res.data.sheetName}" へ変更しました。`,
+      );
+      await loadHealth();
+    } catch (err) {
+      setError(toClientError(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleSetup = async () => {
-    setBusy(true);
-    const res = await serverScripts.runSetupSheets();
-    setBusy(false);
-    if (!res.ok) {
-      setError(res.error);
+    if (
+      !window.confirm(
+        "初期シートの構築・冪等修復・セル書式文字列統一・保護設定を実行しますか？（既存の列順・データは保持されます）",
+      )
+    ) {
       return;
     }
-    setNotice("初期シートの構築・修復・保護設定が完了しました。");
-    await loadHealth();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await serverScripts.runSetupSheets();
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setNotice("初期シートの構築・修復・保護設定が完了しました。");
+      await loadHealth();
+    } catch (err) {
+      setError(toClientError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSyncValidations = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await serverScripts.runSyncValidations();
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setNotice(
+        `データ入力規則を同期しました (${res.data.syncedColumns.join(", ") || "対象なし"})。`,
+      );
+    } catch (err) {
+      setError(toClientError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleArchiveLogs = async () => {
+    if (
+      !window.confirm(
+        "直近 2,000 行を残して古い監査ログを別スプレッドシートへアーカイブしますか？",
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await serverScripts.runArchiveAuditLogs(2000);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      if (res.data.archivedCount === 0) {
+        setNotice("アーカイブ対象の古い監査ログはありません。");
+      } else {
+        setNotice(
+          `${res.data.archivedCount} 件の監査ログをアーカイブしました: ${res.data.archiveUrl ?? ""}`,
+        );
+      }
+      await loadHealth();
+    } catch (err) {
+      setError(toClientError(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleCopyImportRange = async () => {
-    if (health == null) return;
+    if (health == null || health.importRangeFormula === "") return;
     try {
       await navigator.clipboard.writeText(health.importRangeFormula);
       setNotice("参照用 IMPORTRANGE 数式をコピーしました。");
@@ -68,22 +219,89 @@ export default function SettingsPage() {
   return (
     <section className="panel">
       <div className="row-between">
-        <h2>シート紐付け設定・診断</h2>
-        <button
-          type="button"
-          className="btn-xs"
-          onClick={handleSetup}
-          disabled={busy}
-        >
-          初期構築 / 修復
-        </button>
+        <h2>設定・シート紐付け診断</h2>
+        {health?.configured && (
+          <button
+            type="button"
+            className="btn-xs"
+            onClick={handleSetup}
+            disabled={busy}
+          >
+            初期構築 / 修復
+          </button>
+        )}
       </div>
 
       <ErrorReportToast error={error} onClose={() => setError(null)} />
       {notice && <div className="alert alert-info">{notice}</div>}
 
-      {health != null && (
+      <h3>接続先スプレッドシート（スタンドアロン GAS 設定）</h3>
+      <div className="diff-card">
+        <p className="muted">
+          接続先スプレッドシートの ID または URL を登録して{" "}
+          <code>ScriptProperties</code> に保存します。
+        </p>
+        <input
+          value={ssInput}
+          onChange={(e) => setSsInput(e.target.value)}
+          placeholder="スプレッドシート ID または https://docs.google.com/spreadsheets/d/..."
+        />
+        <div className="action-bar" style={{ marginTop: "6px" }}>
+          <button
+            type="button"
+            className="btn-xs"
+            disabled={busy}
+            onClick={() => void handleConfigure(false)}
+          >
+            既存シートへ接続
+          </button>
+          <button
+            type="button"
+            className="btn-xs"
+            disabled={busy}
+            onClick={() => void handleConfigure(true)}
+          >
+            接続して初期シート構築
+          </button>
+        </div>
+        <hr style={{ margin: "8px 0" }} />
+        <input
+          value={newSsTitle}
+          onChange={(e) => setNewSsTitle(e.target.value)}
+          placeholder="新規スプレッドシート名"
+        />
+        <button
+          type="button"
+          className="btn-xs"
+          style={{ marginTop: "6px" }}
+          disabled={busy}
+          onClick={() => void handleCreateSpreadsheet()}
+        >
+          新規台帳スプレッドシートを作成して接続
+        </button>
+      </div>
+
+      {health?.configured && (
         <>
+          <div className="action-bar" style={{ marginTop: "8px" }}>
+            <button
+              type="button"
+              className="btn-xs"
+              disabled={busy}
+              onClick={() => void handleSyncValidations()}
+            >
+              マスタ入力規則を同期
+            </button>
+            <button
+              type="button"
+              className="btn-xs"
+              disabled={busy}
+              onClick={() => void handleArchiveLogs()}
+            >
+              古い監査ログをアーカイブ
+            </button>
+          </div>
+
           <div className="diff-card">
             <strong>
               ファイル全体のセル使用率 ({health.quota.level}):{" "}
@@ -137,10 +355,10 @@ export default function SettingsPage() {
                         disabled={busy}
                         value={s.resolvedSheetId ?? ""}
                         onChange={(e) => {
+                          if (e.target.value === "") return;
                           const id = Number(e.target.value);
-                          if (!Number.isNaN(id)) {
-                            void handleRebind(s.role, id);
-                          }
+                          if (!Number.isInteger(id) || id < 0) return;
+                          void handleRebind(s.role, id);
                         }}
                       >
                         <option value="">-- 選択 --</option>

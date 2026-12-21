@@ -4,6 +4,8 @@ export interface FakeSheetHandle {
   readonly rows: unknown[][];
   maxRows: number;
   maxCols: number;
+  readonly numberFormats: Map<string, string>;
+  readonly formulas: Map<string, string>;
   readonly sheet: GoogleAppsScript.Spreadsheet.Sheet;
 }
 
@@ -21,6 +23,14 @@ export interface FakeSpreadsheetHandle {
   ) => FakeSheetHandle;
 }
 
+function unescapeApostrophe(val: unknown): unknown {
+  // Google Sheets 実機互換：setValues/setValue で先頭 `'` はテキストエスケープとして消費される
+  if (typeof val === "string" && val.startsWith("'")) {
+    return val.slice(1);
+  }
+  return val;
+}
+
 export function createFakeSheet(
   name: string,
   initialRows: readonly (readonly unknown[])[] = [],
@@ -32,6 +42,8 @@ export function createFakeSheet(
   ),
 ): FakeSheetHandle {
   const rows: unknown[][] = initialRows.map((r) => [...r]);
+  const numberFormats = new Map<string, string>();
+  const formulas = new Map<string, string>();
 
   const handle: FakeSheetHandle = {
     sheetId,
@@ -39,6 +51,8 @@ export function createFakeSheet(
     rows,
     maxRows: initialMaxRows,
     maxCols: initialMaxCols,
+    numberFormats,
+    formulas,
     sheet: {} as GoogleAppsScript.Spreadsheet.Sheet,
   };
 
@@ -74,6 +88,7 @@ export function createFakeSheet(
     numRows: number,
     numCols: number,
     values: readonly (readonly unknown[])[],
+    consumeApostrophe = true,
   ): void => {
     if (startRow + numRows - 1 > handle.maxRows) {
       throw new Error("Row exceeds maxRows");
@@ -87,7 +102,10 @@ export function createFakeSheet(
       while (rows.length <= rowIdx) rows.push([]);
       const dst = rows[rowIdx] as unknown[];
       for (let c = 0; c < numCols; c++) {
-        dst[startCol - 1 + c] = src[c];
+        const raw = src[c];
+        dst[startCol - 1 + c] = consumeApostrophe
+          ? unescapeApostrophe(raw)
+          : raw;
       }
     }
   };
@@ -105,16 +123,21 @@ export function createFakeSheet(
       getNumColumns: () => numCols,
       getValues: () => readBlock(startRow, startCol, numRows, numCols),
       setValues: (vals: unknown[][]) => {
-        writeBlock(startRow, startCol, numRows, numCols, vals);
+        writeBlock(startRow, startCol, numRows, numCols, vals, true);
         return range;
       },
       getValue: () => readBlock(startRow, startCol, 1, 1)[0]?.[0] ?? "",
       setValue: (val: unknown) => {
-        writeBlock(startRow, startCol, 1, 1, [[val]]);
+        writeBlock(startRow, startCol, 1, 1, [[val]], true);
         return range;
       },
       setFormula: (formula: string) => {
-        writeBlock(startRow, startCol, 1, 1, [[formula]]);
+        formulas.set(`${startRow}:${startCol}`, formula);
+        writeBlock(startRow, startCol, 1, 1, [[formula]], false);
+        return range;
+      },
+      setNumberFormat: (fmt: string) => {
+        numberFormats.set(`${startRow}:${startCol}:${numRows}:${numCols}`, fmt);
         return range;
       },
       setFontWeight: () => range,
@@ -200,6 +223,9 @@ export function createFakeSpreadsheet(
     maxCols?: number,
   ) => {
     const resolvedId = sheetId ?? nextSheetId++;
+    if (resolvedId >= nextSheetId) {
+      nextSheetId = resolvedId + 1;
+    }
     const handle = createFakeSheet(
       sheetName,
       initialRows,

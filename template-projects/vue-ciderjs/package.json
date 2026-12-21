@@ -33,7 +33,7 @@
     "@google/clasp": "catalog:",
     "@types/google-apps-script": "catalog:",
     "@types/node": "catalog:",
-    "@typescript/v7": "npm:typescript@^7.0.2",
+    "@typescript/v7": "npm:typescript@^7.1.2",
     "@vitejs/plugin-vue": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@vue/test-utils": "catalog:",

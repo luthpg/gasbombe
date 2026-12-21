@@ -3,13 +3,13 @@ import { AppError } from "./error-boundary";
 
 /**
  * 最小クリティカルセクションで排他制御を行う LockService ラッパー。
- * UI 待機や重い前処理は必ずコールバック外で行い、シート読み書き区間のみをロックする。
+ * スタンドアロン GAS 前提のため、常に ScriptLock に統一する。
  */
 export function useExclusive<T>(
   callback: () => T,
   timeoutMs: number = LIMITS.LOCK_TIMEOUT_MS,
 ): T {
-  const lock = LockService.getDocumentLock() ?? LockService.getScriptLock();
+  const lock = LockService.getScriptLock();
   const acquired = lock.tryLock(timeoutMs);
   if (!acquired) {
     throw new AppError(

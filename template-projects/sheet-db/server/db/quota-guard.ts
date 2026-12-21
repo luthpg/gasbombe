@@ -1,13 +1,33 @@
-import { LIMITS } from "~/server/config/sheets";
+import {
+  LIMITS,
+  makeSheetRoleMarker,
+  SHEET_ROLES,
+} from "~/server/config/sheets";
 import { AppError } from "~/server/lib/error-boundary";
-import { getActiveSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
-import type { QuotaStatus } from "~/shared/types";
+import { getTargetSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
+import type { QuotaStatus, SheetRole } from "~/shared/types";
+
+const TRIMMABLE_ROLES: ReadonlySet<SheetRole> = new Set<SheetRole>([
+  "records",
+  "masters",
+  "audit_logs",
+  "error_logs",
+]);
+
+export function createEmptyQuotaStatus(): QuotaStatus {
+  return {
+    totalCells: 0,
+    maxCells: LIMITS.MAX_SPREADSHEET_CELLS,
+    usageRatio: 0,
+    level: "OK",
+  };
+}
 
 /**
  * スプレッドシート全体のセル使用量を計算し、1,000万セル制限に対するステータスを返す。
  */
 export function getCellQuotaStatus(
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): QuotaStatus {
   let totalCells = 0;
   for (const sheet of ss.getSheets()) {
@@ -54,15 +74,36 @@ export function ensureSheetCapacity(
   }
 }
 
+function getManagedTrimmableSheets(
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet,
+): GoogleAppsScript.Spreadsheet.Sheet[] {
+  const markers = new Set<string>();
+  for (const role of SHEET_ROLES) {
+    if (TRIMMABLE_ROLES.has(role)) {
+      markers.add(makeSheetRoleMarker(role));
+    }
+  }
+  return ss.getSheets().filter((sheet) => {
+    try {
+      const a1 = String(sheet.getRange(1, 1).getValue() ?? "").trim();
+      return markers.has(a1);
+    } catch {
+      return false;
+    }
+  });
+}
+
 /**
- * 各シートの末尾に余っている空白行・空白列をトリムしてセル使用量を回収する。
+ * 管理対象 DB シート（View_Assets およびユーザー追加シートを除外）の末尾空白行・空白列をトリムする。
  */
 export function trimEmptyEdges(
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
   keepRowBuffer = 20,
+  targetSheets?: readonly GoogleAppsScript.Spreadsheet.Sheet[],
 ): number {
+  const sheets = targetSheets ?? getManagedTrimmableSheets(ss);
   let reclaimed = 0;
-  for (const sheet of ss.getSheets()) {
+  for (const sheet of sheets) {
     const lastRow = Math.max(sheet.getLastRow(), 2);
     const maxRows = sheet.getMaxRows();
     const keepRows = lastRow + keepRowBuffer;
@@ -84,12 +125,28 @@ export function trimEmptyEdges(
 }
 
 /**
+ * 既存グリッドの余白内に収まる場合は純増 0 として見積もる。
+ */
+export function estimateAdditionalCellsForAppend(
+  sheet: GoogleAppsScript.Spreadsheet.Sheet,
+  rowsToAppend: number,
+  numCols: number,
+): number {
+  if (rowsToAppend <= 0) return 0;
+  const requiredRows = sheet.getLastRow() + rowsToAppend;
+  const deficitRows = Math.max(0, requiredRows - sheet.getMaxRows());
+  const effectiveCols = Math.max(sheet.getMaxColumns(), numCols);
+  if (deficitRows === 0) return 0;
+  return (deficitRows + LIMITS.ROW_BUFFER) * effectiveCols;
+}
+
+/**
  * 書き込み前にファイル全体のセル数制限を検証する。
- * CRITICAL 到達時は空白行列の自動トリムを試み、それでも BLOCKED なら安全停止する。
+ * CRITICAL 到達時は管理対象シートの空白行列トリムを試み、BLOCKED なら安全停止する。
  */
 export function assertWithinCellQuota(
   additionalCells: number,
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): QuotaStatus {
   let status = getCellQuotaStatus(ss);
   const projectedRatio =

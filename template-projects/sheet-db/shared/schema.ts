@@ -16,14 +16,48 @@ export const ASSET_STATUS_LABELS: Record<AssetStatus, string> = {
   DISPOSED: "廃棄済",
 };
 
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function isValidIsoCalendarDate(value: string): boolean {
+  const match = ISO_DATE_REGEX.exec(value);
+  if (match == null) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return (
+    d.getUTCFullYear() === year &&
+    d.getUTCMonth() === month - 1 &&
+    d.getUTCDate() === day
+  );
+}
 
 const optionalDateString = z
   .string()
   .trim()
-  .refine((v) => v === "" || ISO_DATE_REGEX.test(v), {
-    message: "日付は YYYY-MM-DD 形式で入力してください",
+  .refine((v) => v === "" || isValidIsoCalendarDate(v), {
+    message: "日付は実在する YYYY-MM-DD 形式で入力してください",
   });
+
+const purchasePriceSchema = z.preprocess(
+  (val) => {
+    if (val === "" || val == null) return 0;
+    if (typeof val === "boolean") return Number.NaN;
+    if (typeof val === "string") {
+      const trimmed = val.trim();
+      if (trimmed === "") return 0;
+      const num = Number(trimmed);
+      return Number.isFinite(num) ? num : Number.NaN;
+    }
+    return val;
+  },
+  z
+    .number({ message: "購入金額は数値で入力してください" })
+    .int("購入金額は整数で入力してください")
+    .min(0, "購入金額は0以上で入力してください")
+    .max(999_999_999, "購入金額が上限を超えています"),
+);
 
 export const assetInputSchema = z
   .object({
@@ -32,8 +66,16 @@ export const assetInputSchema = z
       .trim()
       .min(1, "資産名は必須です")
       .max(120, "資産名は120文字以内で入力してください"),
-    category: z.string().trim().min(1, "大分類は必須です"),
-    subCategory: z.string().trim().default(""),
+    category: z
+      .string()
+      .trim()
+      .min(1, "大分類は必須です")
+      .max(100, "大分類は100文字以内で入力してください"),
+    subCategory: z
+      .string()
+      .trim()
+      .max(100, "小分類は100文字以内で入力してください")
+      .default(""),
     serialNumber: z
       .string()
       .trim()
@@ -51,12 +93,7 @@ export const assetInputSchema = z
       .max(120, "保管場所は120文字以内で入力してください")
       .default(""),
     purchasedAt: optionalDateString.default(""),
-    purchasePrice: z.coerce
-      .number()
-      .int("購入金額は整数で入力してください")
-      .min(0, "購入金額は0以上で入力してください")
-      .max(999_999_999, "購入金額が上限を超えています")
-      .default(0),
+    purchasePrice: purchasePriceSchema.default(0),
     disposedAt: optionalDateString.default(""),
     note: z
       .string()
@@ -302,7 +339,7 @@ export const AUDIT_LOG_COLUMNS = [
   },
   { key: "timestamp", colKey: "Col_timestamp", label: "日時", width: 170 },
   { key: "actor", colKey: "Col_actor", label: "実行者", width: 180 },
-  { key: "source", colKey: "Col_source", label: "操作経路", width: 110 },
+  { key: "source", colKey: "Col_source", label: "操作経路", width: 130 },
   { key: "action", colKey: "Col_action", label: "操作種別", width: 110 },
   { key: "recordId", colKey: "Col_recordId", label: "対象資産ID", width: 140 },
   {
@@ -366,10 +403,62 @@ export const ERROR_LOG_COLUMNS = [
   { key: "stack", colKey: "Col_stack", label: "スタック", width: 320 },
 ] as const;
 
+export const mutationOperationSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("create"),
+    clientRowIndex: z.number().int().min(0),
+    input: assetInputSchema,
+    note: z.string().max(1000).optional(),
+  }),
+  z.object({
+    kind: z.literal("update"),
+    clientRowIndex: z.number().int().min(0),
+    recordId: z.string().trim().min(1),
+    expectedVersion: z.number().int().min(1),
+    input: assetInputSchema,
+    note: z.string().max(1000).optional(),
+  }),
+  z.object({
+    kind: z.literal("delete"),
+    clientRowIndex: z.number().int().min(0),
+    recordId: z.string().trim().min(1),
+    expectedVersion: z.number().int().min(1),
+    note: z.string().max(1000).optional(),
+  }),
+  z.object({
+    kind: z.literal("restore"),
+    clientRowIndex: z.number().int().min(0),
+    recordId: z.string().trim().min(1),
+    expectedVersion: z.number().int().min(1),
+    note: z.string().max(1000).optional(),
+  }),
+]);
+
+export const mutationSourceSchema = z.enum([
+  "WEBAPP_SINGLE",
+  "WEBAPP_BULK",
+  "REVERT",
+  "SYSTEM",
+]);
+
+export const commitMutationRequestSchema = z.object({
+  txId: z
+    .string()
+    .trim()
+    .min(1, "txId は必須です")
+    .max(128, "txId が長すぎます"),
+  source: mutationSourceSchema,
+  operations: z
+    .array(mutationOperationSchema)
+    .max(500, "1回のリクエストで処理できる件数は500件までです"),
+  chunkIndex: z.number().int().min(0).optional(),
+  totalChunks: z.number().int().min(1).optional(),
+});
+
 export function createEmptyAssetInput(): AssetInput {
   return {
     assetName: "",
-    category: "PC",
+    category: "",
     subCategory: "",
     serialNumber: "",
     status: "IN_STOCK",

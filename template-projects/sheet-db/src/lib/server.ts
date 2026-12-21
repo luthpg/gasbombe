@@ -154,6 +154,8 @@ const MOCK_MASTERS: MasterItem[] = [
   },
 ];
 
+let mockSpreadsheetId = "mock-spreadsheet-id";
+
 const mockAssets: AssetRecord[] = [
   {
     id: "AST-2026-0001",
@@ -203,7 +205,7 @@ const mockHistory: AuditLogEntry[] = [
     txId: "tx-demo-2",
     timestamp: "2026-04-10T10:00:00.000Z",
     actor: "admin@example.com",
-    source: "SIDEBAR",
+    source: "WEBAPP_SINGLE",
     action: "UPDATE",
     recordId: "AST-2026-0001",
     versionBefore: 1,
@@ -345,6 +347,8 @@ function runMockPreview(ops: MutationOperation[]): PreviewMutationResult {
           ...existing,
           isDeleted: true,
           version: existing.version + 1,
+          updatedAt: new Date().toISOString(),
+          updatedBy: "demo-user@example.com",
         };
         items.push({
           clientRowIndex: op.clientRowIndex,
@@ -366,6 +370,31 @@ function runMockPreview(ops: MutationOperation[]): PreviewMutationResult {
         });
       } else {
         restoreCount++;
+        const after: AssetRecord = {
+          ...existing,
+          isDeleted: false,
+          version: existing.version + 1,
+          updatedAt: new Date().toISOString(),
+          updatedBy: "demo-user@example.com",
+        };
+        items.push({
+          clientRowIndex: op.clientRowIndex,
+          kind: "restore",
+          recordId: existing.id,
+          isProvisionalId: false,
+          versionBefore: existing.version,
+          versionAfter: after.version,
+          before: existing,
+          after,
+          diffs: [
+            {
+              field: "isDeleted",
+              label: "論理削除",
+              before: true,
+              after: false,
+            },
+          ],
+        });
       }
     }
   }
@@ -391,10 +420,11 @@ function runMockPreview(ops: MutationOperation[]): PreviewMutationResult {
 const mockupFunctions: PartialScriptType<ServerScripts> = {
   getInitialData: async () =>
     mockOk({
+      configured: true,
+      spreadsheetId: mockSpreadsheetId,
       userEmail: "demo-user@example.com",
       masters: MOCK_MASTERS,
       assets: mockAssets.filter((a) => !a.isDeleted).map(toViewRecord),
-      activeAsset: mockAssets[0] ?? null,
       quota: {
         totalCells: 1200,
         maxCells: 10_000_000,
@@ -408,10 +438,22 @@ const mockupFunctions: PartialScriptType<ServerScripts> = {
         .filter((a) => includeDeleted || !a.isDeleted)
         .map(toViewRecord),
     ),
-  getActiveRowAsset: async () => mockOk(mockAssets[0] ?? null),
   previewMutation: async (ops) => mockOk(runMockPreview(ops)),
   commitMutation: async (req) => {
     const preview = runMockPreview(req.operations);
+    if (!preview.canCommit) {
+      return {
+        ok: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message:
+            preview.issues[0]?.message ?? "入力検証エラーが発生しました。",
+          correlationId: `mock-err-${Date.now()}`,
+          retryable: false,
+          details: preview.issues,
+        },
+      };
+    }
     const affectedIds: string[] = [];
     for (const item of preview.items) {
       if (item.kind === "create") {
@@ -432,7 +474,9 @@ const mockupFunctions: PartialScriptType<ServerScripts> = {
             ? "CREATE"
             : item.kind === "delete"
               ? "DELETE"
-              : "UPDATE",
+              : item.kind === "restore"
+                ? "RESTORE"
+                : "UPDATE",
         recordId: item.recordId,
         versionBefore: item.versionBefore,
         versionAfter: item.versionAfter,
@@ -466,7 +510,8 @@ const mockupFunctions: PartialScriptType<ServerScripts> = {
     ),
   getSystemHealth: async (): Promise<ApiResult<SystemHealthResult>> =>
     mockOk({
-      spreadsheetId: "mock-spreadsheet-id",
+      configured: true,
+      spreadsheetId: mockSpreadsheetId,
       spreadsheetName: "備品・資産管理台帳 (Local Mock)",
       sheets: [
         {
@@ -543,9 +588,33 @@ const mockupFunctions: PartialScriptType<ServerScripts> = {
         usageRatio: 0.000319,
         level: "OK",
       },
-      importRangeFormula:
-        '=IMPORTRANGE("mock-spreadsheet-id", "\'View_Assets\'!B2:Z")',
+      importRangeFormula: `=IMPORTRANGE("${mockSpreadsheetId}", "'View_Assets'!B2:Z")`,
     }),
+  configureSpreadsheet: async (idOrUrl, initialize = false) => {
+    mockSpreadsheetId = idOrUrl.trim() || "mock-spreadsheet-id";
+    return mockOk({
+      spreadsheetId: mockSpreadsheetId,
+      spreadsheetName: "備品・資産管理台帳 (Local Mock)",
+      initializedRoles: initialize
+        ? ["records", "masters", "view_assets", "audit_logs", "error_logs"]
+        : [],
+    });
+  },
+  createAndBindSpreadsheet: async (title) => {
+    mockSpreadsheetId = `mock-created-${Date.now()}`;
+    return mockOk({
+      spreadsheetId: mockSpreadsheetId,
+      spreadsheetName: title?.trim() || "sheet-db 資産管理台帳",
+      spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${mockSpreadsheetId}`,
+      initializedRoles: [
+        "records",
+        "masters",
+        "view_assets",
+        "audit_logs",
+        "error_logs",
+      ],
+    });
+  },
   rebindSheet: async (role, targetSheetId) =>
     mockOk({
       role,
@@ -585,6 +654,7 @@ export const serverScripts = getPromisedServerScripts<ServerScripts>({
 
 const CHUNK_SIZE = 100;
 const MAX_RETRIES = 3;
+const MAX_CONTINUATIONS = 100;
 
 export function generateTxId(): string {
   if (
@@ -600,68 +670,174 @@ async function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export interface PartialCommitFailureDetails {
+  committedCount: number;
+  affectedIds: string[];
+  committedOpsCount: number;
+  remainingOpsCount: number;
+  txId: string;
+}
+
 /**
- * 大量オペレーションのチャンク分割送信＋一時障害（retryable）時の指数バックオフ自動リトライ付きコミット。
+ * 大量オペレーションのチャンク分割送信＋通信 reject リトライ＋`remainingStartIndex` 継続送信付きコミット。
+ * - `remainingStartIndex != null` が返された場合は未処理スライスをサブチャンクキーで継続送信する。
+ * - 通信例外（Promise reject）も捕捉して指数バックオフでリトライする。
+ * - 途中で失敗した場合はコミット済み件数・未処理件数を `error.details` に保持して返す。
  */
 export async function commitMutationWithRetry(
   request: Omit<CommitMutationRequest, "chunkIndex" | "totalChunks">,
   onProgress?: (done: number, total: number) => void,
+  commitFn: (
+    req: CommitMutationRequest,
+  ) => Promise<ApiResult<CommitMutationResult>> = (r) =>
+    serverScripts.commitMutation(r),
 ): Promise<ApiResult<CommitMutationResult>> {
   const ops = request.operations;
-  const totalChunks = Math.max(1, Math.ceil(ops.length / CHUNK_SIZE));
+  const totalOps = ops.length;
   const allAffectedIds: string[] = [];
   let totalCommitted = 0;
+  let allSkipped = totalOps > 0;
   let lastWarning: string | undefined;
 
-  for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
-    const slice = ops.slice(
-      chunkIndex * CHUNK_SIZE,
-      (chunkIndex + 1) * CHUNK_SIZE,
-    );
+  let cursor = 0;
+  let chunkIndex = 0;
+  let continuations = 0;
 
+  while (cursor < totalOps) {
+    continuations++;
+    if (continuations > MAX_CONTINUATIONS) {
+      const details: PartialCommitFailureDetails = {
+        committedCount: totalCommitted,
+        affectedIds: allAffectedIds,
+        committedOpsCount: cursor,
+        remainingOpsCount: totalOps - cursor,
+        txId: request.txId,
+      };
+      return {
+        ok: false,
+        error: {
+          code: "RETRYABLE_GAS_ERROR",
+          message: `分割送信回数が上限に達しました（確定済み: ${totalCommitted}件 / 未処理: ${totalOps - cursor}件）。`,
+          correlationId: `client-${Date.now()}`,
+          retryable: true,
+          details,
+        },
+      };
+    }
+
+    const slice = ops.slice(cursor, cursor + CHUNK_SIZE);
+    const totalChunks = Math.max(1, Math.ceil(totalOps / CHUNK_SIZE));
     let attempt = 0;
     let chunkResult: ApiResult<CommitMutationResult> | null = null;
 
     while (attempt < MAX_RETRIES) {
       attempt++;
-      const res = await serverScripts.commitMutation({
-        ...request,
-        operations: slice,
-        chunkIndex,
-        totalChunks,
-      });
+      let res: ApiResult<CommitMutationResult>;
+      try {
+        res = await commitFn({
+          ...request,
+          operations: slice,
+          chunkIndex,
+          totalChunks,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        res = {
+          ok: false,
+          error: {
+            code: "RETRYABLE_GAS_ERROR",
+            message: `通信エラーが発生しました: ${msg}`,
+            correlationId: `client-${Date.now()}`,
+            retryable: true,
+          },
+        };
+      }
 
       if (res.ok) {
         chunkResult = res;
         break;
       }
       if (!res.error.retryable || attempt >= MAX_RETRIES) {
-        return res;
+        const details: PartialCommitFailureDetails = {
+          committedCount: totalCommitted,
+          affectedIds: allAffectedIds,
+          committedOpsCount: cursor,
+          remainingOpsCount: totalOps - cursor,
+          txId: request.txId,
+        };
+        return {
+          ok: false,
+          error: {
+            ...res.error,
+            message:
+              cursor > 0
+                ? `${res.error.message}（確定済み: ${totalCommitted}件 / 未処理: ${totalOps - cursor}件）`
+                : res.error.message,
+            details,
+          },
+        };
       }
       await delay(500 * 2 ** (attempt - 1));
     }
 
     if (chunkResult == null || !chunkResult.ok) {
+      const details: PartialCommitFailureDetails = {
+        committedCount: totalCommitted,
+        affectedIds: allAffectedIds,
+        committedOpsCount: cursor,
+        remainingOpsCount: totalOps - cursor,
+        txId: request.txId,
+      };
       return {
         ok: false,
         error: {
           code: "RETRYABLE_GAS_ERROR",
-          message: "リトライ上限に達しました。入力下書きは保存されています。",
+          message: `リトライ上限に達しました（確定済み: ${totalCommitted}件 / 未処理: ${totalOps - cursor}件）。下書きは保持されています。`,
           correlationId: `client-${Date.now()}`,
           retryable: true,
+          details,
         },
       };
     }
 
     totalCommitted += chunkResult.data.committedCount;
     allAffectedIds.push(...chunkResult.data.affectedIds);
+    if (!chunkResult.data.duplicateSkipped) {
+      allSkipped = false;
+    }
     if (chunkResult.data.quotaWarning != null) {
       lastWarning = chunkResult.data.quotaWarning;
     }
-    onProgress?.(
-      Math.min((chunkIndex + 1) * CHUNK_SIZE, ops.length),
-      ops.length,
-    );
+
+    const remIdx = chunkResult.data.remainingStartIndex;
+    if (remIdx != null && remIdx >= 0 && remIdx < slice.length) {
+      if (remIdx === 0) {
+        // 進捗ゼロで時間超過が返った場合は安全停止（無限ループ防止）
+        const details: PartialCommitFailureDetails = {
+          committedCount: totalCommitted,
+          affectedIds: allAffectedIds,
+          committedOpsCount: cursor,
+          remainingOpsCount: totalOps - cursor,
+          txId: request.txId,
+        };
+        return {
+          ok: false,
+          error: {
+            code: "RETRYABLE_GAS_ERROR",
+            message: `実行時間制限により処理を中断しました（確定済み: ${totalCommitted}件 / 未処理: ${totalOps - cursor}件）。時間を置いて再実行してください。`,
+            correlationId: `client-${Date.now()}`,
+            retryable: true,
+            details,
+          },
+        };
+      }
+      cursor += remIdx;
+    } else {
+      cursor += slice.length;
+    }
+
+    chunkIndex++;
+    onProgress?.(cursor, totalOps);
   }
 
   return {
@@ -669,7 +845,7 @@ export async function commitMutationWithRetry(
     correlationId: request.txId,
     data: {
       txId: request.txId,
-      duplicateSkipped: false,
+      duplicateSkipped: allSkipped,
       committedCount: totalCommitted,
       remainingStartIndex: null,
       affectedIds: allAffectedIds,

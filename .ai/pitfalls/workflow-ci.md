@@ -30,9 +30,9 @@ GitHub Actions、Turborepo、`pnpm`、および Windows PowerShell 5.1 環境に
 - **理由**: Windows PowerShell 5.1 は `&&` / `||` をサポートしておらず、パースエラーになる。
 - **参照**: [`../../.agents/skills/pr-and-git-workflow/SKILL.md`](../../.agents/skills/pr-and-git-workflow/SKILL.md)
 
-## 公開ワークフロー（`publish.yaml`）のトリガーと最小権限
+## 公開ワークフロー（`publish.yaml`）のトリガー・`dgs` 動的取得・最小権限
 
-- **NG**: 確認前に `v*` タグをリモートへプッシュする、または `publish.yaml` に不要な書き込み権限を追加する。
-- **OK**: リリース時は必ず [`.agents/skills/npm-release-workflow/SKILL.md`](../../.agents/skills/npm-release-workflow/SKILL.md) の公開前チェック（`build`, `test`, `pack:check`, `package.json` version 確認）を完了してからタグ付けする。
-- **理由**: [`.github/workflows/publish.yaml`](../../.github/workflows/publish.yaml) は `v*` タグのプッシュで即座に `npm publish --access public` を実行する。
+- **NG**: 確認前に `v*` タグをリモートへプッシュする、`publish.yaml` に不要な書き込み権限を追加する、または `dgs` 取得結果の存在検証なしで公開ビルドを進める。
+- **OK**: リリース時は必ず [`.agents/skills/npm-release-workflow/SKILL.md`](../../.agents/skills/npm-release-workflow/SKILL.md) の公開前チェック（`build`, `test`, `pack:check`, `package.json` version 確認）を完了してからタグ付けする。[`publish.yaml`](../../.github/workflows/publish.yaml) では `pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y` 直後と `REQUIRE_DGS_SKILL=true pnpm build` 後に 6 テンプレートへの `SKILL.md.ejs` 出力を検証する。
+- **理由**: [`.github/workflows/publish.yaml`](../../.github/workflows/publish.yaml) は `v*` タグのプッシュで即座に `npm publish --access public` を実行する。また `dgs` はリポジトリ管理外のため、取得失敗を検知しないと欠落したまま公開されてしまう。
 - **参照**: [`../../.github/workflows/publish.yaml`](../../.github/workflows/publish.yaml)

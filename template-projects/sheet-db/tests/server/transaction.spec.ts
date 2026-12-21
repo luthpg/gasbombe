@@ -1,14 +1,19 @@
 import { mockChain } from "@ciderjs/vitest-plugin-gas-mock";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { configureSpreadsheet, getInitialData } from "~/server/api/ledger-api";
+import { makeSheetRoleMarker, ROW_HEADER_ANCHOR } from "~/server/config/sheets";
 import { setupSheets } from "~/server/db/setup";
 import { commitMutation, previewMutation } from "~/server/db/transaction";
 import {
+  archiveAuditLogs,
   buildRevertOperation,
   getRecordHistory,
+  hasCommittedTxId,
 } from "~/server/log/audit-logger";
+import { validateOperations } from "~/server/validation/server-validator";
 import { createFakeSpreadsheet } from "~/tests/helpers/fakeSheet";
 
-describe("transaction / validation / audit-log / rollback", () => {
+describe("transaction / validation / audit-log / rollback / standalone", () => {
   let propBag: Record<string, string>;
   let cacheBag: Record<string, string>;
 
@@ -41,10 +46,10 @@ describe("transaction / validation / audit-log / rollback", () => {
       releaseLock: () => {},
     };
 
-    mockChain("PropertiesService.getDocumentProperties", () => mockProps);
+    // スタンドアロン GAS 前提：Script スコープのみモック
     mockChain("PropertiesService.getScriptProperties", () => mockProps);
-    mockChain("CacheService.getDocumentCache", () => mockCache);
-    mockChain("LockService.getDocumentLock", () => mockLock);
+    mockChain("CacheService.getScriptCache", () => mockCache);
+    mockChain("LockService.getScriptLock", () => mockLock);
     mockChain("Session.getActiveUser.getEmail", () => "tester@example.com");
     mockChain(
       "Utilities.getUuid",
@@ -53,7 +58,33 @@ describe("transaction / validation / audit-log / rollback", () => {
     mockChain("SpreadsheetApp.flush", () => {});
   });
 
-  it("Dry-Run Diff 確認 -> 確定コミット -> 冪等性スキップ -> 履歴取得 & Revert が一貫動作すること", () => {
+  it("未設定時の getInitialData は configured: false を返し、configureSpreadsheet で接続・初期化できること", () => {
+    const fake = createFakeSpreadsheet("1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs");
+    mockChain("SpreadsheetApp.openById", () => fake.spreadsheet);
+
+    const initial = getInitialData();
+    expect(initial.ok).toBe(true);
+    if (initial.ok) {
+      expect(initial.data.configured).toBe(false);
+    }
+
+    const cfg = configureSpreadsheet(
+      "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs/edit",
+      true,
+    );
+    expect(cfg.ok).toBe(true);
+
+    const after = getInitialData();
+    expect(after.ok).toBe(true);
+    if (after.ok) {
+      expect(after.data.configured).toBe(true);
+      expect(after.data.spreadsheetId).toBe(
+        "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs",
+      );
+    }
+  });
+
+  it("Dry-Run Diff -> 確定コミット -> 冪等性スキップ -> 履歴取得 & DELETE 復元 Revert が一貫動作すること", () => {
     const fake = createFakeSpreadsheet();
     setupSheets(fake.spreadsheet);
 
@@ -83,7 +114,7 @@ describe("transaction / validation / audit-log / rollback", () => {
     expect(preview.items[0]?.recordId).toMatch(/^AST-\d{4}-0001$/);
 
     const commit1 = commitMutation(
-      { txId: "tx-create-1", source: "SIDEBAR", operations: createOps },
+      { txId: "tx-create-1", source: "WEBAPP_SINGLE", operations: createOps },
       fake.spreadsheet,
     );
     expect(commit1.committedCount).toBe(1);
@@ -91,83 +122,47 @@ describe("transaction / validation / audit-log / rollback", () => {
     const createdId = commit1.affectedIds[0] as string;
 
     const commitDup = commitMutation(
-      { txId: "tx-create-1", source: "SIDEBAR", operations: createOps },
+      { txId: "tx-create-1", source: "WEBAPP_SINGLE", operations: createOps },
       fake.spreadsheet,
     );
     expect(commitDup.duplicateSkipped).toBe(true);
     expect(commitDup.committedCount).toBe(0);
 
-    const dupPreview = previewMutation(createOps, fake.spreadsheet);
-    expect(dupPreview.canCommit).toBe(false);
-    expect(dupPreview.issues[0]?.code).toBe("DUPLICATE_SERIAL_NUMBER");
-
-    const baseInput = createOps[0]?.input;
-    expect(baseInput).toBeDefined();
-    if (baseInput == null) return;
-
-    const updateRes = commitMutation(
+    // 論理削除 -> DELETE 履歴からの Revert が kind: "restore" となり論理削除解除されること
+    commitMutation(
       {
-        txId: "tx-update-1",
-        source: "SIDEBAR",
+        txId: "tx-del-1",
+        source: "WEBAPP_SINGLE",
         operations: [
           {
-            kind: "update",
+            kind: "delete",
             clientRowIndex: 0,
             recordId: createdId,
             expectedVersion: 1,
-            input: {
-              ...baseInput,
-              status: "IN_USE",
-              assignee: "yamada@example.com",
-            },
           },
         ],
       },
       fake.spreadsheet,
     );
-    expect(updateRes.committedCount).toBe(1);
 
-    const history = getRecordHistory(createdId, fake.spreadsheet);
-    expect(history).toHaveLength(2);
-    expect(history[0]?.action).toBe("UPDATE");
-    expect(history[0]?.before?.status).toBe("IN_STOCK");
-    expect(history[0]?.after?.status).toBe("IN_USE");
+    const historyAfterDel = getRecordHistory(createdId, fake.spreadsheet);
+    expect(historyAfterDel[0]?.action).toBe("DELETE");
+    const delLog = historyAfterDel[0];
+    expect(delLog).toBeDefined();
+    if (delLog == null) return;
 
-    const conflictPreview = previewMutation(
-      [
-        {
-          kind: "update",
-          clientRowIndex: 0,
-          recordId: createdId,
-          expectedVersion: 1,
-          input: baseInput,
-        },
-      ],
-      fake.spreadsheet,
-    );
-    expect(conflictPreview.canCommit).toBe(false);
-    expect(conflictPreview.issues[0]?.code).toBe("OPTIMISTIC_LOCK_CONFLICT");
-
-    const latestHistory = history[0];
-    expect(latestHistory).toBeDefined();
-    if (latestHistory == null) return;
-
-    const revertOp = buildRevertOperation(latestHistory, 2);
-    expect(revertOp).not.toBeNull();
+    const revertOp = buildRevertOperation(delLog, 2, true);
+    expect(revertOp?.kind).toBe("restore");
     if (revertOp == null) return;
 
     const revertRes = commitMutation(
-      {
-        txId: "tx-revert-1",
-        source: "REVERT",
-        operations: [revertOp],
-      },
+      { txId: "tx-revert-del-1", source: "REVERT", operations: [revertOp] },
       fake.spreadsheet,
     );
     expect(revertRes.committedCount).toBe(1);
   });
 
-  it("監査ログ書き込み中に失敗した場合、Records が補償ロールバックされること", () => {
+  it("監査ログ書込後に flush が失敗して ROLLBACK された txId は、同一 txId のリトライで再コミットできること", () => {
     const fake = createFakeSpreadsheet();
     setupSheets(fake.spreadsheet);
 
@@ -176,41 +171,317 @@ describe("transaction / validation / audit-log / rollback", () => {
     if (recordsSheet == null) return;
     const beforeLastRow = recordsSheet.getLastRow();
 
+    let shouldFail = true;
     mockChain("SpreadsheetApp.flush", () => {
-      throw new Error("Service Spreadsheets failed");
+      if (shouldFail) {
+        shouldFail = false;
+        throw new Error("Service Spreadsheets failed");
+      }
     });
+
+    const ops = [
+      {
+        kind: "create" as const,
+        clientRowIndex: 0,
+        input: {
+          assetName: "Rollback Target",
+          category: "PC",
+          subCategory: "LAPTOP_MAC",
+          serialNumber: "SN-RB-1",
+          status: "IN_STOCK" as const,
+          assignee: "",
+          location: "HQ_STORAGE",
+          purchasedAt: "",
+          purchasePrice: 100000,
+          disposedAt: "",
+          note: "",
+        },
+      },
+    ];
 
     const spyErr = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() =>
       commitMutation(
-        {
-          txId: "tx-fail-1",
-          source: "SIDEBAR",
-          operations: [
-            {
-              kind: "create",
-              clientRowIndex: 0,
-              input: {
-                assetName: "Rollback Target",
-                category: "PC",
-                subCategory: "LAPTOP_MAC",
-                serialNumber: "SN-RB-1",
-                status: "IN_STOCK",
-                assignee: "",
-                location: "HQ_STORAGE",
-                purchasedAt: "",
-                purchasePrice: 100000,
-                disposedAt: "",
-                note: "",
-              },
-            },
-          ],
-        },
+        { txId: "tx-retry-after-rb", source: "WEBAPP_SINGLE", operations: ops },
         fake.spreadsheet,
       ),
     ).toThrow(/Service Spreadsheets failed/);
     spyErr.mockRestore();
 
+    // Records は元に戻っている
     expect(recordsSheet.getLastRow()).toBe(beforeLastRow);
+    // 最新行が ROLLBACK のため未コミット扱いになる
+    expect(hasCommittedTxId("tx-retry-after-rb", fake.spreadsheet)).toBe(false);
+
+    // 同一 txId でのリトライがスキップされず成功する
+    const retryRes = commitMutation(
+      { txId: "tx-retry-after-rb", source: "WEBAPP_SINGLE", operations: ops },
+      fake.spreadsheet,
+    );
+    expect(retryRes.duplicateSkipped).toBe(false);
+    expect(retryRes.committedCount).toBe(1);
+    expect(recordsSheet.getLastRow()).toBe(beforeLastRow + 1);
+  });
+
+  it("setupSheets 修復が既存列順・ラベルを保持し、View_Assets 数式を動的列文字で生成すること", () => {
+    const fake = createFakeSpreadsheet();
+    const rec = fake.addSheet(
+      "Records",
+      [
+        [
+          makeSheetRoleMarker("records"),
+          "Col_assetName",
+          "Col_id",
+          "Col_version",
+          "Col_category",
+        ],
+        [ROW_HEADER_ANCHOR, "カスタム品名", "カスタムID", "Ver", "分類"],
+        ["", "ThinkPad", "AST-2026-0001", "1", "PC"],
+      ],
+      101,
+    );
+    const mst = fake.addSheet(
+      "Masters",
+      [
+        [
+          makeSheetRoleMarker("masters"),
+          "Col_label",
+          "Col_code",
+          "Col_masterType",
+        ],
+        [ROW_HEADER_ANCHOR, "名称", "コード", "種別"],
+        ["", "PC本体", "PC", "category"],
+      ],
+      102,
+    );
+
+    setupSheets(fake.spreadsheet);
+
+    // 既存列順・カスタム日本語ラベルが壊れていないこと
+    const header1 = rec.sheet.getRange(1, 1, 1, 5).getValues()[0];
+    const header2 = rec.sheet.getRange(2, 1, 1, 5).getValues()[0];
+    expect(header1).toEqual([
+      makeSheetRoleMarker("records"),
+      "Col_assetName",
+      "Col_id",
+      "Col_version",
+      "Col_category",
+    ]);
+    expect(header2).toEqual([
+      ROW_HEADER_ANCHOR,
+      "カスタム品名",
+      "カスタムID",
+      "Ver",
+      "分類",
+    ]);
+
+    // View_Assets の数式が Records の実列（Col_assetName = B, Col_id = C）を動的に参照していること
+    const viewHandle = Array.from(fake.sheets.values()).find(
+      (s) => s.name === "View_Assets",
+    );
+    expect(viewHandle).toBeDefined();
+    expect(viewHandle?.formulas.get("3:2")).toBe(
+      "=ARRAYFORMULA('Records'!C3:C)",
+    );
+    expect(viewHandle?.formulas.get("3:4")).toBe(
+      "=ARRAYFORMULA('Records'!B3:B)",
+    );
+    // Masters の実列（Col_masterType = D, Col_code = C, Col_label = B）を参照していること
+    const catLabelFormula = viewHandle?.formulas.get("3:20") ?? "";
+    expect(catLabelFormula).toContain("'Masters'!D3:D");
+    expect(catLabelFormula).toContain("'Masters'!C3:C");
+    expect(catLabelFormula).toContain("'Masters'!B3:B");
+    expect(mst.sheet.getLastRow()).toBe(3);
+  });
+
+  it("validateOperations: バッチ内重複 recordId・状態遷移・restore シリアル重複・空マスタを検出すること", () => {
+    const existingById = new Map([
+      [
+        "AST-1",
+        {
+          id: "AST-1",
+          version: 1,
+          assetName: "Active",
+          category: "PC",
+          subCategory: "",
+          serialNumber: "SN-DUP",
+          status: "IN_STOCK" as const,
+          assignee: "",
+          location: "",
+          purchasedAt: "",
+          purchasePrice: 0,
+          disposedAt: "",
+          note: "",
+          isDeleted: false,
+          createdAt: "",
+          createdBy: "",
+          updatedAt: "",
+          updatedBy: "",
+        },
+      ],
+      [
+        "AST-2",
+        {
+          id: "AST-2",
+          version: 1,
+          assetName: "Deleted",
+          category: "PC",
+          subCategory: "",
+          serialNumber: "SN-DUP",
+          status: "IN_STOCK" as const,
+          assignee: "",
+          location: "",
+          purchasedAt: "",
+          purchasePrice: 0,
+          disposedAt: "",
+          note: "",
+          isDeleted: true,
+          createdAt: "",
+          createdBy: "",
+          updatedAt: "",
+          updatedBy: "",
+        },
+      ],
+    ]);
+
+    const res = validateOperations(
+      [
+        {
+          kind: "delete",
+          clientRowIndex: 0,
+          recordId: "AST-1",
+          expectedVersion: 1,
+        },
+        {
+          kind: "delete",
+          clientRowIndex: 1,
+          recordId: "AST-1",
+          expectedVersion: 1,
+        },
+        {
+          kind: "restore",
+          clientRowIndex: 2,
+          recordId: "AST-2",
+          expectedVersion: 1,
+        },
+      ],
+      { existingById, masters: [] },
+    );
+
+    expect(res.issues.some((i) => i.code === "DUPLICATE_RECORD_IN_BATCH")).toBe(
+      true,
+    );
+    expect(res.issues.some((i) => i.code === "DUPLICATE_SERIAL_NUMBER")).toBe(
+      true,
+    );
+
+    // category マスタが空でも検証がスキップされないこと
+    const emptyMasterRes = validateOperations(
+      [
+        {
+          kind: "create",
+          clientRowIndex: 0,
+          input: {
+            assetName: "X",
+            category: "UNKNOWN",
+            subCategory: "",
+            serialNumber: "",
+            status: "IN_STOCK",
+            assignee: "",
+            location: "",
+            purchasedAt: "",
+            purchasePrice: 0,
+            disposedAt: "",
+            note: "",
+          },
+        },
+      ],
+      { existingById: new Map(), masters: [] },
+    );
+    expect(
+      emptyMasterRes.issues.some((i) => i.code === "INVALID_MASTER_CODE"),
+    ).toBe(true);
+  });
+
+  it("archiveAuditLogs: keepLatestRows 下限検証と logId チャンク境界保護が機能すること", () => {
+    const fake = createFakeSpreadsheet();
+    setupSheets(fake.spreadsheet);
+    const archiveFake = createFakeSpreadsheet("arch-id", "Archive");
+    mockChain("SpreadsheetApp.create", () => archiveFake.spreadsheet);
+    mockChain("Utilities.formatDate", () => "20261221_1200");
+
+    expect(() => archiveAuditLogs(10, fake.spreadsheet)).toThrow(
+      /100 以上の整数/,
+    );
+
+    const auditHandle = Array.from(fake.sheets.values()).find(
+      (s) => s.name === "AuditLogs",
+    );
+    expect(auditHandle).toBeDefined();
+    if (auditHandle == null) return;
+
+    // 102 行（うち最後の 2 行が同じ logId のチャンク）
+    const baseRow = [
+      "",
+      "log-0",
+      "tx-0",
+      "0",
+      "1",
+      "2026-01-01",
+      "a",
+      "SYSTEM",
+      "CREATE",
+      "AST-1",
+      "",
+      "1",
+      "",
+      "",
+      "",
+      "{}",
+      "",
+    ];
+    for (let i = 0; i < 100; i++) {
+      const r = [...baseRow];
+      r[1] = `log-${i}`;
+      auditHandle.rows.push(r);
+    }
+    const splitA = [...baseRow];
+    splitA[1] = "log-split";
+    splitA[3] = "0";
+    splitA[4] = "2";
+    const splitB = [...baseRow];
+    splitB[1] = "log-split";
+    splitB[3] = "1";
+    splitB[4] = "2";
+    // logId が同じチャンクが境界(cut=2)にまたがる位置へ配置
+    auditHandle.rows.splice(2, 0, splitA, splitB);
+    auditHandle.maxRows = 200;
+    auditHandle.maxCols = 20;
+
+    const result = archiveAuditLogs(101, fake.spreadsheet);
+    // 単純計算なら cut=1 だが splitA/splitB を分断しないため 0 件退避となる
+    expect(result.archivedCount).toBe(0);
+  });
+
+  it("commitMutation: 未知の kind を Zod 検証で拒否すること", () => {
+    const fake = createFakeSpreadsheet();
+    setupSheets(fake.spreadsheet);
+    expect(() =>
+      commitMutation(
+        {
+          txId: "tx-bad",
+          source: "WEBAPP_SINGLE",
+          operations: [
+            {
+              kind: "unknown_op" as "delete",
+              clientRowIndex: 0,
+              recordId: "AST-1",
+              expectedVersion: 1,
+            },
+          ],
+        },
+        fake.spreadsheet,
+      ),
+    ).toThrow();
   });
 });

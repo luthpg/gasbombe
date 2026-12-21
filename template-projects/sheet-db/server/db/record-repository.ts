@@ -1,6 +1,7 @@
 import { PROPERTY_KEYS } from "~/server/config/sheets";
+import { AppError } from "~/server/lib/error-boundary";
 import { createPropertyStore } from "~/server/lib/proxy-properties";
-import { getActiveSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
+import { getTargetSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
 import {
   ASSET_STATUS_LABELS,
   type AssetRecord,
@@ -15,6 +16,16 @@ import {
   type SheetTableLayout,
 } from "./sheet-client";
 import { resolveSheet } from "./sheet-registry";
+
+const FORMULA_ERROR_TOKENS = new Set([
+  "#REF!",
+  "#N/A",
+  "#VALUE!",
+  "#NAME?",
+  "#DIV/0!",
+  "#ERROR!",
+  "#NUM!",
+]);
 
 function formatDateCell(val: unknown): string {
   if (val == null || val === "") return "";
@@ -31,6 +42,10 @@ function parseBooleanCell(val: unknown): boolean {
   return val === true || String(val).trim().toLowerCase() === "true";
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function parseAssetRow(
   row: readonly unknown[],
   layout: SheetTableLayout,
@@ -41,7 +56,7 @@ export function parseAssetRow(
   };
 
   const id = String(get("Col_id") ?? "").trim();
-  if (id === "") return null;
+  if (id === "" || FORMULA_ERROR_TOKENS.has(id)) return null;
 
   const statusRaw = String(get("Col_status") ?? "IN_STOCK").trim();
   const status: AssetStatus =
@@ -79,7 +94,7 @@ export function assetRecordToColEntries(
 ): Record<string, unknown> {
   return {
     Col_id: record.id,
-    Col_version: record.version,
+    Col_version: String(record.version),
     Col_assetName: record.assetName,
     Col_category: record.category,
     Col_subCategory: record.subCategory,
@@ -88,10 +103,10 @@ export function assetRecordToColEntries(
     Col_assignee: record.assignee,
     Col_location: record.location,
     Col_purchasedAt: record.purchasedAt,
-    Col_purchasePrice: record.purchasePrice,
+    Col_purchasePrice: String(record.purchasePrice),
     Col_disposedAt: record.disposedAt,
     Col_note: record.note,
-    Col_isDeleted: record.isDeleted,
+    Col_isDeleted: String(record.isDeleted),
     Col_createdAt: record.createdAt,
     Col_createdBy: record.createdBy,
     Col_updatedAt: record.updatedAt,
@@ -113,9 +128,10 @@ export function serializeAssetRow(
 
 /**
  * 正本 Records シートから全レコード＋行番号・生行スナップショットを取得する。
+ * 重複した資産 ID が存在する場合は INVALID_LAYOUT で安全停止する。
  */
 export function loadRecordsTable(
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): {
   sheet: GoogleAppsScript.Spreadsheet.Sheet;
   layout: SheetTableLayout;
@@ -123,21 +139,38 @@ export function loadRecordsTable(
   rawRowById: Map<string, { sheetRowNumber: number; raw: unknown[] }>;
 } {
   const sheet = resolveSheet("records", ss);
-  const { values, layout } = readTableValues(sheet);
+  const { values, layout } = readTableValues(sheet, {
+    enforcePlainText: true,
+    requiredColKeys: ["Col_id", "Col_version"],
+  });
   const rows: SheetRowRecord<AssetRecord>[] = [];
   const rawRowById = new Map<
     string,
     { sheetRowNumber: number; raw: unknown[] }
   >();
+  const duplicateIds: string[] = [];
 
   for (let r = layout.headerRowIndex + 1; r < values.length; r++) {
     const rawRow = values[r];
     if (rawRow == null) continue;
     const parsed = parseAssetRow(rawRow, layout);
     if (parsed == null) continue;
+    if (rawRowById.has(parsed.id)) {
+      duplicateIds.push(parsed.id);
+      continue;
+    }
     const sheetRowNumber = r + 1;
     rows.push({ sheetRowNumber, data: parsed });
     rawRowById.set(parsed.id, { sheetRowNumber, raw: [...rawRow] });
+  }
+
+  if (duplicateIds.length > 0) {
+    throw new AppError(
+      "INVALID_LAYOUT",
+      `Records シートに重複した資産番号が存在します: ${Array.from(new Set(duplicateIds)).join(", ")}。整合性のため書き込みを停止しました。`,
+      false,
+      { duplicateIds },
+    );
   }
 
   return { sheet, layout, rows, rawRowById };
@@ -145,15 +178,17 @@ export function loadRecordsTable(
 
 /**
  * 一覧表示・引用ピッカー用：結合済みの View_Assets シートから 1 通信で取得する。
- * View_Assets が未構築または空の場合は Records + Masters で安全にフォールバックする。
+ * View_Assets は数式評価シートのためセル書式 "@" 強制を行わない（enforcePlainText: false）。
  */
 export function listAssetsForView(
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
   includeDeleted = false,
 ): AssetViewRecord[] {
   try {
     const viewSheet = resolveSheet("view_assets", ss);
-    const { values, layout } = readTableValues(viewSheet);
+    const { values, layout } = readTableValues(viewSheet, {
+      enforcePlainText: false,
+    });
     const result: AssetViewRecord[] = [];
 
     for (let r = layout.headerRowIndex + 1; r < values.length; r++) {
@@ -166,7 +201,8 @@ export function listAssetsForView(
       const getStr = (colKey: string, fallback: string) => {
         const idx = layout.colKeyToIndex.get(colKey);
         const val = idx != null ? String(row[idx] ?? "").trim() : "";
-        return val || fallback;
+        if (val === "" || FORMULA_ERROR_TOKENS.has(val)) return fallback;
+        return val;
       };
 
       result.push({
@@ -217,10 +253,10 @@ export function allocateNextIds(
   count: number,
   now: Date = new Date(),
 ): string[] {
-  const store = createPropertyStore("document");
+  const store = createPropertyStore("script");
   const prefix = store.getString(PROPERTY_KEYS.ID_PREFIX, "AST");
   const year = now.getFullYear();
-  const pattern = new RegExp(`^${prefix}-${year}-(\\d+)$`);
+  const pattern = new RegExp(`^${escapeRegExp(prefix)}-${year}-(\\d+)$`);
 
   let maxSeq = 0;
   for (const id of existingIds) {

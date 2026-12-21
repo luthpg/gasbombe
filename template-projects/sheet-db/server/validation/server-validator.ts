@@ -17,8 +17,10 @@ export interface ValidationContext {
 
 /**
  * Layer 1（Zod 再検証）+ Layer 2（DB状態依存検証）を実行する。
- * - serialNumber の一意性（既存有効レコード + バッチ内重複）
- * - Masters 有効コード・親子カテゴリ整合性
+ * - 同一バッチ内の recordId 重複防止
+ * - 削除済み/未削除の状態遷移チェック
+ * - serialNumber の一意性（既存有効レコード + バッチ内重複、restore 含む）
+ * - Masters 有効コード・親子カテゴリ整合性（category 空マスタもスキップしない）
  * - version 楽観ロック照合
  * - セル文字数上限ガード
  */
@@ -49,8 +51,9 @@ export function validateOperations(
     }
   }
 
-  // バッチ内シリアル重複検知用
+  // バッチ内重複検知用
   const batchSerialRows = new Map<string, number>();
+  const batchRecordIds = new Map<string, number>();
 
   for (let i = 0; i < operations.length; i++) {
     const op = operations[i];
@@ -58,6 +61,20 @@ export function validateOperations(
     const rowIndex = op.clientRowIndex;
 
     if (op.kind === "update" || op.kind === "delete" || op.kind === "restore") {
+      const prevBatchRow = batchRecordIds.get(op.recordId);
+      if (prevBatchRow != null) {
+        issues.push({
+          clientRowIndex: rowIndex,
+          recordId: op.recordId,
+          field: "id",
+          code: "DUPLICATE_RECORD_IN_BATCH",
+          message: `同一バッチ内で資産 (${op.recordId}) が重複しています（#${prevBatchRow + 1}）`,
+          severity: "error",
+        });
+        continue;
+      }
+      batchRecordIds.set(op.recordId, rowIndex);
+
       const existing = ctx.existingById.get(op.recordId);
       if (existing == null) {
         issues.push({
@@ -80,10 +97,75 @@ export function validateOperations(
           severity: "error",
         });
       }
-    }
 
-    if (op.kind === "delete" || op.kind === "restore") {
-      continue;
+      if (op.kind === "delete") {
+        if (existing.isDeleted) {
+          issues.push({
+            clientRowIndex: rowIndex,
+            recordId: op.recordId,
+            field: "isDeleted",
+            code: "INVALID_STATE_TRANSITION",
+            message: `資産 (${op.recordId}) は既に論理削除されています`,
+            severity: "error",
+          });
+        }
+        continue;
+      }
+
+      if (op.kind === "restore") {
+        if (!existing.isDeleted) {
+          issues.push({
+            clientRowIndex: rowIndex,
+            recordId: op.recordId,
+            field: "isDeleted",
+            code: "INVALID_STATE_TRANSITION",
+            message: `資産 (${op.recordId}) は削除されていないため復元できません`,
+            severity: "error",
+          });
+          continue;
+        }
+        // restore 時もシリアル番号重複チェックを実施する
+        if (existing.serialNumber !== "") {
+          const normalizedSerial = existing.serialNumber.toLowerCase();
+          const owner = existingSerialOwner.get(normalizedSerial);
+          if (owner != null && owner !== existing.id) {
+            issues.push({
+              clientRowIndex: rowIndex,
+              recordId: existing.id,
+              field: "serialNumber",
+              code: "DUPLICATE_SERIAL_NUMBER",
+              message: `復元しようとしているシリアル番号 "${existing.serialNumber}" は既に有効な資産 (${owner}) で登録されています`,
+              severity: "error",
+            });
+          }
+          const dupRow = batchSerialRows.get(normalizedSerial);
+          if (dupRow != null) {
+            issues.push({
+              clientRowIndex: rowIndex,
+              recordId: existing.id,
+              field: "serialNumber",
+              code: "DUPLICATE_IN_BATCH",
+              message: `シリアル番号 "${existing.serialNumber}" がバッチ内の別行（#${dupRow + 1}）と重複しています`,
+              severity: "error",
+            });
+          } else {
+            batchSerialRows.set(normalizedSerial, rowIndex);
+          }
+        }
+        continue;
+      }
+
+      if (op.kind === "update" && existing.isDeleted) {
+        issues.push({
+          clientRowIndex: rowIndex,
+          recordId: op.recordId,
+          field: "isDeleted",
+          code: "INVALID_STATE_TRANSITION",
+          message: `削除済み資産 (${op.recordId}) は直接更新できません。先に復元してください。`,
+          severity: "error",
+        });
+        continue;
+      }
     }
 
     const parsed = assetInputSchema.safeParse(op.input);
@@ -118,9 +200,9 @@ export function validateOperations(
       }
     }
 
-    // Masters 整合性チェック
+    // Masters 整合性チェック（有効 category が 0 件の場合もスキップせずエラー化）
     const categoryMap = activeMastersByType.get("category");
-    if (categoryMap != null && !categoryMap.has(data.category)) {
+    if (categoryMap == null || !categoryMap.has(data.category)) {
       issues.push({
         clientRowIndex: rowIndex,
         recordId: op.kind === "update" ? op.recordId : undefined,
@@ -134,7 +216,7 @@ export function validateOperations(
     if (data.subCategory !== "") {
       const subMap = activeMastersByType.get("sub_category");
       const subItem = subMap?.get(data.subCategory);
-      if (subMap != null && subItem == null) {
+      if (subMap == null || subItem == null) {
         issues.push({
           clientRowIndex: rowIndex,
           recordId: op.kind === "update" ? op.recordId : undefined,
@@ -144,7 +226,6 @@ export function validateOperations(
           severity: "error",
         });
       } else if (
-        subItem != null &&
         subItem.parentCode !== "" &&
         subItem.parentCode !== data.category
       ) {
@@ -161,7 +242,7 @@ export function validateOperations(
 
     if (data.location !== "") {
       const locMap = activeMastersByType.get("location");
-      if (locMap != null && !locMap.has(data.location)) {
+      if (locMap == null || !locMap.has(data.location)) {
         issues.push({
           clientRowIndex: rowIndex,
           recordId: op.kind === "update" ? op.recordId : undefined,

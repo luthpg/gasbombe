@@ -676,7 +676,7 @@ importers:
         specifier: 'catalog:'
         version: 26.6.12
       '@typescript/v7':
-        specifier: npm:typescript@^7.0.2
+        specifier: npm:typescript@^7.1.2
         version: typescript@7.1.2
       '@vitejs/plugin-vue':
         specifier: 'catalog:'
@@ -764,7 +764,7 @@ importers:
         specifier: 'catalog:'
         version: 26.6.12
       '@typescript/v7':
-        specifier: npm:typescript@^7.0.2
+        specifier: npm:typescript@^7.1.2
         version: typescript@7.1.2
       '@vitejs/plugin-vue':
         specifier: 'catalog:'

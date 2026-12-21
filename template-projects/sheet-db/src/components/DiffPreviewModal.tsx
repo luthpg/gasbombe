@@ -16,12 +16,18 @@ export function DiffPreviewModal({
 }) {
   return (
     <div className="modal-backdrop">
-      <div className="modal-card">
+      <div
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="書き込み前 Diff 確認"
+      >
         <h3>書き込み前 Diff 確認</h3>
         <p className="muted">
           新規: {preview.summary.createCount}件 / 更新:{" "}
           {preview.summary.updateCount}件 / 削除: {preview.summary.deleteCount}
-          件 / エラー: {preview.summary.errorCount}件
+          件 / 復元: {preview.summary.restoreCount}件 / エラー:{" "}
+          {preview.summary.errorCount}件
         </p>
 
         <ValidationBanner issues={preview.issues} />
@@ -56,10 +62,18 @@ export function DiffPreviewModal({
                     {item.diffs.map((d) => (
                       <tr key={String(d.field)}>
                         <td>{d.label}</td>
-                        <td className="diff-before">
+                        <td
+                          className="diff-before"
+                          style={{ whiteSpace: "pre-wrap" }}
+                        >
                           {d.before == null ? "—" : String(d.before)}
                         </td>
-                        <td className="diff-after">{String(d.after ?? "")}</td>
+                        <td
+                          className="diff-after"
+                          style={{ whiteSpace: "pre-wrap" }}
+                        >
+                          {String(d.after ?? "")}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

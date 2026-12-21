@@ -35,7 +35,7 @@ You can upload your Clasp authentication json file to your GitHub repository, an
 
 ## Managing GAS External Libraries with `dgs` (Agent Skill)
 
-This template bundles the **`dgs`** Agent Skill in `.agents/skills/dgs/` for managing external Google Apps Script libraries in `server/appsscript.json` and wiring global TypeScript type definitions (`server/types/dgs/*.d.ts` and `globals.d.ts`) into the server-side `tsconfig` scope.
+This template bundles the **`dgs`** Agent Skill in `.agents/skills/dgs/` for managing external Google Apps Script libraries in `server/appsscript.json` and wiring global TypeScript type definitions (`server/types/dgs/*.d.ts` and `server/types/dgs/globals.d.ts`) into your `tsconfig.app.json` scope.
 
 - **Bundled type definitions**: Ready-to-use `.d.ts` files for popular GAS libraries (`OAuth2`, `FirestoreApp`, `Cheerio`, `ImgApp`, `BetterLog`, `Parser`, `SlackApp`, `ChatWorkClient`, `SpreadSheetsSQL`, `Day.js`) plus workflow support for generating types for unlisted or private GAS libraries.
 - **Bundler-first guardrail**: For general-purpose JS utilities (e.g., `dayjs`), `dgs` recommends installing via `npm`/`pnpm` so Rolldown can bundle them directly, while using GAS libraries for GAS-native or private libraries.

@@ -1,23 +1,32 @@
 import { LIMITS, PROPERTY_KEYS } from "~/server/config/sheets";
 import {
-  decodeAuditJsonChunks,
+  decodeAuditJsonChunksWithDiagnostics,
   encodeAuditJsonChunks,
 } from "~/server/db/cell-chunk";
+import { ensureSheetCapacity } from "~/server/db/quota-guard";
 import {
   appendRowsBatched,
   buildRowArrayFromColKeys,
+  enforcePlainTextRangeFormat,
+  enforcePlainTextSheetFormat,
+  readTableLayoutOnly,
   readTableValues,
+  sanitizeSheetCellValue,
 } from "~/server/db/sheet-client";
 import { resolveSheet } from "~/server/db/sheet-registry";
+import { AppError } from "~/server/lib/error-boundary";
+import { useExclusive } from "~/server/lib/lock";
 import { createPropertyStore } from "~/server/lib/proxy-properties";
-import { getActiveSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
-import { type AssetRecord, AUDIT_LOG_COLUMNS } from "~/shared/schema";
+import { getTargetSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
+import type { AssetRecord } from "~/shared/schema";
 import type {
   AuditAction,
   AuditLogEntry,
   MutationOperation,
   MutationSource,
 } from "~/shared/types";
+
+const MAX_TX_SCAN_ROWS = 2000;
 
 export interface AuditWriteInput {
   logId: string;
@@ -36,17 +45,23 @@ export interface AuditWriteInput {
   note: string;
 }
 
+function getTxCacheKey(spreadsheetId: string, txId: string): string {
+  return `sheet_db_tx:${spreadsheetId}:${txId}`;
+}
+
 /**
  * 変更前後スナップショット＋差分 JSON を AuditLogs シートへ一括追記する。
- * 45,000 文字を超える JSON は CellChunkCodec により複数行へ自動分割される。
+ * ヘッダー構造のみ読取（軽量化）、書式 "@" 強制＋無害化を適用。
  */
 export function appendAuditLogs(
   entries: readonly AuditWriteInput[],
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): void {
   if (entries.length === 0) return;
   const sheet = resolveSheet("audit_logs", ss);
-  const { layout } = readTableValues(sheet);
+  const layout = readTableLayoutOnly(sheet, {
+    requiredColKeys: ["Col_logId", "Col_txId", "Col_action"],
+  });
 
   const rowsToAppend: unknown[][] = [];
 
@@ -61,15 +76,17 @@ export function appendAuditLogs(
         buildRowArrayFromColKeys(layout, {
           Col_logId: entry.logId,
           Col_txId: entry.txId,
-          Col_chunkIndex: chunk.chunkIndex,
-          Col_totalChunks: chunk.totalChunks,
+          Col_chunkIndex: String(chunk.chunkIndex),
+          Col_totalChunks: String(chunk.totalChunks),
           Col_timestamp: entry.timestamp,
           Col_actor: entry.actor,
           Col_source: entry.source,
           Col_action: entry.action,
           Col_recordId: entry.recordId,
-          Col_versionBefore: entry.versionBefore ?? "",
-          Col_versionAfter: entry.versionAfter ?? "",
+          Col_versionBefore:
+            entry.versionBefore == null ? "" : String(entry.versionBefore),
+          Col_versionAfter:
+            entry.versionAfter == null ? "" : String(entry.versionAfter),
           Col_changedFields: entry.changedFields.join(","),
           Col_beforeJson: chunk.beforeJson,
           Col_afterJson: chunk.afterJson,
@@ -84,45 +101,69 @@ export function appendAuditLogs(
 }
 
 /**
- * 指定 txId が直近の AuditLogs に既に記録済みか確認する（冪等性チェック用）。
+ * 指定 txId が直近の AuditLogs 上で「コミット済み」か確認する（冪等性チェック用）。
+ * - 末尾から逆順走査し、該当 txId の **最新行** が ROLLBACK なら未コミット（false）を返す。
+ * - 軽量化のため最大 MAX_TX_SCAN_ROWS 行のみ読み取る。
  */
 export function hasCommittedTxId(
   txId: string,
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): boolean {
+  const cacheKey = getTxCacheKey(ss.getId(), txId);
   try {
-    const cached = CacheService.getDocumentCache()?.get(`tx:${txId}`);
+    const cached = CacheService.getScriptCache()?.get(cacheKey);
     if (cached === "1") return true;
   } catch {
     // Ignore cache error
   }
 
   const sheet = resolveSheet("audit_logs", ss);
-  const { values, layout } = readTableValues(sheet);
+  const layout = readTableLayoutOnly(sheet, {
+    requiredColKeys: ["Col_txId", "Col_action"],
+  });
   const txIdx = layout.colKeyToIndex.get("Col_txId");
   const actionIdx = layout.colKeyToIndex.get("Col_action");
-  if (txIdx == null) return false;
+  if (txIdx == null || actionIdx == null) return false;
 
-  for (let r = values.length - 1; r > layout.headerRowIndex; r--) {
-    const row = values[r];
+  const lastRow = sheet.getLastRow();
+  const dataStartRow = layout.headerRowIndex + 2; // 1-based first data row
+  if (lastRow < dataStartRow) return false;
+
+  const scanStartRow = Math.max(dataStartRow, lastRow - MAX_TX_SCAN_ROWS + 1);
+  const numRows = lastRow - scanStartRow + 1;
+  const numCols = Math.max(sheet.getLastColumn(), txIdx + 1, actionIdx + 1);
+  const rows = sheet.getRange(scanStartRow, 1, numRows, numCols).getValues();
+
+  for (let r = rows.length - 1; r >= 0; r--) {
+    const row = rows[r];
     if (row == null) continue;
     if (String(row[txIdx] ?? "").trim() === txId) {
-      const action = actionIdx != null ? String(row[actionIdx] ?? "") : "";
-      if (action !== "ROLLBACK") {
-        return true;
-      }
+      const action = String(row[actionIdx] ?? "").trim();
+      // 最新状態が ROLLBACK であれば補償済み＝リトライを許可するため false を返す
+      return action !== "ROLLBACK";
     }
   }
   return false;
 }
 
-export function markTxIdCommitted(txId: string): void {
+export function markTxIdCommitted(spreadsheetId: string, txId: string): void {
   try {
-    CacheService.getDocumentCache()?.put(
-      `tx:${txId}`,
+    CacheService.getScriptCache()?.put(
+      getTxCacheKey(spreadsheetId, txId),
       "1",
       LIMITS.TX_CACHE_TTL_SEC,
     );
+  } catch {
+    // Ignore cache error
+  }
+}
+
+export function clearTxIdCommittedCache(
+  spreadsheetId: string,
+  txId: string,
+): void {
+  try {
+    CacheService.getScriptCache()?.remove(getTxCacheKey(spreadsheetId, txId));
   } catch {
     // Ignore cache error
   }
@@ -133,10 +174,13 @@ export function markTxIdCommitted(txId: string): void {
  */
 export function getRecordHistory(
   recordId: string,
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): AuditLogEntry[] {
   const sheet = resolveSheet("audit_logs", ss);
-  const { values, layout } = readTableValues(sheet);
+  const { values, layout } = readTableValues(sheet, {
+    enforcePlainText: true,
+    requiredColKeys: ["Col_logId", "Col_recordId"],
+  });
 
   const rawRows: {
     logId: string;
@@ -168,8 +212,8 @@ export function getRecordHistory(
     const rid = String(get(row, "Col_recordId") ?? "").trim();
     if (rid !== recordId) continue;
 
-    const verBeforeRaw = get(row, "Col_versionBefore");
-    const verAfterRaw = get(row, "Col_versionAfter");
+    const verBeforeRaw = String(get(row, "Col_versionBefore") ?? "").trim();
+    const verAfterRaw = String(get(row, "Col_versionAfter") ?? "").trim();
     const fieldsRaw = String(get(row, "Col_changedFields") ?? "").trim();
 
     rawRows.push({
@@ -179,8 +223,8 @@ export function getRecordHistory(
       totalChunks: Number(get(row, "Col_totalChunks") ?? 1) || 1,
       timestamp: String(get(row, "Col_timestamp") ?? "").trim(),
       actor: String(get(row, "Col_actor") ?? "").trim(),
-      source: (String(get(row, "Col_source") ?? "SIDEBAR").trim() ||
-        "SIDEBAR") as MutationSource,
+      source: (String(get(row, "Col_source") ?? "WEBAPP_SINGLE").trim() ||
+        "WEBAPP_SINGLE") as MutationSource,
       action: (String(get(row, "Col_action") ?? "UPDATE").trim() ||
         "UPDATE") as AuditAction,
       recordId: rid,
@@ -194,7 +238,7 @@ export function getRecordHistory(
     });
   }
 
-  const merged = decodeAuditJsonChunks(rawRows);
+  const { rows: merged } = decodeAuditJsonChunksWithDiagnostics(rawRows);
 
   return merged
     .map((m): AuditLogEntry => {
@@ -202,21 +246,34 @@ export function getRecordHistory(
       let after: AssetRecord | null = null;
       let diff: Record<string, { before: unknown; after: unknown }> = {};
       try {
-        if (m.beforeJson) before = JSON.parse(m.beforeJson) as AssetRecord;
+        if (m.beforeJson) {
+          const parsed: unknown = JSON.parse(m.beforeJson);
+          if (parsed != null && typeof parsed === "object" && "id" in parsed) {
+            before = parsed as AssetRecord;
+          }
+        }
       } catch {
         before = null;
       }
       try {
-        if (m.afterJson) after = JSON.parse(m.afterJson) as AssetRecord;
+        if (m.afterJson) {
+          const parsed: unknown = JSON.parse(m.afterJson);
+          if (parsed != null && typeof parsed === "object" && "id" in parsed) {
+            after = parsed as AssetRecord;
+          }
+        }
       } catch {
         after = null;
       }
       try {
         if (m.diffJson) {
-          diff = JSON.parse(m.diffJson) as Record<
-            string,
-            { before: unknown; after: unknown }
-          >;
+          const parsed: unknown = JSON.parse(m.diffJson);
+          if (parsed != null && typeof parsed === "object") {
+            diff = parsed as Record<
+              string,
+              { before: unknown; after: unknown }
+            >;
+          }
         }
       } catch {
         diff = {};
@@ -242,18 +299,29 @@ export function getRecordHistory(
 }
 
 /**
- * 過去ログの before スナップショットから 1クリック Revert 用の更新オペレーションを組み立てる。
+ * 過去ログの before スナップショットから 1クリック Revert 用のオペレーションを組み立てる。
+ * DELETE ログ（論理削除済みからの復元）の場合は `restore` を返す。
  */
 export function buildRevertOperation(
   entry: AuditLogEntry,
   currentVersion: number,
+  currentIsDeleted = false,
 ): MutationOperation | null {
   if (entry.before == null) return null;
   const b = entry.before;
+  if (entry.action === "DELETE" || (!b.isDeleted && currentIsDeleted)) {
+    return {
+      kind: "restore",
+      clientRowIndex: 0,
+      recordId: entry.recordId,
+      expectedVersion: currentVersion,
+      note: `Revert delete from log ${entry.logId} (${entry.timestamp})`,
+    };
+  }
   return {
     kind: "update",
     clientRowIndex: 0,
-    recordId: b.id,
+    recordId: entry.recordId,
     expectedVersion: currentVersion,
     input: {
       assetName: b.assetName,
@@ -274,13 +342,29 @@ export function buildRevertOperation(
 
 /**
  * 閾値を超えた古い監査ログを別スプレッドシートへ退避・ローテーションする。
+ * - ScriptLock による排他制御
+ * - keepLatestRows の正の整数検証
+ * - 元シートの 1〜2 行目ヘッダーをそのまま複製（列追加・入替済みでもズレない）
+ * - logId 単位のチャンク境界を守って分割（途中切断による JSON 破損を防止）
+ * - アーカイブ先シートの容量確保と全セル書式 "@" 強制＋無害化
  */
-export function archiveAuditLogs(
-  keepLatestRows = 2000,
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+export function archiveAuditLogsUnlocked(
+  keepLatestRows: number,
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet,
 ): { archivedCount: number; archiveUrl: string | null } {
+  if (!Number.isInteger(keepLatestRows) || keepLatestRows < 100) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "保持する最新ログ件数 (keepLatestRows) は 100 以上の整数で指定してください。",
+      false,
+    );
+  }
+
   const sheet = resolveSheet("audit_logs", ss);
-  const { values, layout } = readTableValues(sheet);
+  const { values, layout } = readTableValues(sheet, {
+    enforcePlainText: true,
+    requiredColKeys: ["Col_logId"],
+  });
   const dataStartIndex = layout.headerRowIndex + 1;
   const totalDataRows = Math.max(0, values.length - dataStartIndex);
 
@@ -288,10 +372,38 @@ export function archiveAuditLogs(
     return { archivedCount: 0, archiveUrl: null };
   }
 
-  const archiveCount = totalDataRows - keepLatestRows;
-  const rowsToArchive = values.slice(
-    dataStartIndex,
-    dataStartIndex + archiveCount,
+  // logId チャンク境界を割らないようカット位置を前へ調整する
+  const logIdIdx = layout.colKeyToIndex.get("Col_logId");
+  let cutCount = totalDataRows - keepLatestRows;
+  if (logIdIdx != null && cutCount > 0 && cutCount < totalDataRows) {
+    const firstKeptLogId = String(
+      values[dataStartIndex + cutCount]?.[logIdIdx] ?? "",
+    ).trim();
+    while (cutCount > 0) {
+      const prevLogId = String(
+        values[dataStartIndex + cutCount - 1]?.[logIdIdx] ?? "",
+      ).trim();
+      if (firstKeptLogId !== "" && prevLogId === firstKeptLogId) {
+        cutCount -= 1;
+      } else {
+        break;
+      }
+    }
+  }
+
+  if (cutCount <= 0) {
+    return { archivedCount: 0, archiveUrl: null };
+  }
+
+  const headerRows = values.slice(0, dataStartIndex);
+  const rowsToArchive = values.slice(dataStartIndex, dataStartIndex + cutCount);
+  const numCols = Math.max(
+    ...headerRows.map((r) => r.length),
+    ...rowsToArchive.map((r) => r.length),
+    1,
+  );
+  const output: string[][] = [...headerRows, ...rowsToArchive].map((row) =>
+    Array.from({ length: numCols }, (_, c) => sanitizeSheetCellValue(row[c])),
   );
 
   const stamp = Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyyMMdd_HHmm");
@@ -299,15 +411,26 @@ export function archiveAuditLogs(
     `${ss.getName()}_AuditArchive_${stamp}`,
   );
   const archiveSheet = archiveSs.getSheets()[0];
-  if (archiveSheet != null) {
-    const headerRow = ["", ...AUDIT_LOG_COLUMNS.map((c) => c.label)];
-    const output = [headerRow, ...rowsToArchive];
-    archiveSheet
-      .getRange(1, 1, output.length, output[0]?.length ?? headerRow.length)
-      .setValues(output);
+  if (archiveSheet == null) {
+    throw new AppError(
+      "INTERNAL_ERROR",
+      "アーカイブ先シートの作成に失敗しました。",
+      true,
+    );
   }
 
-  const folderId = createPropertyStore("document").getString(
+  ensureSheetCapacity(archiveSheet, output.length, numCols, 10);
+  enforcePlainTextSheetFormat(
+    archiveSheet,
+    archiveSheet.getMaxRows(),
+    archiveSheet.getMaxColumns(),
+  );
+  const writeRange = archiveSheet.getRange(1, 1, output.length, numCols);
+  enforcePlainTextRangeFormat(writeRange);
+  writeRange.setValues(output);
+  SpreadsheetApp.flush();
+
+  const folderId = createPropertyStore("script").getString(
     PROPERTY_KEYS.ARCHIVE_FOLDER_ID,
   );
   if (folderId !== "") {
@@ -320,9 +443,17 @@ export function archiveAuditLogs(
     }
   }
 
-  sheet.deleteRows(dataStartIndex + 1, archiveCount);
+  sheet.deleteRows(dataStartIndex + 1, cutCount);
+  SpreadsheetApp.flush();
   return {
-    archivedCount: archiveCount,
+    archivedCount: cutCount,
     archiveUrl: archiveSs.getUrl(),
   };
+}
+
+export function archiveAuditLogs(
+  keepLatestRows = 2000,
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
+): { archivedCount: number; archiveUrl: string | null } {
+  return useExclusive(() => archiveAuditLogsUnlocked(keepLatestRows, ss));
 }

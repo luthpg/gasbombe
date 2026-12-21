@@ -16,12 +16,19 @@
 - **理由**: `.gitignore` の `!template-projects/**/.env*` と `.npmignore` の `!dist/**/.env` で意図的に保持されている配布ファイルであり、削除するとテンプレートの `update` スクリプト（`dotenv -e .env`）が機能しなくなる。
 - **参照**: [`../../.npmignore`](../../.npmignore), [`../../.gitignore`](../../.gitignore)
 
-## `peerDependencies` と `devDependencies` / `externals` のレンジ乖離
+## `peerDependencies` と `devDependencies` / `deps.neverBundle` のレンジ乖離
 
 - **NG**: ルートの `devDependencies`（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）をメジャーアップデートしたのに `peerDependencies` の許容レンジを更新し忘れる。
-- **OK**: [`tsdown.config.ts`](../../tsdown.config.ts) の `external` に含まれる 5 パッケージのメジャーバージョン更新時は、必ず `package.json` の `peerDependencies` レンジへ新メジャーを追加し、`pnpm install` で lockfile を同期する。
+- **OK**: [`tsdown.config.ts`](../../tsdown.config.ts) の `deps.neverBundle` に含まれる 5 パッケージのメジャーバージョン更新時は、必ず `package.json` の `peerDependencies` レンジへ新メジャーを追加し、`pnpm install` で lockfile を同期する。
 - **理由**: `tsdown` はこれらを外部依存として残すため、`peerDependencies` が古いと利用者の環境で peer 警告や不整合が発生する。
 - **参照**: [`../../package.json`](../../package.json), [`../../tsdown.config.ts`](../../tsdown.config.ts)
+
+## `tsconfig.json` 継承によるリンク切れ `.map` の混入
+
+- **NG**: `tsdown.config.ts` でソースマップを無効化せず、`tsconfig.json` の `declarationMap: true` / `sourceMap: true` をそのまま引き継ぐ。
+- **OK**: `tsdown.config.ts` で `sourcemap: false` と `dts: { sourcemap: false }` を明示し、`package.json` の `"types"` を `"dist/index.d.mts"` に合わせる。
+- **理由**: npm 公開物には `src/`・`types/` が含まれないため、宣言マップが出力されると利用者の「定義へ移動」がリンク切れになる。
+- **参照**: [`../../tsconfig.json`](../../tsconfig.json), [`../../tsdown.config.ts`](../../tsdown.config.ts)
 
 ## `exports` 条件順序と `dist/` へのスクリプト混入
 

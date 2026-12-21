@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
+  "globalEnv": ["REQUIRE_DGS_SKILL"],
   "tasks": {
     "generate": {
       "outputs": ["types/appsscript/client.ts"]

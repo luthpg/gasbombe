@@ -1,26 +1,38 @@
 import { DEFAULT_MASTERS, LIMITS } from "~/server/config/sheets";
-import { getActiveSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
+import { AppError } from "~/server/lib/error-boundary";
+import { getTargetSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
 import type { MasterItem } from "~/shared/types";
 import { readTableValues } from "./sheet-client";
 import { resolveSheet } from "./sheet-registry";
 
-const MASTER_CACHE_KEY = "sheet_db_masters_v1";
+const MASTER_CACHE_KEY_PREFIX = "sheet_db_masters_v2:";
 
-export function clearMasterCache(): void {
+function getMasterCacheKey(spreadsheetId: string): string {
+  return `${MASTER_CACHE_KEY_PREFIX}${spreadsheetId}`;
+}
+
+export function clearMasterCache(spreadsheetId?: string): void {
   try {
-    CacheService.getDocumentCache()?.remove(MASTER_CACHE_KEY);
+    const cache = CacheService.getScriptCache();
+    if (spreadsheetId != null) {
+      cache?.remove(getMasterCacheKey(spreadsheetId));
+      return;
+    }
+    const ssId = getTargetSpreadsheetOrThrow().getId();
+    cache?.remove(getMasterCacheKey(ssId));
   } catch {
     // CacheService unavailable in some mock contexts
   }
 }
 
 export function listMasters(
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
   bypassCache = false,
 ): MasterItem[] {
+  const cacheKey = getMasterCacheKey(ss.getId());
   if (!bypassCache) {
     try {
-      const cached = CacheService.getDocumentCache()?.get(MASTER_CACHE_KEY);
+      const cached = CacheService.getScriptCache()?.get(cacheKey);
       if (cached != null) {
         return JSON.parse(cached) as MasterItem[];
       }
@@ -32,11 +44,17 @@ export function listMasters(
   let sheet: GoogleAppsScript.Spreadsheet.Sheet;
   try {
     sheet = resolveSheet("masters", ss);
-  } catch {
-    return [...DEFAULT_MASTERS];
+  } catch (err) {
+    if (err instanceof AppError && err.code === "SHEET_NOT_FOUND") {
+      return [...DEFAULT_MASTERS];
+    }
+    throw err;
   }
 
-  const { values, layout } = readTableValues(sheet);
+  const { values, layout } = readTableValues(sheet, {
+    enforcePlainText: true,
+    requiredColKeys: ["Col_masterType", "Col_code"],
+  });
   const items: MasterItem[] = [];
 
   for (let r = layout.headerRowIndex + 1; r < values.length; r++) {
@@ -67,8 +85,8 @@ export function listMasters(
   items.sort((a, b) => a.sortOrder - b.sortOrder);
 
   try {
-    CacheService.getDocumentCache()?.put(
-      MASTER_CACHE_KEY,
+    CacheService.getScriptCache()?.put(
+      cacheKey,
       JSON.stringify(items),
       LIMITS.MASTER_CACHE_TTL_SEC,
     );

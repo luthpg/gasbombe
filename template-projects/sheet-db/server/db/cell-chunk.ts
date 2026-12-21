@@ -8,13 +8,33 @@ export interface EncodedAuditChunks {
   diffJson: string;
 }
 
+/**
+ * サロゲートペア（絵文字等の UTF-16 2コード単位文字）を境界で分断せずに分割する。
+ */
 function sliceByChunkSize(text: string, maxChars: number): string[] {
   if (text.length <= maxChars) {
     return [text];
   }
+  const safeMax = Math.max(2, maxChars);
   const chunks: string[] = [];
-  for (let i = 0; i < text.length; i += maxChars) {
-    chunks.push(text.slice(i, i + maxChars));
+  let offset = 0;
+  while (offset < text.length) {
+    let end = Math.min(offset + safeMax, text.length);
+    if (end < text.length) {
+      const prevCode = text.charCodeAt(end - 1);
+      const nextCode = text.charCodeAt(end);
+      // 上位サロゲート(0xD800..0xDBFF) と 下位サロゲート(0xDC00..0xDFFF) の間なら1文字戻す
+      if (
+        prevCode >= 0xd800 &&
+        prevCode <= 0xdbff &&
+        nextCode >= 0xdc00 &&
+        nextCode <= 0xdfff
+      ) {
+        end -= 1;
+      }
+    }
+    chunks.push(text.slice(offset, end));
+    offset = end;
   }
   return chunks;
 }
@@ -60,39 +80,71 @@ export interface RawAuditChunkRow {
   diffJson: string;
 }
 
+export interface DecodedAuditChunkResult<T> {
+  rows: T[];
+  incompleteLogIds: string[];
+}
+
+/**
+ * 分割保存された監査ログ行を logId 単位で順序通り結合し直す。
+ * チャンクの重複は先勝ちで排除し、欠落がある logId は警告用に記録する。
+ */
+export function decodeAuditJsonChunksWithDiagnostics<
+  T extends RawAuditChunkRow,
+>(rows: readonly T[]): DecodedAuditChunkResult<T> {
+  const grouped = new Map<string, Map<number, T>>();
+  const order: string[] = [];
+
+  for (const row of rows) {
+    let byIndex = grouped.get(row.logId);
+    if (byIndex == null) {
+      byIndex = new Map<number, T>();
+      grouped.set(row.logId, byIndex);
+      order.push(row.logId);
+    }
+    if (!byIndex.has(row.chunkIndex)) {
+      byIndex.set(row.chunkIndex, row);
+    }
+  }
+
+  const merged: T[] = [];
+  const incompleteLogIds: string[] = [];
+
+  for (const logId of order) {
+    const byIndex = grouped.get(logId);
+    if (byIndex == null || byIndex.size === 0) continue;
+    const parts = Array.from(byIndex.values()).sort(
+      (a, b) => a.chunkIndex - b.chunkIndex,
+    );
+    const first = parts[0];
+    if (first == null) continue;
+    const expectedTotal = Math.max(
+      ...parts.map((p) => p.totalChunks),
+      parts.length,
+    );
+    const isComplete =
+      parts.length === expectedTotal &&
+      parts.every((p, idx) => p.chunkIndex === idx);
+    if (!isComplete) {
+      incompleteLogIds.push(logId);
+    }
+    merged.push({
+      ...first,
+      chunkIndex: 0,
+      totalChunks: 1,
+      beforeJson: isComplete ? parts.map((p) => p.beforeJson).join("") : "",
+      afterJson: isComplete ? parts.map((p) => p.afterJson).join("") : "",
+      diffJson: isComplete ? parts.map((p) => p.diffJson).join("") : "{}",
+    });
+  }
+  return { rows: merged, incompleteLogIds };
+}
+
 /**
  * 分割保存された監査ログ行を logId 単位で順序通り結合し直す。
  */
 export function decodeAuditJsonChunks<T extends RawAuditChunkRow>(
   rows: readonly T[],
 ): T[] {
-  const grouped = new Map<string, T[]>();
-  const order: string[] = [];
-
-  for (const row of rows) {
-    const existing = grouped.get(row.logId);
-    if (existing != null) {
-      existing.push(row);
-    } else {
-      grouped.set(row.logId, [row]);
-      order.push(row.logId);
-    }
-  }
-
-  const merged: T[] = [];
-  for (const logId of order) {
-    const parts = grouped.get(logId) ?? [];
-    parts.sort((a, b) => a.chunkIndex - b.chunkIndex);
-    const first = parts[0];
-    if (first == null) continue;
-    merged.push({
-      ...first,
-      chunkIndex: 0,
-      totalChunks: 1,
-      beforeJson: parts.map((p) => p.beforeJson).join(""),
-      afterJson: parts.map((p) => p.afterJson).join(""),
-      diffJson: parts.map((p) => p.diffJson).join(""),
-    });
-  }
-  return merged;
+  return decodeAuditJsonChunksWithDiagnostics(rows).rows;
 }

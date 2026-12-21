@@ -5,16 +5,21 @@ import {
   getActiveUserEmail,
 } from "~/server/lib/error-boundary";
 import { useExclusive } from "~/server/lib/lock";
-import { getActiveSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
+import { getTargetSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
 import {
   type AuditWriteInput,
   appendAuditLogs,
+  clearTxIdCommittedCache,
   hasCommittedTxId,
   markTxIdCommitted,
 } from "~/server/log/audit-logger";
 import { validateOperations } from "~/server/validation/server-validator";
 import { computeRecordDiff } from "~/shared/diff";
-import type { AssetRecord } from "~/shared/schema";
+import {
+  type AssetRecord,
+  commitMutationRequestSchema,
+  mutationOperationSchema,
+} from "~/shared/schema";
 import type {
   CommitMutationRequest,
   CommitMutationResult,
@@ -23,7 +28,10 @@ import type {
   PreviewMutationResult,
 } from "~/shared/types";
 import { listMasters } from "./master-repository";
-import { assertWithinCellQuota } from "./quota-guard";
+import {
+  assertWithinCellQuota,
+  estimateAdditionalCellsForAppend,
+} from "./quota-guard";
 import {
   allocateNextIds,
   loadRecordsTable,
@@ -37,8 +45,29 @@ import { appendRowsBatched, updateRowsBatched } from "./sheet-client";
  */
 export function previewMutation(
   operations: readonly MutationOperation[],
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): PreviewMutationResult {
+  if (!Array.isArray(operations)) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "operations は配列で指定してください。",
+      false,
+    );
+  }
+  const validatedOps: MutationOperation[] = [];
+  for (const op of operations) {
+    const parsedOp = mutationOperationSchema.safeParse(op);
+    if (!parsedOp.success) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        parsedOp.error.issues[0]?.message ?? "不正な操作リクエストです。",
+        false,
+        parsedOp.error.issues,
+      );
+    }
+    validatedOps.push(parsedOp.data);
+  }
+
   const { rows } = loadRecordsTable(ss);
   const masters = listMasters(ss);
 
@@ -47,12 +76,12 @@ export function previewMutation(
     existingById.set(row.data.id, row.data);
   }
 
-  const { issues, parsedInputs } = validateOperations(operations, {
+  const { issues, parsedInputs } = validateOperations(validatedOps, {
     existingById,
     masters,
   });
 
-  const createCount = operations.filter((op) => op.kind === "create").length;
+  const createCount = validatedOps.filter((op) => op.kind === "create").length;
   const provisionalIds = allocateNextIds(
     Array.from(existingById.keys()),
     createCount,
@@ -67,8 +96,8 @@ export function previewMutation(
   let deleteCount = 0;
   let restoreCount = 0;
 
-  for (let i = 0; i < operations.length; i++) {
-    const op = operations[i];
+  for (let i = 0; i < validatedOps.length; i++) {
+    const op = validatedOps[i];
     if (op == null) continue;
 
     if (op.kind === "create") {
@@ -186,7 +215,7 @@ export function previewMutation(
   const warningCount = issues.filter((is) => is.severity === "warning").length;
 
   return {
-    canCommit: errorCount === 0 && operations.length > 0,
+    canCommit: errorCount === 0 && validatedOps.length > 0,
     items,
     issues,
     summary: {
@@ -202,21 +231,33 @@ export function previewMutation(
 
 /**
  * 擬似トランザクション的書き込み:
- * 1. LockService 排他制御（最小区間）
- * 2. txId 冪等性チェック（通信断リトライ時の二重登録防止）
- * 3. 最新シート再検証 + セル上限ガード
- * 4. 事前スナップショット取得 -> Records 一括書込 -> AuditLogs 一括追記
- * 5. 例外発生時はスナップショットから補償ロールバック & ROLLBACK ログ記録
+ * 1. リクエスト Zod 検証（未知の kind を確実に拒否）
+ * 2. ScriptLock 排他制御（最小区間）
+ * 3. txId 冪等性チェック（ROLLBACK が最新行ならリトライ許可）
+ * 4. 最新シート再検証 + 純増セル上限ガード
+ * 5. 4分マージン監視 + 事前スナップショット -> Records 一括書込 -> AuditLogs 一括追記
+ * 6. 例外発生時は実追記差分行の削除＋事前スナップショット復元＋flush & ROLLBACK 記録
  */
 export function commitMutation(
   request: CommitMutationRequest,
-  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getActiveSpreadsheetOrThrow(),
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): CommitMutationResult {
   const startedAt = Date.now();
+  const parsedRequest = commitMutationRequestSchema.safeParse(request);
+  if (!parsedRequest.success) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      parsedRequest.error.issues[0]?.message ??
+        "不正なコミットリクエストです。",
+      false,
+      parsedRequest.error.issues,
+    );
+  }
+  const req = parsedRequest.data;
 
-  if (request.operations.length === 0) {
+  if (req.operations.length === 0) {
     return {
-      txId: request.txId,
+      txId: req.txId,
       duplicateSkipped: false,
       committedCount: 0,
       remainingStartIndex: null,
@@ -226,13 +267,11 @@ export function commitMutation(
 
   return useExclusive(() => {
     const chunkTxKey =
-      request.chunkIndex != null
-        ? `${request.txId}#${request.chunkIndex}`
-        : request.txId;
+      req.chunkIndex != null ? `${req.txId}#${req.chunkIndex}` : req.txId;
 
     if (hasCommittedTxId(chunkTxKey, ss)) {
       return {
-        txId: request.txId,
+        txId: req.txId,
         duplicateSkipped: true,
         committedCount: 0,
         remainingStartIndex: null,
@@ -252,7 +291,7 @@ export function commitMutation(
       existingById.set(row.data.id, row.data);
     }
 
-    const { issues, parsedInputs } = validateOperations(request.operations, {
+    const { issues, parsedInputs } = validateOperations(req.operations, {
       existingById,
       masters,
     });
@@ -270,14 +309,16 @@ export function commitMutation(
       );
     }
 
-    const estimatedNewCells =
-      request.operations.length * (layout.totalCols + 18);
-    const quotaStatus = assertWithinCellQuota(estimatedNewCells, ss);
-
-    // 4分マージン監視しながら対象オペレーションを組み立て
-    const createOpsCount = request.operations.filter(
+    const createOpsCount = req.operations.filter(
       (op) => op.kind === "create",
     ).length;
+    const estimatedNewCells = estimateAdditionalCellsForAppend(
+      recordsSheet,
+      createOpsCount,
+      layout.totalCols,
+    );
+    const quotaStatus = assertWithinCellQuota(estimatedNewCells, ss);
+
     const allocatedIds = allocateNextIds(
       Array.from(existingById.keys()),
       createOpsCount,
@@ -296,13 +337,13 @@ export function commitMutation(
 
     let remainingStartIndex: number | null = null;
 
-    for (let i = 0; i < request.operations.length; i++) {
+    for (let i = 0; i < req.operations.length; i++) {
       if (i > 0 && Date.now() - startedAt > LIMITS.MAX_EXECUTION_MS) {
         remainingStartIndex = i;
         break;
       }
 
-      const op = request.operations[i];
+      const op = req.operations[i];
       if (op == null) continue;
 
       if (op.kind === "create") {
@@ -327,7 +368,7 @@ export function commitMutation(
           txId: chunkTxKey,
           timestamp: nowIso,
           actor,
-          source: request.source,
+          source: req.source,
           action: "CREATE",
           recordId,
           versionBefore: null,
@@ -355,41 +396,48 @@ export function commitMutation(
       let diffFields: string[];
       let diffObj: Record<string, { before: unknown; after: unknown }>;
 
-      if (op.kind === "update") {
-        const input = parsedInputs.get(i) ?? op.input;
-        after = {
-          ...existing,
-          ...input,
-          version: existing.version + 1,
-          updatedAt: nowIso,
-          updatedBy: actor,
-        };
-        action = "UPDATE";
-        const diff = computeRecordDiff(existing, after);
-        diffFields = diff.changedFields.map(String);
-        diffObj = diff.diffs;
-      } else if (op.kind === "delete") {
-        after = {
-          ...existing,
-          isDeleted: true,
-          version: existing.version + 1,
-          updatedAt: nowIso,
-          updatedBy: actor,
-        };
-        action = "DELETE";
-        diffFields = ["isDeleted"];
-        diffObj = { isDeleted: { before: false, after: true } };
-      } else {
-        after = {
-          ...existing,
-          isDeleted: false,
-          version: existing.version + 1,
-          updatedAt: nowIso,
-          updatedBy: actor,
-        };
-        action = "RESTORE";
-        diffFields = ["isDeleted"];
-        diffObj = { isDeleted: { before: true, after: false } };
+      switch (op.kind) {
+        case "update": {
+          const input = parsedInputs.get(i) ?? op.input;
+          after = {
+            ...existing,
+            ...input,
+            version: existing.version + 1,
+            updatedAt: nowIso,
+            updatedBy: actor,
+          };
+          action = "UPDATE";
+          const diff = computeRecordDiff(existing, after);
+          diffFields = diff.changedFields.map(String);
+          diffObj = diff.diffs;
+          break;
+        }
+        case "delete": {
+          after = {
+            ...existing,
+            isDeleted: true,
+            version: existing.version + 1,
+            updatedAt: nowIso,
+            updatedBy: actor,
+          };
+          action = "DELETE";
+          diffFields = ["isDeleted"];
+          diffObj = { isDeleted: { before: false, after: true } };
+          break;
+        }
+        case "restore": {
+          after = {
+            ...existing,
+            isDeleted: false,
+            version: existing.version + 1,
+            updatedAt: nowIso,
+            updatedBy: actor,
+          };
+          action = "RESTORE";
+          diffFields = ["isDeleted"];
+          diffObj = { isDeleted: { before: true, after: false } };
+          break;
+        }
       }
 
       rowsToUpdate.push({
@@ -403,7 +451,7 @@ export function commitMutation(
         txId: chunkTxKey,
         timestamp: nowIso,
         actor,
-        source: request.source,
+        source: req.source,
         action,
         recordId: existing.id,
         versionBefore: existing.version,
@@ -416,8 +464,18 @@ export function commitMutation(
       });
     }
 
+    // 書き込み I/O 開始前の経過時間チェック
+    if (Date.now() - startedAt > LIMITS.MAX_EXECUTION_MS) {
+      return {
+        txId: req.txId,
+        duplicateSkipped: false,
+        committedCount: 0,
+        remainingStartIndex: 0,
+        affectedIds: [],
+      };
+    }
+
     const preAppendLastRow = recordsSheet.getLastRow();
-    let appendedRowCount = 0;
 
     try {
       if (rowsToUpdate.length > 0) {
@@ -425,16 +483,20 @@ export function commitMutation(
       }
       if (rowsToAppend.length > 0) {
         appendRowsBatched(recordsSheet, rowsToAppend);
-        appendedRowCount = rowsToAppend.length;
       }
       appendAuditLogs(auditEntries, ss);
       SpreadsheetApp.flush();
-      markTxIdCommitted(chunkTxKey);
+      markTxIdCommitted(ss.getId(), chunkTxKey);
     } catch (writeErr) {
-      // 補償ロールバック：追記分を削除し、更新分を事前スナップショットへ復元
+      // 補償ロールバック：実追記差分行の削除＋更新分の事前スナップショット復元＋flush
       try {
-        if (appendedRowCount > 0) {
-          recordsSheet.deleteRows(preAppendLastRow + 1, appendedRowCount);
+        clearTxIdCommittedCache(ss.getId(), chunkTxKey);
+        const currentLastRow = recordsSheet.getLastRow();
+        if (currentLastRow > preAppendLastRow) {
+          recordsSheet.deleteRows(
+            preAppendLastRow + 1,
+            currentLastRow - preAppendLastRow,
+          );
         }
         if (rollbackSnapshots.length > 0) {
           updateRowsBatched(recordsSheet, rollbackSnapshots);
@@ -446,7 +508,7 @@ export function commitMutation(
               txId: chunkTxKey,
               timestamp: new Date().toISOString(),
               actor,
-              source: request.source,
+              source: req.source,
               action: "ROLLBACK",
               recordId: affectedIds.join(","),
               versionBefore: null,
@@ -460,6 +522,7 @@ export function commitMutation(
           ],
           ss,
         );
+        SpreadsheetApp.flush();
       } catch (rbErr) {
         console.error("[Rollback] failed:", rbErr);
       }
@@ -467,7 +530,7 @@ export function commitMutation(
     }
 
     return {
-      txId: request.txId,
+      txId: req.txId,
       duplicateSkipped: false,
       committedCount: affectedIds.length,
       remainingStartIndex,

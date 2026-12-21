@@ -4,7 +4,8 @@ import type { AssetInput, AssetRecord, AssetViewRecord } from "./schema";
 export type SheetRole =
   "records" | "masters" | "view_assets" | "audit_logs" | "error_logs";
 
-export type MutationSource = "SIDEBAR" | "BULK_MODAL" | "REVERT" | "SYSTEM";
+export type MutationSource =
+  "WEBAPP_SINGLE" | "WEBAPP_BULK" | "REVERT" | "SYSTEM";
 
 export type AuditAction =
   "CREATE" | "UPDATE" | "DELETE" | "RESTORE" | "ROLLBACK";
@@ -15,8 +16,10 @@ export type AppErrorCode =
   | "LOCK_TIMEOUT"
   | "RETRYABLE_GAS_ERROR"
   | "QUOTA_EXCEEDED"
+  | "SPREADSHEET_NOT_CONFIGURED"
   | "SHEET_NOT_FOUND"
   | "AMBIGUOUS_SHEET_MAPPING"
+  | "INVALID_LAYOUT"
   | "PERMISSION_DENIED"
   | "INTERNAL_ERROR";
 
@@ -161,8 +164,9 @@ export interface QuotaStatus {
 }
 
 export interface SystemHealthResult {
-  spreadsheetId: string;
-  spreadsheetName: string;
+  configured: boolean;
+  spreadsheetId: string | null;
+  spreadsheetName: string | null;
   sheets: SheetHealthItem[];
   allSheetOptions: { sheetId: number; name: string }[];
   quota: QuotaStatus;
@@ -170,9 +174,10 @@ export interface SystemHealthResult {
 }
 
 export interface InitialPayload {
+  configured: boolean;
+  spreadsheetId: string | null;
   userEmail: string;
   masters: MasterItem[];
   assets: AssetViewRecord[];
-  activeAsset: AssetRecord | null;
   quota: QuotaStatus;
 }

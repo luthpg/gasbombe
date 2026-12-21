@@ -20,8 +20,9 @@
 - `package.json` の `"files": ["dist", "LICENSE", "README.md", "README.ja.md"]` を公開物の SSoT とする。`.npmignore` にも開発専用ディレクトリ（`AGENTS.md`, `.ai/`, `.agents/`, `scripts/`, `tests/`, `template-projects/`）を明示して二重保護する。
 - `exports["."]` の条件は必ず `"types"` を `"default"` より先頭に置く（`import.types` → `import.default`、`require.types` → `require.default`）。
 - 公開ソース（`src/`, `types/`）では相対パスインポートのみを使用し、非標準パスエイリアス（`@/*` 等）を導入しない。
-- `scripts/knowledge/*.ts` は `tsconfig.json` で型チェック対象としつつ、`tsdown.config.ts` の `entries` には絶対に含めない（`dist/` 汚染禁止）。
-- `devDependencies` のうち `tsdown.config.ts` の `externals` に列挙されたパッケージ（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）のメジャーバージョンを更新したら、必ず `package.json` の `peerDependencies` レンジも拡張する。
+- `scripts/knowledge/*.ts` は `tsconfig.json` で型チェック対象としつつ、`tsdown.config.ts` の `entry` には絶対に含めない（`dist/` 汚染禁止）。
+- `devDependencies` のうち `tsdown.config.ts` の `deps.neverBundle` に列挙されたパッケージ（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）のメジャーバージョンを更新したら、必ず `package.json` の `peerDependencies` レンジも拡張する。
+- `package.json` の `"types"` は実在する `"dist/index.d.mts"` を指し、`tsdown.config.ts` では `sourcemap: false`・`dts: { sourcemap: false }` を維持してリンク切れ `.map` の混入を防ぐ。
 
 ## 3. テンプレート生成パイプライン不変条件
 

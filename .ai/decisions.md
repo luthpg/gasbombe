@@ -2,11 +2,12 @@
 
 `@ciderjs/gasbombe` 本体の主要な技術選定・設計判断の要約。変更を検討する際は背景制約を踏まえて合意形成する。
 
-## ADR-001: バンドラに `unbuild`（ESM + CJS dual output）を採用
+## ADR-001: バンドラに `unbuild`（ESM + CJS dual output）を採用（Superseded by ADR-007）
 
-- **決定**: `build.config.ts` で `unbuild`（`emitCJS: true`, `cjsBridge: true`, `declaration: "compatible"`）を使用し、`src/index.ts` と `src/cli.ts` をビルドする（ADR-007 で [`tsdown.config.ts`](../tsdown.config.ts) へ移行済み）。
-- **理由**: CLI バイナリ（`bin.gasbombe: "dist/cli.cjs"`）と Programmatic API の ESM/CJS 両対応、`.d.mts` / `.d.cts` / `.d.ts` の生成を最小設定で実現できるため。
-- **帰結**: ランタイム依存（`consola`, `glob`, `ejs`, `commander`, `@inquirer/prompts`）は `externals` に列挙し、バンドルへ取り込まない。
+- **決定**: 当初 `build.config.ts` で `unbuild`（`emitCJS: true`, `cjsBridge: true`, `declaration: "compatible"`）を使用し、`src/index.ts` と `src/cli.ts` をビルドする方針とした。
+- **ステータス**: `unbuild` および `build.config.ts` は ADR-007 にて削除され、[`tsdown.config.ts`](../tsdown.config.ts) へ移行済み。
+- **理由**: CLI バイナリ（`bin.gasbombe: "dist/cli.cjs"`）と Programmatic API の ESM/CJS 両対応、型定義ファイルの生成を最小設定で実現できるため。
+- **帰結**: ランタイム依存（`consola`, `glob`, `ejs`, `commander`, `@inquirer/prompts`）はバンドルへ取り込まず外部化する（`tsdown` では `deps.neverBundle` で指定）。
 
 ## ADR-002: `pnpm-workspace.yaml` の `catalog:` + ビルド時展開
 
@@ -34,7 +35,13 @@
 - **決定**: `scripts/knowledge/check-knowledge-refs.ts` と `scripts/knowledge/check-doc-sync.ts` は Node.js 標準モジュール（`node:child_process`, `node:fs`, `node:path`）のみで記述し、既存の `tsx` で実行する。
 - **理由**: `devDependencies` やランタイム依存を増やさず、メンテナンスコストとサプライチェーンリスクを最小化するため。
 
-## ADR-007: バンドラを`unbuild`から`tsdown`にマイグレーション
+## ADR-007: バンドラを `unbuild` から `tsdown` にマイグレーション
 
-- **決定**: `unbuild`を削除し、[`tsdown.config.ts`](../tsdown.config.ts) で `tsdown`（`emitCJS: true`, `cjsBridge: true`, `declaration: "compatible"`）を使用し、`src/index.ts` と `src/cli.ts` をビルドする。
-- **理由**: TypeScript v7.x.xに対応しているため。
+- **決定**: `unbuild` と `build.config.ts` を削除し、[`tsdown.config.ts`](../tsdown.config.ts) で `tsdown`（`format: ["esm", "cjs"]`, `platform: "node"`, `fixedExtension: true`, `sourcemap: false`, `dts: { sourcemap: false }`, `shims: true`, `deps.neverBundle`）を使用し、`src/index.ts` と `src/cli.ts` をビルドする。
+- **理由**: TypeScript v7.x.x に対応しているため。
+- **帰結**: 出力型定義は `dist/index.{d.mts,d.cts}` / `dist/cli.{d.mts,d.cts}` となるため、`package.json` の `"types"` は `"dist/index.d.mts"` を指し、`src/`・`types/` 非同梱の tarball にリンク切れ `.map` が混入しないようソースマップ出力を無効化する。
+
+## ADR-008: `dgs` Agent Skill の CD 動的注入とスタンドアロン GAS 標準化
+
+- **決定**: `dgs` スキル本体（`ciderjs` モジュール配下に動的配置される `dgs` ディレクトリおよび `skills-lock.json`）はリポジトリ管理せず、[`.github/workflows/publish.yaml`](../.github/workflows/publish.yaml) で公開ビルド前に `pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y` により動的取得・バンドルする。また、Gasbombe の生成テンプレート（特に `sheet-db`）は `clasp create --type standalone` 経路に合わせ、スタンドアロン GAS + Web アプリ前提に統一する。
+- **理由**: `dgs` スキル本体の SSoT を上流 `ciderjs/dgs` に一本化しつつ PR 差分肥大化を防ぐため。また、`sheet-db` を含め `Document*` スコープや `getActiveSpreadsheet()` に依存しない堅牢な構成にするため。

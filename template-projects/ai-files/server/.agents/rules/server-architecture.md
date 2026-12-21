@@ -11,7 +11,7 @@
 - NEVER use `export default` for GAS entrypoint functions (it loses the function name in global scope).
 - Rolldown automatically strips the trailing `export { ... }` via rolldown-plugin-remove-export.
 - Follow the "self-cleaning trigger design" for scheduled triggers to avoid zombie triggers.
-- Correctly choose PropertiesService scope (ScriptProperties, UserProperties, DocumentProperties).
+- Default to `ScriptProperties` / `UserProperties` and `SpreadsheetApp.openById(id)` (Gasbombe projects default to standalone GAS scripts; `Document*` APIs and `getActiveSpreadsheet()` return `null` there).
 ```
 
 ---
@@ -84,10 +84,10 @@ function calculateTax(amount: number): number {
 - `doGet(e)` / `doPost(e)`:
   戻り値には必ず `HtmlService.createHtmlOutput(...)` または `ContentService.createTextOutput(...)` を返してください。
 
-### (2) シンプルイベントトリガー
+### (2) シンプルイベントトリガー（コンテナバインド利用時のみ）
 
-- `onOpen(e)`: スプレッドシートやドキュメントを開いた際にカスタムメニューを追加。
-- `onEdit(e)`: セル編集時に即座に実行（制限: 外部通信 `UrlFetchApp` 等は権限が必要なため呼び出し不可）。
+- `onOpen(e)`: スプレッドシートやドキュメントにコンテナバインドしている場合のみ、ファイルを開いた際にカスタムメニューを追加できます（スタンドアロン GAS では発火しません）。
+- `onEdit(e)`: コンテナバインド時のセル編集トリガー（制限: 外部通信 `UrlFetchApp` 等は権限が必要なため呼び出し不可）。スタンドアロン GAS では `spreadsheetId` を指定したインストーラブルトリガーを使用してください。
 
 ### (3) インストーラブル・時間駆動トリガー
 
@@ -125,9 +125,9 @@ export function dailyTask() {
 
 | スコープ | メソッド | 用途・共有範囲 |
 | :--- | :--- | :--- |
-| **ScriptProperties** | `PropertiesService.getScriptProperties()` | プロジェクト全体で全員共有（APIキー、システム設定、トリガー管理フラグ等） |
+| **ScriptProperties** | `PropertiesService.getScriptProperties()` | プロジェクト全体で全員共有（**スタンドアロン GAS 標準**: スプレッドシート ID、APIキー、システム設定、トリガー管理フラグ等） |
 | **UserProperties** | `PropertiesService.getUserProperties()` | 実行ユーザーごとに独立（ユーザー別の設定、個人用トークン等） |
-| **DocumentProperties** | `PropertiesService.getDocumentProperties()` | コンテナバインド時、そのシート/文書に紐づいて全員共有 |
+| **DocumentProperties** | `PropertiesService.getDocumentProperties()` | コンテナバインド時専用（スタンドアロンでは `null` のため原則非推奨） |
 
 ---
 

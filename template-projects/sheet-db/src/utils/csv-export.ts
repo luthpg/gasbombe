@@ -7,14 +7,20 @@ export interface CsvExportOptions {
   preventFormulaInjection?: boolean;
 }
 
-const FORMULA_PREFIX_REGEX = /^[=+\-@\t\r]/;
+const FORMULA_PREFIX_REGEX = /^\s*[=+\-@\t\r]/;
 
 export function escapeCsvCell(
   value: unknown,
   preventFormulaInjection = true,
 ): string {
-  let str = value == null ? "" : String(value);
-  if (preventFormulaInjection && FORMULA_PREFIX_REGEX.test(str)) {
+  if (value == null) return "";
+  let str = String(value);
+  // 数値型（負数等）は数式インジェクション対象から除外して数値表現を保持
+  if (
+    preventFormulaInjection &&
+    typeof value !== "number" &&
+    FORMULA_PREFIX_REGEX.test(str)
+  ) {
     str = `'${str}`;
   }
   if (/[",\r\n]/.test(str)) {
@@ -70,5 +76,8 @@ export function triggerCsvDownload(csvText: string, filename: string): void {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  // ブラウザがダウンロードを開始する前に revoke されないよう遅延解放する
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 1000);
 }

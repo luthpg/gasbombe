@@ -44,6 +44,7 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 - `fs`, `path`, `http`, `crypto`, `child_process` 等の **Node.js 組み込みモジュールは絶対に使用できません**。
 - `window`, `document` 等のブラウザ API はサーバーコード内では使用できません。
 - **外部 npm ライブラリについて**: `dayjs`, `zod` など、Node.js / ブラウザ固有 API に依存しない「純粋な JavaScript ロジックのみのライブラリ」は、Rolldown / Vite によるビルド時にバンドルすることで GAS 上でも使用可能です。
+- **対象ファイル（スタンドアロン GAS 標準）**: Gasbombe が生成するプロジェクトは原則 **スタンドアロン GAS（`clasp create --type standalone`）** を前提としています。スプレッドシート等の外部リソースには `ScriptProperties` に保存した ID を用いて `SpreadsheetApp.openById(id)` でアクセスし、`DocumentProperties` / `DocumentLock` / `DocumentCache` / `getActiveSpreadsheet()` には依存しない設計を優先してください。
 - 詳細は [rules/gas-constraints.md](rules/gas-constraints.md) を参照してください。
 
 ### (2) コーディング規約 (Biome & TypeScript)
@@ -72,7 +73,7 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 
 ### (4) Sheet-DB 固有アーキテクチャ規約
 
-- `SheetRegistry`（`sheetId` + A1 マーカー）によるシート解決、非表示 1 行目 (`Col_*`) と A 列 (`Row_header`) による動的マッピング、Dry-Run Diff → 擬似トランザクション、45,000 文字分割・1,000 万セルクォータ保護については、[rules/sheet-db-architecture.md](rules/sheet-db-architecture.md) を必ず参照してください。
+- スタンドアロン GAS Web アプリ前提の `ScriptProperties`（`SHEET_DB_SPREADSHEET_ID`）+ `SpreadsheetApp.openById` 接続、`SheetRegistry`（`sheetId` + A1 マーカー）によるシート解決、非表示 1 行目 (`Col_*`) と A 列 (`Row_header`) による動的マッピング、DB シート全セル書式 `"@"`（文字列）強制、Dry-Run Diff → 擬似トランザクション、45,000 文字分割・1,000 万セルクォータ保護については、[rules/sheet-db-architecture.md](rules/sheet-db-architecture.md) を必ず参照してください。
 <% } -%>
 
 ---

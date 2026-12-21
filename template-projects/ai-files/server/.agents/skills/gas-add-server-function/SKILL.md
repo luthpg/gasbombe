@@ -6,6 +6,7 @@ description: サーバーサイド GAS 関数の新規追加、型定義、テ�
 # サーバー関数追加スキル (gas-add-server-function)
 
 本スキルは、新しいサーバーサイド GAS 関数やトリガー関数を追加する手順書です。
+Gasbombe が生成するプロジェクトは **スタンドアロン GAS** を前提としているため、スプレッドシートへは `ScriptProperties` に保存した ID と `SpreadsheetApp.openById()` でアクセスします。
 
 ---
 
@@ -20,7 +21,13 @@ description: サーバーサイド GAS 関数の新規追加、型定義、テ�
 ```javascript
 // src/app.js
 export function processDailyBatch() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const spreadsheetId =
+    PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (!spreadsheetId) {
+    throw new Error('SPREADSHEET_ID is not configured in ScriptProperties');
+  }
+
+  const ss = SpreadsheetApp.openById(spreadsheetId);
   const sheet = ss.getSheetByName('Data');
   if (!sheet) {
     throw new Error('Data sheet not found');
@@ -41,7 +48,13 @@ export interface TaskResult {
 }
 
 export function processDailyBatch(): TaskResult {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const spreadsheetId =
+    PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (!spreadsheetId) {
+    throw new Error('SPREADSHEET_ID is not configured in ScriptProperties');
+  }
+
+  const ss = SpreadsheetApp.openById(spreadsheetId);
   const sheet = ss.getSheetByName('Data');
   if (!sheet) {
     throw new Error('Data sheet not found');
@@ -67,7 +80,11 @@ import { processDailyBatch } from '@/app';
 
 describe('processDailyBatch', () => {
   it('正常にバッチ処理が完了すること', () => {
-    mockChain('SpreadsheetApp.getActiveSpreadsheet.getSheetByName', () => ({
+    mockChain(
+      'PropertiesService.getScriptProperties.getProperty',
+      () => 'ss-123',
+    );
+    mockChain('SpreadsheetApp.openById.getSheetByName', () => ({
       getDataRange: () => ({
         getValues: () => [['header'], ['row1'], ['row2']],
       }),
@@ -88,8 +105,13 @@ import { processDailyBatch } from '@/app';
 
 describe('processDailyBatch', () => {
   it('正常にバッチ処理が完了すること', () => {
+    vi.stubGlobal('PropertiesService', {
+      getScriptProperties: () => ({
+        getProperty: () => 'ss-123',
+      }),
+    });
     vi.stubGlobal('SpreadsheetApp', {
-      getActiveSpreadsheet: () => ({
+      openById: () => ({
         getSheetByName: () => ({
           getDataRange: () => ({
             getValues: () => [['header'], ['row1'], ['row2']],
@@ -113,8 +135,13 @@ import { processDailyBatch } from '@/app';
 
 describe('processDailyBatch', () => {
   it('正常にバッチ処理が完了すること', () => {
+    vi.stubGlobal('PropertiesService', {
+      getScriptProperties: () => ({
+        getProperty: () => 'ss-123',
+      }),
+    });
     vi.stubGlobal('SpreadsheetApp', {
-      getActiveSpreadsheet: () => ({
+      openById: () => ({
         getSheetByName: () => ({
           getDataRange: () => ({
             getValues: () => [['header'], ['row1'], ['row2']],

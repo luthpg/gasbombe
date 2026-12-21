@@ -1,13 +1,9 @@
-export type PropertyScope = "document" | "script" | "user";
+export type PropertyScope = "script" | "user";
 
 function getBackingProperties(
   scope: PropertyScope,
 ): GoogleAppsScript.Properties.Properties {
   switch (scope) {
-    case "document": {
-      const docProps = PropertiesService.getDocumentProperties();
-      return docProps ?? PropertiesService.getScriptProperties();
-    }
     case "script":
       return PropertiesService.getScriptProperties();
     case "user":
@@ -26,7 +22,7 @@ export interface TypedPropertyStore {
 
 /**
  * PropertiesService を Proxy ベースの実行内メモリキャッシュ付きでラップする。
- * Document / Script / User の3スコープを明示的に分離して誤用を防ぐ。
+ * スタンドアロン GAS 前提のため、スコープは Script / User に統一する。
  */
 export function createPropertyStore(scope: PropertyScope): TypedPropertyStore {
   const memoryCache: Record<string, string | null> = {};

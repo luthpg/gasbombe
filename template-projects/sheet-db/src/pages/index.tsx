@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DiffPreviewModal } from "@/components/DiffPreviewModal";
 import { ErrorReportToast } from "@/components/ErrorReportToast";
 import { RecordPicker } from "@/components/RecordPicker";
@@ -27,29 +27,56 @@ import type {
   ValidationIssue,
 } from "~/shared/types";
 
+function toClientError(err: unknown): ApiErrorPayload {
+  return {
+    code: "RETRYABLE_GAS_ERROR",
+    message:
+      err instanceof Error ? err.message : "サーバー通信に失敗しました。",
+    correlationId: `client-${Date.now()}`,
+    retryable: true,
+  };
+}
+
 export default function SingleAssetPage() {
+  const [configured, setConfigured] = useState(true);
   const [masters, setMasters] = useState<MasterItem[]>([]);
   const [assets, setAssets] = useState<AssetViewRecord[]>([]);
   const [editingRecord, setEditingRecord] = useState<AssetRecord | null>(null);
   const [form, setForm] = useState<AssetInput>(createEmptyAssetInput);
   const [note, setNote] = useState("");
-  const [showPicker, setShowPicker] = useState(false);
+  const [pickerMode, setPickerMode] = useState<"none" | "edit" | "quote">(
+    "none",
+  );
 
   const [localIssues, setLocalIssues] = useState<ValidationIssue[]>([]);
   const [preview, setPreview] = useState<PreviewMutationResult | null>(null);
   const [pendingOps, setPendingOps] = useState<MutationOperation[]>([]);
+  const pendingTxIdRef = useRef<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiErrorPayload | null>(null);
   const [notice, setNotice] = useState<string>("");
 
   const loadData = useCallback(async () => {
-    const res = await serverScripts.getInitialData();
-    if (!res.ok) {
-      setError(res.error);
-      return;
+    try {
+      const res = await serverScripts.getInitialData();
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setConfigured(res.data.configured);
+      setMasters(res.data.masters);
+      setAssets(res.data.assets);
+      const firstCategory = res.data.masters.find(
+        (m) => m.masterType === "category" && m.isActive,
+      )?.code;
+      if (firstCategory != null) {
+        setForm((prev) =>
+          prev.category === "" ? { ...prev, category: firstCategory } : prev,
+        );
+      }
+    } catch (err) {
+      setError(toClientError(err));
     }
-    setMasters(res.data.masters);
-    setAssets(res.data.assets);
   }, []);
 
   useEffect(() => {
@@ -75,38 +102,31 @@ export default function SingleAssetPage() {
     [masters],
   );
 
-  const loadActiveRow = async () => {
-    const res = await serverScripts.getActiveRowAsset();
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
-    if (res.data == null) {
-      setNotice("Records シート上でデータ行を選択してから実行してください。");
-      return;
-    }
-    const r = res.data;
-    setEditingRecord(r);
+  const handleEditRecord = (record: AssetViewRecord) => {
+    setEditingRecord(record);
     setForm({
-      assetName: r.assetName,
-      category: r.category,
-      subCategory: r.subCategory,
-      serialNumber: r.serialNumber,
-      status: r.status,
-      assignee: r.assignee,
-      location: r.location,
-      purchasedAt: r.purchasedAt,
-      purchasePrice: r.purchasePrice,
-      disposedAt: r.disposedAt,
-      note: r.note,
+      assetName: record.assetName,
+      category: record.category,
+      subCategory: record.subCategory,
+      serialNumber: record.serialNumber,
+      status: record.status,
+      assignee: record.assignee,
+      location: record.location,
+      purchasedAt: record.purchasedAt,
+      purchasePrice: record.purchasePrice,
+      disposedAt: record.disposedAt,
+      note: record.note,
     });
-    setNotice(`選択行 (${r.id}) を編集モードで読み込みました。`);
+    setPickerMode("none");
+    setNotice(
+      `${record.id} (Ver.${record.version}) を編集モードで読み込みました。`,
+    );
   };
 
   const handleQuoteRecord = (record: AssetViewRecord) => {
     setEditingRecord(null);
     setForm(cloneAssetRecord(record));
-    setShowPicker(false);
+    setPickerMode("none");
     setNotice(`${record.id} から引用しました（固有項目は自動リセット済み）。`);
   };
 
@@ -145,54 +165,100 @@ export default function SingleAssetPage() {
             note,
           };
 
-    setPendingOps([op]);
-    const res = await serverScripts.previewMutation([op]);
-    if (!res.ok) {
-      setError(res.error);
-      return;
+    try {
+      const res = await serverScripts.previewMutation([op]);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      pendingTxIdRef.current = generateTxId();
+      setPendingOps([op]);
+      setPreview(res.data);
+    } catch (err) {
+      setError(toClientError(err));
     }
-    setPreview(res.data);
+  };
+
+  const handleDeletePreview = async () => {
+    if (editingRecord == null) return;
+    setError(null);
+    setNotice("");
+    const op: MutationOperation = {
+      kind: editingRecord.isDeleted ? "restore" : "delete",
+      clientRowIndex: 0,
+      recordId: editingRecord.id,
+      expectedVersion: editingRecord.version,
+      note: note || undefined,
+    };
+    try {
+      const res = await serverScripts.previewMutation([op]);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      pendingTxIdRef.current = generateTxId();
+      setPendingOps([op]);
+      setPreview(res.data);
+    } catch (err) {
+      setError(toClientError(err));
+    }
   };
 
   const handleConfirm = async () => {
     setSubmitting(true);
     setError(null);
-    const res = await commitMutationWithRetry({
-      txId: generateTxId(),
-      source: "SIDEBAR",
-      operations: pendingOps,
-    });
-    setSubmitting(false);
+    try {
+      const txId = pendingTxIdRef.current || generateTxId();
+      pendingTxIdRef.current = txId;
+      const res = await commitMutationWithRetry({
+        txId,
+        source: "WEBAPP_SINGLE",
+        operations: pendingOps,
+      });
 
-    if (!res.ok) {
-      setError(res.error);
-      return;
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+
+      pendingTxIdRef.current = "";
+      setPreview(null);
+      setEditingRecord(null);
+      const firstCategory = categories[0]?.code ?? "";
+      setForm({ ...createEmptyAssetInput(), category: firstCategory });
+      setNote("");
+      setNotice(
+        `${res.data.committedCount}件を確定しました (${res.data.affectedIds.join(", ")})。${res.data.quotaWarning ?? ""}`,
+      );
+      await loadData();
+    } catch (err) {
+      setError(toClientError(err));
+    } finally {
+      setSubmitting(false);
     }
-
-    setPreview(null);
-    setEditingRecord(null);
-    setForm(createEmptyAssetInput());
-    setNote("");
-    setNotice(
-      `${res.data.committedCount}件を確定しました (${res.data.affectedIds.join(", ")})。${res.data.quotaWarning ?? ""}`,
-    );
-    await loadData();
   };
 
   const handleExportCsv = async () => {
-    const res = await serverScripts.exportRecordsForCsv(false);
-    if (!res.ok) {
-      setError(res.error);
-      return;
+    try {
+      const res = await serverScripts.exportRecordsForCsv(false);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      const csv = buildAssetsCsv(res.data, {
+        withBom: true,
+        preventFormulaInjection: true,
+      });
+      const stamp = new Date().toISOString().slice(0, 10);
+      triggerCsvDownload(csv, `assets_${stamp}.csv`);
+      setNotice(`CSV (${res.data.length}件) をエクスポートしました。`);
+    } catch (err) {
+      setError(toClientError(err));
     }
-    const csv = buildAssetsCsv(res.data, {
-      withBom: true,
-      preventFormulaInjection: true,
-    });
-    const stamp = new Date().toISOString().slice(0, 10);
-    triggerCsvDownload(csv, `assets_${stamp}.csv`);
-    setNotice(`CSV (${res.data.length}件) をエクスポートしました。`);
   };
+
+  const hasCurrentCategoryInActive =
+    form.category === "" || categories.some((c) => c.code === form.category);
 
   return (
     <section className="panel">
@@ -207,33 +273,66 @@ export default function SingleAssetPage() {
         </button>
       </div>
 
+      {!configured && (
+        <div className="alert alert-error">
+          接続先スプレッドシートが未設定です。上部メニューの「設定・診断」からスプレッドシート
+          ID / URL を登録するか、新規作成してください。
+        </div>
+      )}
+
       <div className="action-bar">
-        <button type="button" className="btn-xs" onClick={loadActiveRow}>
-          シート選択行を編集
+        <button
+          type="button"
+          className="btn-xs"
+          onClick={() => setPickerMode((m) => (m === "edit" ? "none" : "edit"))}
+        >
+          {pickerMode === "edit" ? "選択を閉じる" : "既存資産を編集"}
         </button>
         <button
           type="button"
           className="btn-xs"
-          onClick={() => setShowPicker((v) => !v)}
+          onClick={() =>
+            setPickerMode((m) => (m === "quote" ? "none" : "quote"))
+          }
         >
-          {showPicker ? "引用ピッカーを閉じる" : "既存データから引用"}
+          {pickerMode === "quote"
+            ? "引用ピッカーを閉じる"
+            : "既存データから引用"}
         </button>
         {editingRecord != null && (
-          <button
-            type="button"
-            className="btn-xs"
-            onClick={() => {
-              setEditingRecord(null);
-              setForm(createEmptyAssetInput());
-            }}
-          >
-            新規に戻す
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn-xs"
+              onClick={() => {
+                setEditingRecord(null);
+                setForm({
+                  ...createEmptyAssetInput(),
+                  category: categories[0]?.code ?? "",
+                });
+              }}
+            >
+              新規に戻す
+            </button>
+            <button
+              type="button"
+              className="btn-xs"
+              onClick={handleDeletePreview}
+            >
+              {editingRecord.isDeleted ? "論理削除を解除" : "論理削除"}
+            </button>
+          </>
         )}
       </div>
 
-      {showPicker && (
-        <RecordPicker assets={assets} onSelect={handleQuoteRecord} />
+      {pickerMode !== "none" && (
+        <RecordPicker
+          assets={assets}
+          onSelect={
+            pickerMode === "edit" ? handleEditRecord : handleQuoteRecord
+          }
+          buttonLabel={pickerMode === "edit" ? "編集" : "引用"}
+        />
       )}
 
       <ErrorReportToast error={error} onClose={() => setError(null)} />
@@ -258,6 +357,10 @@ export default function SingleAssetPage() {
               setForm({ ...form, category: e.target.value, subCategory: "" })
             }
           >
+            <option value="">-- 選択 --</option>
+            {!hasCurrentCategoryInActive && (
+              <option value={form.category}>{form.category} (無効)</option>
+            )}
             {categories.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.label} ({c.code})

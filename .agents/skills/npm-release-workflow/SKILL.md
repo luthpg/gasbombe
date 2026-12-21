@@ -39,9 +39,10 @@ pnpm run pack:check
 
 `pnpm pack --dry-run` の出力一覧を目視し、以下を確認する:
 
-- **必須同梱物**: `dist/index.{mjs,cjs,d.mts,d.cts,d.ts}`, `dist/cli.{mjs,cjs}`, `dist/catalog.json`, `dist/templates/**`, `LICENSE`, `README.md`, `README.ja.md` が含まれていること。
+- **必須同梱物**: `dist/index.{mjs,cjs,d.mts,d.cts}`, `dist/cli.{mjs,cjs,d.mts,d.cts}`, `dist/catalog.json`, `dist/templates/**`, `LICENSE`, `README.md`, `README.ja.md` が含まれていること（CD 公開時は `publish.yaml` が `dgs` スキルを動的取得し、`REQUIRE_DGS_SKILL=true` で 6 テンプレートの `SKILL.md.ejs` 同梱を検証する）。
 - **混入禁止物（0 件であること）**:
   - `AGENTS.md`, `.ai/`, `.agents/`, `scripts/`, `tests/`, `template-projects/`, `turbo.json`, `.github/`
+  - `dist/*.map`（`.d.mts.map`, `.d.cts.map`, `.mjs.map` 等のソースマップ・宣言マップ）
   - `dist/templates/*/src/generated/` や `dist/templates/*/types/appsscript/client.ts` のような一時生成物
   - 開発者個人の `.env.local` や `.clasp.json` 認証情報
 

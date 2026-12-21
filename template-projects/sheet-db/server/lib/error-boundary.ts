@@ -3,6 +3,14 @@ import { ERROR_LOG_COLUMNS } from "~/shared/schema";
 import type { ApiResult, AppErrorCode } from "~/shared/types";
 import { createPropertyStore } from "./proxy-properties";
 
+const FORMULA_PREFIX_REGEX = /^\s*[=+\-@\t\r]/;
+
+function sanitizeErrorCell(value: unknown): string {
+  if (value == null) return "";
+  const str = String(value);
+  return FORMULA_PREFIX_REGEX.test(str) ? `'${str}` : str;
+}
+
 export class AppError extends Error {
   readonly code: AppErrorCode;
   readonly retryable: boolean;
@@ -88,44 +96,85 @@ function appendErrorToSheet(record: {
   stack: string;
 }): void {
   try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (ss == null) return;
-    const docStore = createPropertyStore("document");
-    const idMap = docStore.getJson<Record<string, number>>(
+    const scriptStore = createPropertyStore("script");
+    const spreadsheetId = scriptStore
+      .getString(PROPERTY_KEYS.SPREADSHEET_ID, "")
+      .trim();
+    if (spreadsheetId === "") return;
+
+    const ss = SpreadsheetApp.openById(spreadsheetId);
+    const idMap = scriptStore.getJson<Record<string, number>>(
       PROPERTY_KEYS.SHEET_ID_MAP,
       {},
     );
     const errorSheetId = idMap.error_logs;
     const sheet =
       (errorSheetId != null ? ss.getSheetById(errorSheetId) : null) ??
-      ss.getSheetByName("ErrorLogs");
+      ss.getSheets().find((s) => {
+        try {
+          return (
+            String(s.getRange(1, 1).getValue() ?? "").trim() ===
+            "__SHEET_ROLE__:error_logs"
+          );
+        } catch {
+          return false;
+        }
+      });
     if (sheet == null) return;
 
-    const rowValues = ERROR_LOG_COLUMNS.map((col) => {
-      switch (col.key) {
-        case "correlationId":
-          return record.correlationId;
-        case "timestamp":
-          return record.timestamp;
-        case "actor":
-          return record.actor;
-        case "operation":
-          return record.operation;
-        case "errorCode":
-          return record.errorCode;
-        case "retryable":
-          return record.retryable;
-        case "message":
-          return record.message;
-        case "paramsSummary":
-          return record.paramsSummary;
-        case "stack":
-          return record.stack.slice(0, 4000);
-        default:
-          return "";
+    const lastCol = Math.max(sheet.getLastColumn(), 1);
+    const keyRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0] ?? [];
+    const colKeyToIdx = new Map<string, number>();
+    for (let c = 0; c < keyRow.length; c++) {
+      const key = String(keyRow[c] ?? "").trim();
+      if (key.startsWith("Col_")) {
+        colKeyToIdx.set(key, c);
       }
-    });
-    sheet.appendRow(["", ...rowValues]);
+    }
+
+    const numCols = Math.max(ERROR_LOG_COLUMNS.length + 1, lastCol);
+    const rowValues: string[] = Array.from({ length: numCols }, () => "");
+    const fieldMap: Record<string, string> = {
+      Col_correlationId: record.correlationId,
+      Col_timestamp: record.timestamp,
+      Col_actor: record.actor,
+      Col_operation: record.operation,
+      Col_errorCode: record.errorCode,
+      Col_retryable: String(record.retryable),
+      Col_message: record.message,
+      Col_paramsSummary: record.paramsSummary,
+      Col_stack: record.stack.slice(0, 4000),
+    };
+
+    if (colKeyToIdx.size > 0) {
+      for (const [colKey, val] of Object.entries(fieldMap)) {
+        const idx = colKeyToIdx.get(colKey);
+        if (idx != null && idx < numCols) {
+          rowValues[idx] = sanitizeErrorCell(val);
+        }
+      }
+    } else {
+      for (let i = 0; i < ERROR_LOG_COLUMNS.length; i++) {
+        const colKey = ERROR_LOG_COLUMNS[i]?.colKey;
+        if (colKey != null) {
+          rowValues[i + 1] = sanitizeErrorCell(fieldMap[colKey] ?? "");
+        }
+      }
+    }
+
+    const targetRow = sheet.getLastRow() + 1;
+    const maxRows = sheet.getMaxRows();
+    if (targetRow > maxRows) {
+      sheet.insertRowsAfter(maxRows, targetRow - maxRows + 20);
+    }
+    const maxCols = sheet.getMaxColumns();
+    if (numCols > maxCols) {
+      sheet.insertColumnsAfter(maxCols, numCols - maxCols);
+    }
+
+    const range = sheet.getRange(targetRow, 1, 1, numCols);
+    range.setNumberFormat("@");
+    range.setValues([rowValues]);
   } catch (logErr) {
     console.error("[ErrorLogs] failed to persist error log:", logErr);
   }
@@ -186,19 +235,24 @@ export function withErrorBoundary<T>(
       }),
     );
 
-    appendErrorToSheet({
-      correlationId,
-      timestamp,
-      actor,
-      operation,
-      errorCode: appError.code,
-      retryable: appError.retryable,
-      message: appError.message,
-      paramsSummary: summarizeParams(params),
-      stack,
-    });
+    if (appError.code !== "SPREADSHEET_NOT_CONFIGURED") {
+      appendErrorToSheet({
+        correlationId,
+        timestamp,
+        actor,
+        operation,
+        errorCode: appError.code,
+        retryable: appError.retryable,
+        message: appError.message,
+        paramsSummary: summarizeParams(params),
+        stack,
+      });
+    }
 
-    if (appError.code !== "VALIDATION_ERROR") {
+    if (
+      appError.code !== "VALIDATION_ERROR" &&
+      appError.code !== "SPREADSHEET_NOT_CONFIGURED"
+    ) {
       notifyWebhookIfConfigured({
         correlationId,
         operation,

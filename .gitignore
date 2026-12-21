@@ -31,3 +31,5 @@ coverage
 .turbo
 **/types/appsscript/client.ts
 **/src/generated/
+template-projects/ai-files/ciderjs/.agents/skills/dgs/
+template-projects/ai-files/ciderjs/skills-lock.json
