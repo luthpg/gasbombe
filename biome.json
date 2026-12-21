@@ -49,6 +49,11 @@
       }
     }
   },
+  "markdown": {
+    "parser": {
+      "frontmatter": true
+    }
+  },
   "overrides": [
     {
       "includes": ["template-projects/**/*.vue"],
