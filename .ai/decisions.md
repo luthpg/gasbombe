@@ -4,7 +4,7 @@
 
 ## ADR-001: バンドラに `unbuild`（ESM + CJS dual output）を採用
 
-- **決定**: [`build.config.ts`](../build.config.ts) で `unbuild`（`emitCJS: true`, `cjsBridge: true`, `declaration: "compatible"`）を使用し、`src/index.ts` と `src/cli.ts` をビルドする。
+- **決定**: `build.config.ts` で `unbuild`（`emitCJS: true`, `cjsBridge: true`, `declaration: "compatible"`）を使用し、`src/index.ts` と `src/cli.ts` をビルドする（ADR-007 で [`tsdown.config.ts`](../tsdown.config.ts) へ移行済み）。
 - **理由**: CLI バイナリ（`bin.gasbombe: "dist/cli.cjs"`）と Programmatic API の ESM/CJS 両対応、`.d.mts` / `.d.cts` / `.d.ts` の生成を最小設定で実現できるため。
 - **帰結**: ランタイム依存（`consola`, `glob`, `ejs`, `commander`, `@inquirer/prompts`）は `externals` に列挙し、バンドルへ取り込まない。
 

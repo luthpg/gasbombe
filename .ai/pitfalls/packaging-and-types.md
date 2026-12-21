@@ -19,16 +19,16 @@
 ## `peerDependencies` と `devDependencies` / `externals` のレンジ乖離
 
 - **NG**: ルートの `devDependencies`（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）をメジャーアップデートしたのに `peerDependencies` の許容レンジを更新し忘れる。
-- **OK**: [`build.config.ts`](../../build.config.ts) の `externals` に含まれる 5 パッケージのメジャーバージョン更新時は、必ず `package.json` の `peerDependencies` レンジへ新メジャーを追加し、`pnpm install` で lockfile を同期する。
-- **理由**: `unbuild` はこれらを外部依存として残すため、`peerDependencies` が古いと利用者の環境で peer 警告や不整合が発生する。
-- **参照**: [`../../package.json`](../../package.json), [`../../build.config.ts`](../../build.config.ts)
+- **OK**: [`tsdown.config.ts`](../../tsdown.config.ts) の `external` に含まれる 5 パッケージのメジャーバージョン更新時は、必ず `package.json` の `peerDependencies` レンジへ新メジャーを追加し、`pnpm install` で lockfile を同期する。
+- **理由**: `tsdown` はこれらを外部依存として残すため、`peerDependencies` が古いと利用者の環境で peer 警告や不整合が発生する。
+- **参照**: [`../../package.json`](../../package.json), [`../../tsdown.config.ts`](../../tsdown.config.ts)
 
 ## `exports` 条件順序と `dist/` へのスクリプト混入
 
-- **NG**: `package.json` の `exports["."]` で `"default"` を `"types"` より前に書く、または `scripts/knowledge/*.ts` を `build.config.ts` の `entries` へ追加する。
-- **OK**: `exports["."]` は必ず `types` 先頭（`import.types` → `import.default`、`require.types` → `require.default`）を維持し、`build.config.ts` は `entries: ["src/index.ts", "src/cli.ts"]` のみに限定する。
-- **理由**: TypeScript の `moduleResolution: "bundler"` / `"node16"` は条件を上から評価するため `default` が先だと型解決が壊れる。また `scripts/` を `entries` に含めると公開 tarball を汚染する。
-- **参照**: [`../../package.json`](../../package.json), [`../../build.config.ts`](../../build.config.ts)
+- **NG**: `package.json` の `exports["."]` で `"default"` を `"types"` より前に書く、または `scripts/knowledge/*.ts` を `tsdown.config.ts` の `entry` へ追加する。
+- **OK**: `exports["."]` は必ず `types` 先頭（`import.types` → `import.default`、`require.types` → `require.default`）を維持し、`tsdown.config.ts` は `entry: ["src/index.ts", "src/cli.ts"]` のみに限定する。
+- **理由**: TypeScript の `moduleResolution: "bundler"` / `"node16"` は条件を上から評価するため `default` が先だと型解決が壊れる。また `scripts/` を `entry` に含めると公開 tarball を汚染する。
+- **参照**: [`../../package.json`](../../package.json), [`../../tsdown.config.ts`](../../tsdown.config.ts)
 
 ## `tsconfig.json` の厳格フラグ見落とし（`scripts/knowledge/*.ts`）
 
