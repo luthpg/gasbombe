@@ -35,14 +35,14 @@ npx @ciderjs/gasbombe -n my-gas-project -p pnpm -t react-ciderjs -c skip --git -
 自社のワークフロー自動化ツール内で `generateProject` を呼び出し、GASプロジェクトの足場を自動生成するユースケースです。
 
 ```typescript
-import { generateProject, type ProjectOptions } from '@ciderjs/gasbombe';
+import { generateProject, type ProjectOptions } from "@ciderjs/gasbombe";
 
 const options: ProjectOptions = {
-  projectName: 'automated-gas-app',
-  packageManager: 'pnpm',
-  templateType: 'server-ts',
-  clasp: 'create', // 新規のclaspプロジェクトを自動作成
-  install: true,   // 依存関係も自動でインストール
+  projectName: "automated-gas-app",
+  packageManager: "pnpm",
+  templateType: "server-ts",
+  clasp: "create", // 新規のclaspプロジェクトを自動作成
+  install: true, // 依存関係も自動でインストール
 };
 
 // 対話プロンプトなしで完全に自動生成
@@ -57,14 +57,14 @@ await generateProject(options);
 既存のモノレポ（NxやTurborepoなど）の特定のパッケージ内に、GASプロジェクトを展開する場合のレシピです。
 
 ```typescript
-import { generateProject } from '@ciderjs/gasbombe';
+import { generateProject } from "@ciderjs/gasbombe";
 
 await generateProject({
-  projectName: '.', // カレントディレクトリに展開
-  packageManager: 'yarn',
-  templateType: 'vue',
-  clasp: 'input',
-  claspProjectId: 'your-existing-script-id', // 既存のScript IDを直接指定
+  projectName: ".", // カレントディレクトリに展開
+  packageManager: "yarn",
+  templateType: "vue",
+  clasp: "input",
+  claspProjectId: "your-existing-script-id", // 既存のScript IDを直接指定
   install: false, // 依存関係のインストールはスキップ（モノレポのルートで管理するため）
   git: false, // 既存リポジトリ内のため Git 初期化をスキップ
 });
@@ -81,9 +81,19 @@ await generateProject({
 ```typescript
 export interface ProjectOptions {
   projectName: string;
-  packageManager: 'npm' | 'pnpm' | 'yarn';
-  templateType: 'server-ts' | 'server-js' | 'server-ciderjs' | 'webhook' | 'automation' | 'react' | 'react-ciderjs' | 'vue' | 'vue-ciderjs' | 'html-js';
-  clasp: 'create' | 'list' | 'input' | 'skip';
+  packageManager: "npm" | "pnpm" | "yarn";
+  templateType:
+    | "server-ts"
+    | "server-js"
+    | "server-ciderjs"
+    | "webhook"
+    | "automation"
+    | "react"
+    | "react-ciderjs"
+    | "vue"
+    | "vue-ciderjs"
+    | "html-js";
+  clasp: "create" | "list" | "input" | "skip";
   claspProjectId?: string | undefined;
   install: boolean;
   git?: boolean;

@@ -59,9 +59,9 @@ jobs:
 To update an existing deployment, replace the `pnpm run deploy` step with the following step and add a repository Actions Secret named `GAS_DEPLOYMENT_ID` containing the existing deployment ID. The `update` script updates that deployment; `deploy` creates a new one on each run.
 
 ```yaml
-      - run: pnpm run update
-        env:
-          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+- run: pnpm run update
+  env:
+    GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
 ```
 
 ## Managing GAS External Libraries with `dgs` (Agent Skill)

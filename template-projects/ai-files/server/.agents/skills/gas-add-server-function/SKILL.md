@@ -22,15 +22,15 @@ Gasbombe が生成するプロジェクトは **スタンドアロン GAS** を�
 // src/app.js
 export function processDailyBatch() {
   const spreadsheetId =
-    PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+    PropertiesService.getScriptProperties().getProperty("SPREADSHEET_ID");
   if (!spreadsheetId) {
-    throw new Error('SPREADSHEET_ID is not configured in ScriptProperties');
+    throw new Error("SPREADSHEET_ID is not configured in ScriptProperties");
   }
 
   const ss = SpreadsheetApp.openById(spreadsheetId);
-  const sheet = ss.getSheetByName('Data');
+  const sheet = ss.getSheetByName("Data");
   if (!sheet) {
-    throw new Error('Data sheet not found');
+    throw new Error("Data sheet not found");
   }
 
   const values = sheet.getDataRange().getValues();
@@ -49,15 +49,15 @@ export interface TaskResult {
 
 export function processDailyBatch(): TaskResult {
   const spreadsheetId =
-    PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+    PropertiesService.getScriptProperties().getProperty("SPREADSHEET_ID");
   if (!spreadsheetId) {
-    throw new Error('SPREADSHEET_ID is not configured in ScriptProperties');
+    throw new Error("SPREADSHEET_ID is not configured in ScriptProperties");
   }
 
   const ss = SpreadsheetApp.openById(spreadsheetId);
-  const sheet = ss.getSheetByName('Data');
+  const sheet = ss.getSheetByName("Data");
   if (!sheet) {
-    throw new Error('Data sheet not found');
+    throw new Error("Data sheet not found");
   }
 
   const values = sheet.getDataRange().getValues();
@@ -74,19 +74,19 @@ export function processDailyBatch(): TaskResult {
 <% if (isCiderjs) { -%>
 
 ```typescript
-import { describe, it, expect } from 'vitest';
-import { mockChain } from '@ciderjs/vitest-plugin-gas-mock';
-import { processDailyBatch } from '@/app';
+import { describe, it, expect } from "vitest";
+import { mockChain } from "@ciderjs/vitest-plugin-gas-mock";
+import { processDailyBatch } from "@/app";
 
-describe('processDailyBatch', () => {
-  it('正常にバッチ処理が完了すること', () => {
+describe("processDailyBatch", () => {
+  it("正常にバッチ処理が完了すること", () => {
     mockChain(
-      'PropertiesService.getScriptProperties.getProperty',
-      () => 'ss-123',
+      "PropertiesService.getScriptProperties.getProperty",
+      () => "ss-123",
     );
-    mockChain('SpreadsheetApp.openById.getSheetByName', () => ({
+    mockChain("SpreadsheetApp.openById.getSheetByName", () => ({
       getDataRange: () => ({
-        getValues: () => [['header'], ['row1'], ['row2']],
+        getValues: () => [["header"], ["row1"], ["row2"]],
       }),
     }));
 
@@ -100,21 +100,21 @@ describe('processDailyBatch', () => {
 <% } else if (templateType === 'server-js') { -%>
 
 ```javascript
-import { describe, it, expect, vi } from 'vitest';
-import { processDailyBatch } from '@/app';
+import { describe, it, expect, vi } from "vitest";
+import { processDailyBatch } from "@/app";
 
-describe('processDailyBatch', () => {
-  it('正常にバッチ処理が完了すること', () => {
-    vi.stubGlobal('PropertiesService', {
+describe("processDailyBatch", () => {
+  it("正常にバッチ処理が完了すること", () => {
+    vi.stubGlobal("PropertiesService", {
       getScriptProperties: () => ({
-        getProperty: () => 'ss-123',
+        getProperty: () => "ss-123",
       }),
     });
-    vi.stubGlobal('SpreadsheetApp', {
+    vi.stubGlobal("SpreadsheetApp", {
       openById: () => ({
         getSheetByName: () => ({
           getDataRange: () => ({
-            getValues: () => [['header'], ['row1'], ['row2']],
+            getValues: () => [["header"], ["row1"], ["row2"]],
           }),
         }),
       }),
@@ -130,21 +130,21 @@ describe('processDailyBatch', () => {
 <% } else { -%>
 
 ```typescript
-import { describe, it, expect, vi } from 'vitest';
-import { processDailyBatch } from '@/app';
+import { describe, it, expect, vi } from "vitest";
+import { processDailyBatch } from "@/app";
 
-describe('processDailyBatch', () => {
-  it('正常にバッチ処理が完了すること', () => {
-    vi.stubGlobal('PropertiesService', {
+describe("processDailyBatch", () => {
+  it("正常にバッチ処理が完了すること", () => {
+    vi.stubGlobal("PropertiesService", {
       getScriptProperties: () => ({
-        getProperty: () => 'ss-123',
+        getProperty: () => "ss-123",
       }),
     });
-    vi.stubGlobal('SpreadsheetApp', {
+    vi.stubGlobal("SpreadsheetApp", {
       openById: () => ({
         getSheetByName: () => ({
           getDataRange: () => ({
-            getValues: () => [['header'], ['row1'], ['row2']],
+            getValues: () => [["header"], ["row1"], ["row2"]],
           }),
         }),
       }),

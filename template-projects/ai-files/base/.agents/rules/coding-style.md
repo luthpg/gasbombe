@@ -50,11 +50,11 @@ TypeScript の設定により、型のみをインポートする場合は必ず
 
 ```typescript
 // Good
-import type { User, ProjectConfig } from './types';
-import { executeTask } from './task';
+import type { User, ProjectConfig } from "./types";
+import { executeTask } from "./task";
 
 // Bad (ビルドエラーの原因)
-import { User, executeTask } from './task';
+import { User, executeTask } from "./task";
 ```
 
 ### (2) `erasableSyntaxOnly: true`
@@ -64,17 +64,17 @@ JavaScript へのトランスパイル時にランタイムコードを残さな
 ```typescript
 // Good
 export const TaskStatus = {
-  Pending: 'PENDING',
-  InProgress: 'IN_PROGRESS',
-  Done: 'DONE',
+  Pending: "PENDING",
+  InProgress: "IN_PROGRESS",
+  Done: "DONE",
 } as const;
 export type TaskStatus = (typeof TaskStatus)[keyof typeof TaskStatus];
 
 // Bad
 export enum TaskStatus {
-  Pending = 'PENDING',
-  InProgress = 'IN_PROGRESS',
-  Done = 'DONE',
+  Pending = "PENDING",
+  InProgress = "IN_PROGRESS",
+  Done = "DONE",
 }
 ```
 

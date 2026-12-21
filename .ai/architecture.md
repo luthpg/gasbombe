@@ -12,14 +12,14 @@
 
 ## ソース構成と責務
 
-| パス | 責務 |
-| :--- | :--- |
-| [`src/index.ts`](../src/index.ts) | ライブラリ公開エントリポイント。`generateProject`, `runCommand`, `fallbackClaspJson`, `DEFAULT_CLASP_CONFIG`, `isWindows` と型再エクスポートを提供 |
-| [`src/cli.ts`](../src/cli.ts) | CLI エントリポイント（`bin.gasbombe` → `dist/cli.cjs`）。`commander` で引数解析し、未指定項目を `@inquirer/prompts` で対話取得して `generateProject` を呼ぶ |
-| [`types/index.ts`](../types/index.ts) | `PackageManager`, `TemplateType`, `ClaspOption`, `ProjectOptions` の型定義 SSoT |
-| [`scripts/copyTemplates.ts`](../scripts/copyTemplates.ts) | `template-projects/` と `pnpm-workspace.yaml` の `catalog` から `dist/templates/**/*.ejs` と `dist/catalog.json` を生成するビルド後段スクリプト |
-| [`scripts/knowledge/`](../scripts/knowledge) | ルート AI ナレッジの参照整合（`check-knowledge-refs.ts`）とドキュメント同期（`check-doc-sync.ts`）を検証 |
-| `template-projects/` | 11 個の配布テンプレート実体（`@gasbombe/*`）＋ `common/` ＋ `ai-files/`（生成プロジェクト向け `.agents/` 断片） |
+| パス                                                      | 責務                                                                                                                                                        |
+| :-------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`src/index.ts`](../src/index.ts)                         | ライブラリ公開エントリポイント。`generateProject`, `runCommand`, `fallbackClaspJson`, `DEFAULT_CLASP_CONFIG`, `isWindows` と型再エクスポートを提供          |
+| [`src/cli.ts`](../src/cli.ts)                             | CLI エントリポイント（`bin.gasbombe` → `dist/cli.cjs`）。`commander` で引数解析し、未指定項目を `@inquirer/prompts` で対話取得して `generateProject` を呼ぶ |
+| [`types/index.ts`](../types/index.ts)                     | `PackageManager`, `TemplateType`, `ClaspOption`, `ProjectOptions` の型定義 SSoT                                                                             |
+| [`scripts/copyTemplates.ts`](../scripts/copyTemplates.ts) | `template-projects/` と `pnpm-workspace.yaml` の `catalog` から `dist/templates/**/*.ejs` と `dist/catalog.json` を生成するビルド後段スクリプト             |
+| [`scripts/knowledge/`](../scripts/knowledge)              | ルート AI ナレッジの参照整合（`check-knowledge-refs.ts`）とドキュメント同期（`check-doc-sync.ts`）を検証                                                    |
+| `template-projects/`                                      | 11 個の配布テンプレート実体（`@gasbombe/*`）＋ `common/` ＋ `ai-files/`（生成プロジェクト向け `.agents/` 断片）                                             |
 
 ## ビルド・生成パイプライン
 

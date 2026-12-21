@@ -17,7 +17,7 @@ description: CiderJS プロジェクトにおける新規 RPC エンドポイン
 
 ```typescript
 // <%= isServerOnly ? 'src/app.ts' : 'server/app.ts' %>
-import { serialize, type JsonString } from '@ciderjs/gasnuki/json';
+import { serialize, type JsonString } from "@ciderjs/gasnuki/json";
 
 export interface Item {
   id: string;
@@ -28,7 +28,7 @@ export interface Item {
 export function getItemList(category: string): JsonString<Item[]> {
   // GAS ロジック（Spreadsheet 等）
   const items: Item[] = [
-    { id: '1', title: `Item in ${category}`, updatedAt: new Date() },
+    { id: "1", title: `Item in ${category}`, updatedAt: new Date() },
   ];
 
   return serialize(items);
@@ -59,7 +59,11 @@ const mockupFunctions: PartialScriptType<ServerScripts> = {
   // 既存のモック...
   getItemList: async (category) => {
     return JSON.stringify([
-      { id: 'mock-1', title: `Mock Item (${category})`, updatedAt: new Date().toISOString() },
+      {
+        id: "mock-1",
+        title: `Mock Item (${category})`,
+        updatedAt: new Date().toISOString(),
+      },
     ]) as any;
   },
 };
@@ -68,11 +72,11 @@ const mockupFunctions: PartialScriptType<ServerScripts> = {
 ### Step 4: クライアントコンポーネントからの呼び出し
 
 ```tsx
-import { serverScripts } from '../lib/server';
+import { serverScripts } from "../lib/server";
 
 async function fetchItems() {
   // items は自動的に Item[] 型（Date 復元済み）として推論されます！
-  const items = await serverScripts.getItemList('books');
+  const items = await serverScripts.getItemList("books");
   console.log(items[0].title);
 }
 ```

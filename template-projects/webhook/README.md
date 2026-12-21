@@ -23,17 +23,17 @@ This template provides a TypeScript Google Apps Script Web App foundation tailor
 
 Configure the following keys in **Project Settings > Script Properties** as needed:
 
-| Key | Required | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `WEBHOOK_SECRET` | No | `""` | Shared token checked against `?token=...` or `payload.token` when set (**leave empty only in local/dev; always set in production**) |
-| `OUTGOING_WEBHOOK_URL` | No | `""` | Outgoing / Incoming Webhook URL used by `postBotMessage` and platform webhook helpers |
-| `OUTGOING_WEBHOOK_FORMAT` | No | `"text"` | Default payload field for `postOutgoingWebhook`: `"text"` (Slack / Google Chat) or `"content"` (Discord) |
-| `LINE_CHANNEL_ACCESS_TOKEN` | No | `""` | Channel Access Token for LINE Reply / Push / Broadcast APIs |
-| `SLACK_BOT_TOKEN` | No | `""` | Bot User OAuth Token (`xoxb-...`) for Slack `chat.postMessage` |
-| `DISCORD_BOT_TOKEN` | No | `""` | Bot Token for Discord Bot REST API channel posting |
-| `ERROR_WEBHOOK_URL` | No | `""` | Optional Incoming Webhook URL for unhandled route error alerts |
-| `ERROR_WEBHOOK_FORMAT` | No | `"text"` | Error webhook payload field: `"text"` (Slack / Google Chat) or `"content"` (Discord) |
-| `LOCK_TIMEOUT_MS` | No | `10000` | ScriptLock acquisition timeout in milliseconds |
+| Key                         | Required | Default  | Description                                                                                                                         |
+| :-------------------------- | :------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------- |
+| `WEBHOOK_SECRET`            | No       | `""`     | Shared token checked against `?token=...` or `payload.token` when set (**leave empty only in local/dev; always set in production**) |
+| `OUTGOING_WEBHOOK_URL`      | No       | `""`     | Outgoing / Incoming Webhook URL used by `postBotMessage` and platform webhook helpers                                               |
+| `OUTGOING_WEBHOOK_FORMAT`   | No       | `"text"` | Default payload field for `postOutgoingWebhook`: `"text"` (Slack / Google Chat) or `"content"` (Discord)                            |
+| `LINE_CHANNEL_ACCESS_TOKEN` | No       | `""`     | Channel Access Token for LINE Reply / Push / Broadcast APIs                                                                         |
+| `SLACK_BOT_TOKEN`           | No       | `""`     | Bot User OAuth Token (`xoxb-...`) for Slack `chat.postMessage`                                                                      |
+| `DISCORD_BOT_TOKEN`         | No       | `""`     | Bot Token for Discord Bot REST API channel posting                                                                                  |
+| `ERROR_WEBHOOK_URL`         | No       | `""`     | Optional Incoming Webhook URL for unhandled route error alerts                                                                      |
+| `ERROR_WEBHOOK_FORMAT`      | No       | `"text"` | Error webhook payload field: `"text"` (Slack / Google Chat) or `"content"` (Discord)                                                |
+| `LOCK_TIMEOUT_MS`           | No       | `10000`  | ScriptLock acquisition timeout in milliseconds                                                                                      |
 
 > **Tip (`curl` testing & 302 redirect)**: GAS Web Apps return `302 Found` to `script.googleusercontent.com`. When testing `doPost` with `curl`, use `curl -L -H "Content-Type: application/json" -d '{"type":"ping"}' "<WEB_APP_URL>"` and **do not** pass `-X POST` (which turns the redirected GET into a POST and fails with HTTP 405).
 
@@ -81,17 +81,17 @@ This template bundles the **`dgs`** Agent Skill in `.agents/skills/dgs/` for man
 
 必要に応じて **プロジェクトの設定 > スクリプト プロパティ** に以下のキーを設定してください。
 
-| キー | 必須 | 既定値 | 説明 |
-| :--- | :--- | :--- | :--- |
-| `WEBHOOK_SECRET` | いいえ | `""` | 設定時に `?token=...` または `payload.token` と照合する共有トークン（**空のままにするのはローカル／開発時のみとし、本番では必ず設定してください**） |
-| `OUTGOING_WEBHOOK_URL` | いいえ | `""` | `postBotMessage` や各プラットフォームの Webhook ヘルパーが使用する送信先 URL |
-| `OUTGOING_WEBHOOK_FORMAT` | いいえ | `"text"` | `postOutgoingWebhook` の既定ペイロード形式: `"text"`（Slack / Google Chat）または `"content"`（Discord） |
-| `LINE_CHANNEL_ACCESS_TOKEN` | いいえ | `""` | LINE Reply / Push / Broadcast API 用のチャネルアクセストークン |
-| `SLACK_BOT_TOKEN` | いいえ | `""` | Slack `chat.postMessage` 用の Bot User OAuth Token（`xoxb-...`） |
-| `DISCORD_BOT_TOKEN` | いいえ | `""` | Discord Bot REST API によるチャンネル投稿用の Bot Token |
-| `ERROR_WEBHOOK_URL` | いいえ | `""` | ルート内の未捕捉エラーを通知する任意の Incoming Webhook URL |
-| `ERROR_WEBHOOK_FORMAT` | いいえ | `"text"` | エラー通知 Webhook のペイロード形式: `"text"`（Slack / Google Chat）または `"content"`（Discord） |
-| `LOCK_TIMEOUT_MS` | いいえ | `10000` | ScriptLock 取得のタイムアウト時間（ミリ秒） |
+| キー                        | 必須   | 既定値   | 説明                                                                                                                                                |
+| :-------------------------- | :----- | :------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WEBHOOK_SECRET`            | いいえ | `""`     | 設定時に `?token=...` または `payload.token` と照合する共有トークン（**空のままにするのはローカル／開発時のみとし、本番では必ず設定してください**） |
+| `OUTGOING_WEBHOOK_URL`      | いいえ | `""`     | `postBotMessage` や各プラットフォームの Webhook ヘルパーが使用する送信先 URL                                                                        |
+| `OUTGOING_WEBHOOK_FORMAT`   | いいえ | `"text"` | `postOutgoingWebhook` の既定ペイロード形式: `"text"`（Slack / Google Chat）または `"content"`（Discord）                                            |
+| `LINE_CHANNEL_ACCESS_TOKEN` | いいえ | `""`     | LINE Reply / Push / Broadcast API 用のチャネルアクセストークン                                                                                      |
+| `SLACK_BOT_TOKEN`           | いいえ | `""`     | Slack `chat.postMessage` 用の Bot User OAuth Token（`xoxb-...`）                                                                                    |
+| `DISCORD_BOT_TOKEN`         | いいえ | `""`     | Discord Bot REST API によるチャンネル投稿用の Bot Token                                                                                             |
+| `ERROR_WEBHOOK_URL`         | いいえ | `""`     | ルート内の未捕捉エラーを通知する任意の Incoming Webhook URL                                                                                         |
+| `ERROR_WEBHOOK_FORMAT`      | いいえ | `"text"` | エラー通知 Webhook のペイロード形式: `"text"`（Slack / Google Chat）または `"content"`（Discord）                                                   |
+| `LOCK_TIMEOUT_MS`           | いいえ | `10000`  | ScriptLock 取得のタイムアウト時間（ミリ秒）                                                                                                         |
 
 > **ヒント（`curl` による検証と 302 リダイレクト）**: GAS Web アプリは応答時に `script.googleusercontent.com` へ `302 Found` を返します。`curl` で `doPost` を検証する際は `curl -L -H "Content-Type: application/json" -d '{"type":"ping"}' "<WEB_APP_URL>"` のように実行し、**`-X POST` は付けないでください**（リダイレクト先にも `POST` が送られて HTTP 405 で失敗します）。
 

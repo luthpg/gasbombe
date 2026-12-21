@@ -3,7 +3,7 @@ name: Publish to npm
 on:
   push:
     tags:
-      - 'v*' # Trigger on tags like v1.0.0, v0.1.2, etc.
+      - "v*" # Trigger on tags like v1.0.0, v0.1.2, etc.
   workflow_dispatch: # Trigger manually
 
 jobs:
@@ -24,9 +24,9 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
-          cache: 'pnpm'
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          cache: "pnpm"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile -w
@@ -39,7 +39,7 @@ jobs:
 
       - name: Build package
         env:
-          REQUIRE_DGS_SKILL: 'true'
+          REQUIRE_DGS_SKILL: "true"
         # The build script from package.json is executed
         run: pnpm build
 

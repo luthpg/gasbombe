@@ -31,13 +31,13 @@
 
 ## 横断同期マトリクス（[`scripts/knowledge/check-doc-sync.ts`](../../scripts/knowledge/check-doc-sync.ts) と一致）
 
-| 変更対象パターン | 重要度 | 同期確認対象ドキュメント | 同期すべき主な内容 |
-| :--- | :--- | :--- | :--- |
-| `src/index.ts`, `src/cli.ts`, `types/index.ts`, `package.json` | `REQUIRED` | `README.md`, `README.ja.md`, `.ai/api-contract.md`, `.ai/invariants.md` | 公開関数・型・CLI フラグ・`exports` / `peerDependencies` / `scripts` の変更 |
-| `scripts/copyTemplates.ts`, `template-projects/ai-files/**` | `RECOMMENDED` | `.ai/architecture.md`, `.ai/patterns.md` | テンプレート変換手順・`TEMPLATE_AI_MAPPING`・EJS 変数の変更 |
-| `tsconfig.json`, `tsdown.config.ts`, `turbo.json`, `pnpm-workspace.yaml` | `REQUIRED` | `.ai/invariants.md`, `.ai/pitfalls/packaging-and-types.md` | ビルド出力・型チェック範囲・`catalog:`・Turborepo タスク制約の変更 |
-| `tests/**`, `vitest.config.ts` | `CHECK_IF_SPEC_CHANGED` | `.ai/testing.md` | テストスイート構成・実行手順・前提条件の変化 |
-| `.github/workflows/*.yml`, `.github/workflows/*.yaml` | `REQUIRED` | `.ai/pitfalls/workflow-ci.md` | CI ゲート追加・`fetch-depth`・Node / pnpm バージョン・公開フローの変更 |
+| 変更対象パターン                                                         | 重要度                  | 同期確認対象ドキュメント                                                | 同期すべき主な内容                                                          |
+| :----------------------------------------------------------------------- | :---------------------- | :---------------------------------------------------------------------- | :-------------------------------------------------------------------------- |
+| `src/index.ts`, `src/cli.ts`, `types/index.ts`, `package.json`           | `REQUIRED`              | `README.md`, `README.ja.md`, `.ai/api-contract.md`, `.ai/invariants.md` | 公開関数・型・CLI フラグ・`exports` / `peerDependencies` / `scripts` の変更 |
+| `scripts/copyTemplates.ts`, `template-projects/ai-files/**`              | `RECOMMENDED`           | `.ai/architecture.md`, `.ai/patterns.md`                                | テンプレート変換手順・`TEMPLATE_AI_MAPPING`・EJS 変数の変更                 |
+| `tsconfig.json`, `tsdown.config.ts`, `turbo.json`, `pnpm-workspace.yaml` | `REQUIRED`              | `.ai/invariants.md`, `.ai/pitfalls/packaging-and-types.md`              | ビルド出力・型チェック範囲・`catalog:`・Turborepo タスク制約の変更          |
+| `tests/**`, `vitest.config.ts`                                           | `CHECK_IF_SPEC_CHANGED` | `.ai/testing.md`                                                        | テストスイート構成・実行手順・前提条件の変化                                |
+| `.github/workflows/*.yml`, `.github/workflows/*.yaml`                    | `REQUIRED`              | `.ai/pitfalls/workflow-ci.md`                                           | CI ゲート追加・`fetch-depth`・Node / pnpm バージョン・公開フローの変更      |
 
 ## CI での振る舞い
 

@@ -35,17 +35,18 @@ Google Apps Script のランタイムは ES モジュールの `export { ... }` 
 
 - GAS のエディタやトリガー、Web App から直接呼び出したい関数は、**通常の ES モジュールとして `export function ...` と定義してください**。
 - バンドラーが export 宣言を除去するため、GAS 上ではグローバルスコープの関数宣言として展開されます。
-<% if (templateType === 'server-js') { -%>
+  <% if (templateType === 'server-js') { -%>
 
 ```javascript
 // Good: GAS から実行可能な関数として公開される
 export function main() {
-  Logger.log('Executed main task');
+  Logger.log("Executed main task");
 }
 
 export function doGet(e) {
-  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' }))
-    .setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(
+    JSON.stringify({ status: "ok" }),
+  ).setMimeType(ContentService.MimeType.JSON);
 }
 
 // 内部でのみ使用するヘルパー関数は export しない
@@ -59,12 +60,13 @@ function calculateTax(amount) {
 ```typescript
 // Good: GAS から実行可能な関数として公開される
 export function main() {
-  Logger.log('Executed main task');
+  Logger.log("Executed main task");
 }
 
 export function doGet(e: GoogleAppsScript.Events.DoGet) {
-  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' }))
-    .setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(
+    JSON.stringify({ status: "ok" }),
+  ).setMimeType(ContentService.MimeType.JSON);
 }
 
 // 内部でのみ使用するヘルパー関数は export しない
@@ -101,15 +103,15 @@ GAS のトリガーは「設定者の Google アカウント」に紐づくた�
 ```typescript
 export function dailyTask() {
   const props = PropertiesService.getScriptProperties();
-  if (props.getProperty('TRIGGER_RESET_FLAG') === 'true') {
-    console.warn('リセット命令を検知したため、自身のトリガーを削除します');
+  if (props.getProperty("TRIGGER_RESET_FLAG") === "true") {
+    console.warn("リセット命令を検知したため、自身のトリガーを削除します");
     const triggers = ScriptApp.getProjectTriggers();
     for (const trigger of triggers) {
-      if (trigger.getHandlerFunction() === 'dailyTask') {
+      if (trigger.getHandlerFunction() === "dailyTask") {
         ScriptApp.deleteTrigger(trigger);
       }
     }
-    props.deleteProperty('TRIGGER_RESET_FLAG');
+    props.deleteProperty("TRIGGER_RESET_FLAG");
     return;
   }
 
@@ -123,11 +125,11 @@ export function dailyTask() {
 
 データの永続化や設定管理では、スコープを正しく使い分けてください。
 
-| スコープ | メソッド | 用途・共有範囲 |
-| :--- | :--- | :--- |
-| **ScriptProperties** | `PropertiesService.getScriptProperties()` | プロジェクト全体で全員共有（**スタンドアロン GAS 標準**: スプレッドシート ID、APIキー、システム設定、トリガー管理フラグ等） |
-| **UserProperties** | `PropertiesService.getUserProperties()` | 実行ユーザーごとに独立（ユーザー別の設定、個人用トークン等） |
-| **DocumentProperties** | `PropertiesService.getDocumentProperties()` | コンテナバインド時専用（スタンドアロンでは `null` のため原則非推奨） |
+| スコープ               | メソッド                                    | 用途・共有範囲                                                                                                              |
+| :--------------------- | :------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------- |
+| **ScriptProperties**   | `PropertiesService.getScriptProperties()`   | プロジェクト全体で全員共有（**スタンドアロン GAS 標準**: スプレッドシート ID、APIキー、システム設定、トリガー管理フラグ等） |
+| **UserProperties**     | `PropertiesService.getUserProperties()`     | 実行ユーザーごとに独立（ユーザー別の設定、個人用トークン等）                                                                |
+| **DocumentProperties** | `PropertiesService.getDocumentProperties()` | コンテナバインド時専用（スタンドアロンでは `null` のため原則非推奨）                                                        |
 
 ---
 

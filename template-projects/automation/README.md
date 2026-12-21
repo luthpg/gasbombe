@@ -19,12 +19,12 @@ This template provides a TypeScript Google Apps Script foundation for scheduled 
 
 Configure the following keys in **Project Settings > Script Properties** as needed:
 
-| Key | Required | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `ERROR_WEBHOOK_URL` | No | `""` | Incoming Webhook URL for error notifications |
-| `ERROR_WEBHOOK_FORMAT` | No | `"text"` | Payload field name: `"text"` (Slack / Google Chat) or `"content"` (Discord) |
-| `TRIGGER_RESET_FLAG` | No | `false` | Set to `"true"` to make scheduled triggers self-delete on next run |
-| `DAILY_BATCH_CURSOR` | No | `0` | Resume index automatically managed when a batch pauses before timeout |
+| Key                    | Required | Default  | Description                                                                 |
+| :--------------------- | :------- | :------- | :-------------------------------------------------------------------------- |
+| `ERROR_WEBHOOK_URL`    | No       | `""`     | Incoming Webhook URL for error notifications                                |
+| `ERROR_WEBHOOK_FORMAT` | No       | `"text"` | Payload field name: `"text"` (Slack / Google Chat) or `"content"` (Discord) |
+| `TRIGGER_RESET_FLAG`   | No       | `false`  | Set to `"true"` to make scheduled triggers self-delete on next run          |
+| `DAILY_BATCH_CURSOR`   | No       | `0`      | Resume index automatically managed when a batch pauses before timeout       |
 
 ## Safe Trigger Handover (Team Maintenance)
 
@@ -79,12 +79,12 @@ This template bundles the **`dgs`** Agent Skill in `.agents/skills/dgs/` for man
 
 必要に応じて **プロジェクトの設定 > スクリプト プロパティ** に以下のキーを設定してください。
 
-| キー | 必須 | 既定値 | 説明 |
-| :--- | :--- | :--- | :--- |
-| `ERROR_WEBHOOK_URL` | いいえ | `""` | エラー通知用の Incoming Webhook URL |
+| キー                   | 必須   | 既定値   | 説明                                                                                   |
+| :--------------------- | :----- | :------- | :------------------------------------------------------------------------------------- |
+| `ERROR_WEBHOOK_URL`    | いいえ | `""`     | エラー通知用の Incoming Webhook URL                                                    |
 | `ERROR_WEBHOOK_FORMAT` | いいえ | `"text"` | ペイロードのフィールド名: `"text"`（Slack / Google Chat）または `"content"`（Discord） |
-| `TRIGGER_RESET_FLAG` | いいえ | `false` | `"true"` を設定すると、次回発火時に各トリガーが自身を自動削除する |
-| `DAILY_BATCH_CURSOR` | いいえ | `0` | タイムアウト前にバッチを中断した際、自動で保存・管理される再開位置インデックス |
+| `TRIGGER_RESET_FLAG`   | いいえ | `false`  | `"true"` を設定すると、次回発火時に各トリガーが自身を自動削除する                      |
+| `DAILY_BATCH_CURSOR`   | いいえ | `0`      | タイムアウト前にバッチを中断した際、自動で保存・管理される再開位置インデックス         |
 
 ### 安全なトリガー引き継ぎ手順（チーム運用）
 

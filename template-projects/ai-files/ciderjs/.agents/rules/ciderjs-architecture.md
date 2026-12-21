@@ -25,7 +25,7 @@
 - **ルール**:
   GAS から実行させたい関数（Web App, トリガー, RPC）は通常通り `export function ...` として定義してください。
   Rolldown ビルド時に `removeExportPlugin` が末尾の export 宣言を除去し、GAS のグローバルスコープに関数宣言を展開します。
-<% if (!isServerOnly) { -%>
+  <% if (!isServerOnly) { -%>
 
 ---
 
@@ -93,15 +93,18 @@ export default function UserDetailPage() {
 
 ```typescript
 // src/lib/server.ts
-import { getPromisedServerScripts, type PartialScriptType } from '@ciderjs/gasnuki/promise';
-import type { ServerScripts } from '~/types/appsscript/client';
+import {
+  getPromisedServerScripts,
+  type PartialScriptType,
+} from "@ciderjs/gasnuki/promise";
+import type { ServerScripts } from "~/types/appsscript/client";
 
 const mockupFunctions: PartialScriptType<ServerScripts> = {
   getUserProfile: async (id) => {
     await new Promise((r) => setTimeout(r, 200)); // 擬似遅延
     return JSON.stringify({
       id,
-      name: 'Mock User',
+      name: "Mock User",
       createdAt: new Date().toISOString(),
     }) as any;
   },
