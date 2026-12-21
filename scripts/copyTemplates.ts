@@ -145,8 +145,9 @@ const TEMPLATE_AI_MAPPING: Record<string, string[]> = {
   "server-ts": ["server"],
   "server-js": ["server"],
   "server-ciderjs": ["server", "ciderjs"],
-  webhook: ["server", "webhook"],
-  automation: ["server", "automation"],
+  webhook: ["server", "webhook", "dgs"],
+  automation: ["server", "automation", "dgs"],
+  "sheet-db": ["spa", "ciderjs", "sheet-db"],
   react: ["spa"],
   vue: ["spa"],
   "html-js": ["spa"],
@@ -199,6 +200,34 @@ async function mergeAiFiles() {
       if (fs.existsSync(moduleSrcDir)) {
         await copyAiFilesRecursively(moduleSrcDir, templateDestDir);
         console.log(`Merged ai-files/${mod} -> dist/templates/${templateName}`);
+      } else if (mod === "dgs") {
+        const dgsSkillSrc = path.join(
+          aiFilesBaseDir,
+          "ciderjs",
+          ".agents",
+          "skills",
+          "dgs",
+        );
+        if (fs.existsSync(dgsSkillSrc)) {
+          await copyAiFilesRecursively(
+            dgsSkillSrc,
+            path.join(templateDestDir, ".agents", "skills", "dgs"),
+          );
+          const skillsLockSrc = path.join(
+            aiFilesBaseDir,
+            "ciderjs",
+            "skills-lock.json",
+          );
+          if (fs.existsSync(skillsLockSrc)) {
+            fs.copyFileSync(
+              skillsLockSrc,
+              path.join(templateDestDir, "skills-lock.json.ejs"),
+            );
+          }
+          console.log(
+            `Merged ai-files/ciderjs (dgs) -> dist/templates/${templateName}`,
+          );
+        }
       }
     }
   }

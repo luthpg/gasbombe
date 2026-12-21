@@ -20,6 +20,7 @@ const TEMPLATES = [
   "server-ciderjs",
   "webhook",
   "automation",
+  "sheet-db",
 ] as const;
 
 type TemplateName = (typeof TEMPLATES)[number];
@@ -29,6 +30,7 @@ const FRONTEND_TEMPLATES: ReadonlySet<TemplateName> = new Set([
   "html-js",
   "react",
   "react-ciderjs",
+  "sheet-db",
   "vue",
   "vue-ciderjs",
 ]);
@@ -43,6 +45,7 @@ const TYPECHECK_COMMANDS: Partial<Record<TemplateName, string>> = {
   "server-ciderjs": "pnpm -C template-projects/server-ciderjs exec tsc",
   webhook: "pnpm -C template-projects/webhook exec tsc",
   automation: "pnpm -C template-projects/automation exec tsc",
+  "sheet-db": "pnpm -C template-projects/sheet-db exec tsc -b",
 };
 
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -64,7 +67,11 @@ async function cleanupDist(templateName: string): Promise<void> {
 
 async function cleanupTemplateArtifacts(templateName: string): Promise<void> {
   await cleanupDist(templateName);
-  if (templateName === "react-ciderjs" || templateName === "vue-ciderjs") {
+  if (
+    templateName === "react-ciderjs" ||
+    templateName === "vue-ciderjs" ||
+    templateName === "sheet-db"
+  ) {
     const generatedDir = path.resolve(
       TEMPLATES_DIR,
       templateName,

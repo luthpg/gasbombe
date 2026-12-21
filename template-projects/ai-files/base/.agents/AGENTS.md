@@ -68,6 +68,11 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 ### (4) 自動化・定期バッチ固有アーキテクチャ規約
 
 - 重複防止つきトリガー登録、セルフクリーニング設計、実行時間ガード付きバッチ処理、およびエラー通知フックについては、[rules/automation-architecture.md](rules/automation-architecture.md) を必ず参照してください。
+<% } else if (templateType === 'sheet-db') { -%>
+
+### (4) Sheet-DB 固有アーキテクチャ規約
+
+- `SheetRegistry`（`sheetId` + A1 マーカー）によるシート解決、非表示 1 行目 (`Col_*`) と A 列 (`Row_header`) による動的マッピング、Dry-Run Diff → 擬似トランザクション、45,000 文字分割・1,000 万セルクォータ保護については、[rules/sheet-db-architecture.md](rules/sheet-db-architecture.md) を必ず参照してください。
 <% } -%>
 
 ---
@@ -82,6 +87,10 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
    - `check` → `test` → `build` → `clasp push` の検証・トラブルシュート。
 3. **デプロイ & CI/CD**: [skills/gas-deploy/SKILL.md](skills/gas-deploy/SKILL.md)
 <%= isCiderjs ? '   - `@ciderjs/clasp-auth` による GitHub Actions 連携。' : '   - GitHub Actions での `CLASPRC_JSON` / `.clasp.json` シークレットを使った CI/CD 連携。' %>
+<% if (isCiderjs) { -%>
+4. **GAS 外部ライブラリ & 型定義管理 (`dgs`)**: [skills/dgs/SKILL.md](skills/dgs/SKILL.md)
+   - `appsscript.json` への GAS 外部ライブラリ追加と、サーバー側 TypeScript グローバル型定義（`.d.ts`）の配置・同期（`@google/clasp` ログイン前提）。汎用 JS ライブラリは Rolldown バンドル（`npm` / `pnpm`）を優先。
+<% } -%>
 <% if (templateType === 'webhook') { -%>
 
 ### Webhook 固有スキル
@@ -94,6 +103,13 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 
 - **自動化ジョブの追加**: [skills/gas-add-automation-job/SKILL.md](skills/gas-add-automation-job/SKILL.md)
   - バッチ/イベントジョブ実装、重複防止トリガー登録、エラー通知テスト作成。
+<% } else if (templateType === 'sheet-db') { -%>
+
+### Sheet-DB 固有スキル
+
+- **台帳カラムの追加**: [skills/sheet-db-add-column/SKILL.md](skills/sheet-db-add-column/SKILL.md)
+- **マスタ種別・項目の追加**: [skills/sheet-db-add-master/SKILL.md](skills/sheet-db-add-master/SKILL.md)
+- **バリデーションルールの追加**: [skills/sheet-db-add-rule/SKILL.md](skills/sheet-db-add-rule/SKILL.md)
 <% } -%>
 
 ---

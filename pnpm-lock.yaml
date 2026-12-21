@@ -569,6 +569,97 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))
 
+  template-projects/sheet-db:
+    dependencies:
+      '@ciderjs/city-gas':
+        specifier: 'catalog:'
+        version: 1.1.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))(vue@3.5.47(typescript@7.1.2))(zod@4.6.7)
+      '@ciderjs/gasnuki':
+        specifier: 'catalog:'
+        version: 0.5.9(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 'catalog:'
+        version: 2.6.11
+      '@ciderjs/clasp-auth':
+        specifier: 'catalog:'
+        version: 0.4.0(@types/node@26.6.12)
+      '@ciderjs/vitest-plugin-gas-mock':
+        specifier: 'catalog:'
+        version: 0.3.0(vitest@5.1.2)
+      '@google/clasp':
+        specifier: 'catalog:'
+        version: 3.4.1(@types/node@26.6.12)(supports-color@7.2.0)
+      '@testing-library/jest-dom':
+        specifier: 'catalog:'
+        version: 8.0.0(@testing-library/dom@10.4.2)(vitest@5.1.2)
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/google-apps-script':
+        specifier: 'catalog:'
+        version: 2.0.19
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      '@vitejs/plugin-react':
+        specifier: 'catalog:'
+        version: 6.3.1(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.1.2(vitest@5.1.2)
+      cpy-cli:
+        specifier: 'catalog:'
+        version: 7.0.0
+      cross-var:
+        specifier: 'catalog:'
+        version: 1.1.0(supports-color@7.2.0)
+      dotenv-cli:
+        specifier: 'catalog:'
+        version: 11.1.0
+      jsdom:
+        specifier: 'catalog:'
+        version: 31.3.0
+      rimraf:
+        specifier: 'catalog:'
+        version: 6.1.5
+      rolldown:
+        specifier: 'catalog:'
+        version: 1.5.0
+      rolldown-plugin-remove-export:
+        specifier: 'catalog:'
+        version: 0.1.4(rolldown@1.5.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)
+      vite-plugin-google-apps-script:
+        specifier: 'catalog:'
+        version: 0.4.1(supports-color@7.2.0)
+      vite-plugin-singlefile:
+        specifier: 'catalog:'
+        version: 2.3.4(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))
+
   template-projects/vue:
     dependencies:
       vue:

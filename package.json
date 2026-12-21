@@ -78,7 +78,8 @@
     ":js": "pnpm -C template-projects/server-js",
     ":ts-c": "pnpm -C template-projects/server-ciderjs",
     ":webhook": "pnpm -C template-projects/webhook",
-    ":automation": "pnpm -C template-projects/automation"
+    ":automation": "pnpm -C template-projects/automation",
+    ":sheet-db": "pnpm -C template-projects/sheet-db"
   },
   "keywords": [
     "googleappsscript",

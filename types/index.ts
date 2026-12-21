@@ -5,6 +5,7 @@ export type TemplateType =
   | "server-ciderjs"
   | "webhook"
   | "automation"
+  | "sheet-db"
   | "react"
   | "react-ciderjs"
   | "vue"
