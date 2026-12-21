@@ -15,14 +15,13 @@ import {
 } from "~/server/db/sheet-client";
 import { resolveSheet } from "~/server/db/sheet-registry";
 import { AppError } from "~/server/lib/error-boundary";
-import { useExclusive } from "~/server/lib/lock";
+import { runExclusive } from "~/server/lib/lock";
 import { createPropertyStore } from "~/server/lib/proxy-properties";
 import { getTargetSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
 import type { AssetRecord } from "~/shared/schema";
 import type {
   AuditAction,
   AuditLogEntry,
-  MutationOperation,
   MutationSource,
 } from "~/shared/types";
 
@@ -393,47 +392,7 @@ export function getRecordHistory(
     .reverse();
 }
 
-/**
- * 過去ログの before スナップショットから 1クリック Revert 用のオペレーションを組み立てる。
- * DELETE ログ（論理削除済みからの復元）の場合は `restore` を返す。
- */
-export function buildRevertOperation(
-  entry: AuditLogEntry,
-  currentVersion: number,
-  currentIsDeleted = false,
-): MutationOperation | null {
-  if (entry.before == null) return null;
-  const b = entry.before;
-  if (entry.action === "DELETE" || (!b.isDeleted && currentIsDeleted)) {
-    return {
-      kind: "restore",
-      clientRowIndex: 0,
-      recordId: entry.recordId,
-      expectedVersion: currentVersion,
-      note: `Revert delete from log ${entry.logId} (${entry.timestamp})`,
-    };
-  }
-  return {
-    kind: "update",
-    clientRowIndex: 0,
-    recordId: entry.recordId,
-    expectedVersion: currentVersion,
-    input: {
-      assetName: b.assetName,
-      category: b.category,
-      subCategory: b.subCategory,
-      serialNumber: b.serialNumber,
-      status: b.status,
-      assignee: b.assignee,
-      location: b.location,
-      purchasedAt: b.purchasedAt,
-      purchasePrice: b.purchasePrice,
-      disposedAt: b.disposedAt,
-      note: b.note,
-    },
-    note: `Revert to log ${entry.logId} (${entry.timestamp})`,
-  };
-}
+export { buildRevertOperation } from "~/shared/diff";
 
 /**
  * 閾値を超えた古い監査ログを別スプレッドシートへ退避・ローテーションする。
@@ -550,5 +509,5 @@ export function archiveAuditLogs(
   keepLatestRows = 2000,
   ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): { archivedCount: number; archiveUrl: string | null } {
-  return useExclusive(() => archiveAuditLogsUnlocked(keepLatestRows, ss));
+  return runExclusive(() => archiveAuditLogsUnlocked(keepLatestRows, ss));
 }

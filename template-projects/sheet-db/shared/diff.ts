@@ -1,4 +1,5 @@
-import { ASSET_COLUMNS, type AssetRecord } from "./schema";
+import { ASSET_COLUMNS, type AssetRecord, pickAssetInput } from "./schema";
+import type { AuditLogEntry, MutationOperation } from "./types";
 
 export interface FieldDiff {
   field: keyof AssetRecord;
@@ -64,4 +65,34 @@ export function computeRecordDiff(
   }
 
   return { changedFields, diffs, items };
+}
+
+/**
+ * 過去ログの before スナップショットから 1クリック Revert 用のオペレーションを組み立てる。
+ * DELETE ログ（論理削除済みからの復元）の場合は `restore` を返す。
+ */
+export function buildRevertOperation(
+  entry: AuditLogEntry,
+  currentVersion: number,
+  currentIsDeleted = false,
+): MutationOperation | null {
+  if (entry.before == null) return null;
+  const b = entry.before;
+  if (entry.action === "DELETE" || (!b.isDeleted && currentIsDeleted)) {
+    return {
+      kind: "restore",
+      clientRowIndex: 0,
+      recordId: entry.recordId,
+      expectedVersion: currentVersion,
+      note: `Revert delete from log ${entry.logId} (${entry.timestamp})`,
+    };
+  }
+  return {
+    kind: "update",
+    clientRowIndex: 0,
+    recordId: entry.recordId,
+    expectedVersion: currentVersion,
+    input: pickAssetInput(b),
+    note: `Revert to log ${entry.logId} (${entry.timestamp})`,
+  };
 }

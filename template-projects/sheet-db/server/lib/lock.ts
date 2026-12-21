@@ -5,7 +5,7 @@ import { AppError } from "./error-boundary";
  * 最小クリティカルセクションで排他制御を行う LockService ラッパー。
  * スタンドアロン GAS 前提のため、常に ScriptLock に統一する。
  */
-export function useExclusive<T>(
+export function runExclusive<T>(
   callback: () => T,
   timeoutMs: number = LIMITS.LOCK_TIMEOUT_MS,
 ): T {

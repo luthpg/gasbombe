@@ -4,7 +4,7 @@ import {
   generateCorrelationId,
   getActiveUserEmail,
 } from "~/server/lib/error-boundary";
-import { useExclusive } from "~/server/lib/lock";
+import { runExclusive } from "~/server/lib/lock";
 import { getTargetSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
 import {
   type AuditWriteInput,
@@ -265,7 +265,7 @@ export function commitMutation(
     };
   }
 
-  return useExclusive(() => {
+  return runExclusive(() => {
     const chunkTxKey =
       req.chunkIndex != null ? `${req.txId}#${req.chunkIndex}` : req.txId;
 

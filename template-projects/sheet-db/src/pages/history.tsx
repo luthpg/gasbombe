@@ -7,6 +7,7 @@ import {
   generateTxId,
   serverScripts,
 } from "@/lib/server";
+import { buildRevertOperation } from "~/shared/diff";
 import type { AssetViewRecord } from "~/shared/schema";
 import type {
   ApiErrorPayload,
@@ -90,36 +91,12 @@ export default function HistoryPage() {
       return;
     }
 
-    const b = entry.before;
-    const op: MutationOperation =
-      entry.action === "DELETE" || (!b.isDeleted && selectedAsset.isDeleted)
-        ? {
-            kind: "restore",
-            clientRowIndex: 0,
-            recordId: entry.recordId,
-            expectedVersion: selectedAsset.version,
-            note: `Revert delete from log ${entry.logId}`,
-          }
-        : {
-            kind: "update",
-            clientRowIndex: 0,
-            recordId: entry.recordId,
-            expectedVersion: selectedAsset.version,
-            input: {
-              assetName: b.assetName,
-              category: b.category,
-              subCategory: b.subCategory,
-              serialNumber: b.serialNumber,
-              status: b.status,
-              assignee: b.assignee,
-              location: b.location,
-              purchasedAt: b.purchasedAt,
-              purchasePrice: b.purchasePrice,
-              disposedAt: b.disposedAt,
-              note: b.note,
-            },
-            note: `Revert to log ${entry.logId}`,
-          };
+    const op = buildRevertOperation(
+      entry,
+      selectedAsset.version,
+      selectedAsset.isDeleted,
+    );
+    if (op == null) return;
 
     try {
       const res = await serverScripts.previewMutation([op]);

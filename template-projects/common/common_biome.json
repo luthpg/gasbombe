@@ -13,7 +13,9 @@
       "tests/**/*",
       "types/**/*",
       "./*.ts",
-      "./*.json"
+      "./*.json",
+      "!src/generated/**/*",
+      "!types/appsscript/client.ts"
     ]
   },
   "formatter": {

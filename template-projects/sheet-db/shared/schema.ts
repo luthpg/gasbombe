@@ -471,20 +471,49 @@ export function createEmptyAssetInput(): AssetInput {
   };
 }
 
+const DOMAIN_INPUT_KEYS = ASSET_COLUMNS.filter((c) => !c.system).map(
+  (c) => c.key as keyof AssetInput,
+);
+
+const CLONEABLE_INPUT_KEYS = ASSET_COLUMNS.filter(
+  (c) => !c.system && c.cloneable,
+).map((c) => c.key as keyof AssetInput);
+
+/**
+ * AssetRecord からシステム列を除いたドメイン入力オブジェクト (AssetInput) を抽出する。
+ * `ASSET_COLUMNS` の `system: false` 定義を SSoT として自動抽出する。
+ */
+export function pickAssetInput(record: AssetRecord): AssetInput {
+  const result = createEmptyAssetInput();
+  const dst = result as Record<string, unknown>;
+  const src = record as unknown as Record<string, unknown>;
+  for (const key of DOMAIN_INPUT_KEYS) {
+    if (key in src) {
+      dst[key] = src[key];
+    }
+  }
+  return result;
+}
+
+/**
+ * 入力オブジェクトから `cloneable: true` の項目のみ引き継いだ新規入力オブジェクトを生成する。
+ */
+export function cloneAssetInput(source: AssetInput): AssetInput {
+  const result = createEmptyAssetInput();
+  const dst = result as Record<string, unknown>;
+  const src = source as unknown as Record<string, unknown>;
+  for (const key of CLONEABLE_INPUT_KEYS) {
+    if (key in src) {
+      dst[key] = src[key];
+    }
+  }
+  return result;
+}
+
 /**
  * 既存レコードから引用入力用の新規入力オブジェクトを生成する。
  * `cloneable: true` の項目のみ引き継ぎ、固有項目は安全に初期化する。
  */
 export function cloneAssetRecord(source: AssetRecord): AssetInput {
-  const base = createEmptyAssetInput();
-  return {
-    ...base,
-    assetName: source.assetName,
-    category: source.category,
-    subCategory: source.subCategory,
-    location: source.location,
-    purchasedAt: source.purchasedAt,
-    purchasePrice: source.purchasePrice,
-    note: source.note,
-  };
+  return cloneAssetInput(pickAssetInput(source));
 }

@@ -16,6 +16,7 @@ import {
 } from "~/shared/schema";
 import type { SheetHealthItem, SheetRole } from "~/shared/types";
 import {
+  columnToLetter,
   enforcePlainTextRangeFormat,
   sanitizeSheetCellValue,
 } from "./sheet-client";
@@ -333,5 +334,6 @@ export function buildImportRangeFormula(
     // Fallback to default name before setup
   }
   const escaped = viewName.replace(/'/g, "''");
-  return `=IMPORTRANGE("${ssId}", "'${escaped}'!B2:Z")`;
+  const endColLetter = columnToLetter(getRoleColumns("view_assets").length + 1);
+  return `=IMPORTRANGE("${ssId}", "'${escaped}'!B2:${endColLetter}")`;
 }

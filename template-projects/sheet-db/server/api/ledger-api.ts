@@ -28,7 +28,7 @@ import {
   getActiveUserEmail,
   withErrorBoundary,
 } from "~/server/lib/error-boundary";
-import { useExclusive } from "~/server/lib/lock";
+import { runExclusive } from "~/server/lib/lock";
 import {
   extractSpreadsheetId,
   getConfiguredSpreadsheetId,
@@ -177,7 +177,7 @@ export function configureSpreadsheet(
   initializedRoles: SheetRole[];
 }> {
   return withErrorBoundary("configureSpreadsheet", { initialize }, () =>
-    useExclusive(() => {
+    runExclusive(() => {
       const spreadsheetId = extractSpreadsheetId(idOrUrl);
       const ss = SpreadsheetApp.openById(spreadsheetId);
       const prevId = getConfiguredSpreadsheetId();
@@ -227,7 +227,7 @@ export function createAndBindSpreadsheet(title?: string): ApiResult<{
   initializedRoles: SheetRole[];
 }> {
   return withErrorBoundary("createAndBindSpreadsheet", { title }, () =>
-    useExclusive(() => {
+    runExclusive(() => {
       const name = title?.trim() || "sheet-db 資産管理台帳";
       const ss = SpreadsheetApp.create(name);
       const prevId = getConfiguredSpreadsheetId();
@@ -271,7 +271,7 @@ export function rebindSheet(
   targetSheetId: number,
 ): ApiResult<{ role: SheetRole; sheetId: number; sheetName: string }> {
   return withErrorBoundary("rebindSheet", { role, targetSheetId }, () =>
-    useExclusive(() => {
+    runExclusive(() => {
       const result = rebindSheetRole(
         role,
         targetSheetId,

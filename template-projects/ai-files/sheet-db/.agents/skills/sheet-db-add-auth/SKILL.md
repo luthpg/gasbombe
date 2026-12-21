@@ -13,12 +13,12 @@ description: Add role-based authorization (direct email allowlist and Google Gro
 
 管理用の許可リスト（`AuthAllowlist` シートを追加、または `Masters` シートの拡張・`ScriptProperties`）に以下の列を持たせ、**個別メールアドレス一致** と **Google グループ所属判定** の両方をサポートします。
 
-| 列キー | 説明 | 例 |
-| :--- | :--- | :--- |
-| `Col_targetType` | 判定種別（`email` / `group`） | `email`, `group` |
-| `Col_target` | 対象メールアドレスまたは Google グループアドレス（小文字正規化） | `admin@example.com`, `it-admins@example.com` |
-| `Col_role` | 付与ロール（`admin` / `editor` / `viewer`） | `admin` |
-| `Col_isActive` | 有効フラグ（`true` / `false`） | `true` |
+| 列キー           | 説明                                                             | 例                                           |
+| :--------------- | :--------------------------------------------------------------- | :------------------------------------------- |
+| `Col_targetType` | 判定種別（`email` / `group`）                                    | `email`, `group`                             |
+| `Col_target`     | 対象メールアドレスまたは Google グループアドレス（小文字正規化） | `admin@example.com`, `it-admins@example.com` |
+| `Col_role`       | 付与ロール（`admin` / `editor` / `viewer`）                      | `admin`                                      |
+| `Col_isActive`   | 有効フラグ（`true` / `false`）                                   | `true`                                       |
 
 ## 2. サーバー側認可ヘルパーの作成 (`server/lib/auth.ts`)
 
@@ -54,6 +54,16 @@ description: Add role-based authorization (direct email allowlist and Google Gro
 1. `tests/server/auth.spec.ts` を追加し、`@ciderjs/vitest-plugin-gas-mock` の `mockChain` で以下を検証する:
    - 個別メールアドレス一致で `admin` / `editor` が許可されること
    - `mockChain("GroupsApp.getGroupByEmail", ...)` でグループ所属ユーザーが許可され、未所属ユーザーが `PERMISSION_DENIED` となること
+     - **TypeScript 型注釈の注意**: `@types/google-apps-script` の `Group.hasUser` は `hasUser(user: User)` と `hasUser(email: string)` のオーバーロードを持つため、`mockChain` の戻り値では以下のようにユニオン型で受けること（`email: string` 単体だと `TS2345` になる）:
+
+       ```ts
+       mockChain("GroupsApp.getGroupByEmail", () => ({
+         hasUser: (user: string | GoogleAppsScript.Base.User) =>
+           (typeof user === "string" ? user : user.getEmail()) ===
+           "tester@example.com",
+       }));
+       ```
+
    - `Session.getActiveUser.getEmail` が空文字のとき fail-closed で拒否されること
    - `GroupsApp.getGroupByEmail` が例外を投げたとき fail-closed で拒否されること
    - キャッシュヒット時に `GroupsApp` が再呼び出しされないこと

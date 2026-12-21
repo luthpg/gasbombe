@@ -280,14 +280,23 @@ describe("transaction / validation / audit-log / rollback / standalone", () => {
       (s) => s.name === "View_Assets",
     );
     expect(viewHandle).toBeDefined();
-    expect(viewHandle?.formulas.get("3:2")).toBe(
+    const viewHeaderKeys = (viewHandle?.rows[0] ?? []).map((v) =>
+      String(v ?? ""),
+    );
+    const colOf = (key: string) => viewHeaderKeys.indexOf(key) + 1;
+    expect(colOf("Col_id")).toBeGreaterThan(0);
+    expect(colOf("Col_assetName")).toBeGreaterThan(0);
+    expect(colOf("Col_categoryLabel")).toBeGreaterThan(0);
+
+    expect(viewHandle?.formulas.get(`3:${colOf("Col_id")}`)).toBe(
       "=ARRAYFORMULA(IF('Records'!C3:C=\"\",\"\",'Records'!C3:C))",
     );
-    expect(viewHandle?.formulas.get("3:4")).toBe(
+    expect(viewHandle?.formulas.get(`3:${colOf("Col_assetName")}`)).toBe(
       "=ARRAYFORMULA(IF('Records'!C3:C=\"\",\"\",'Records'!B3:B))",
     );
     // Masters の実列（Col_masterType = D, Col_code = C, Col_label = B）を参照していること
-    const catLabelFormula = viewHandle?.formulas.get("3:20") ?? "";
+    const catLabelFormula =
+      viewHandle?.formulas.get(`3:${colOf("Col_categoryLabel")}`) ?? "";
     expect(catLabelFormula).toContain("'Masters'!D3:D");
     expect(catLabelFormula).toContain("'Masters'!C3:C");
     expect(catLabelFormula).toContain("'Masters'!B3:B");

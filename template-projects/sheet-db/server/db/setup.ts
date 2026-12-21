@@ -6,7 +6,7 @@ import {
   SHEET_ROLE_MARKER_PREFIX,
 } from "~/server/config/sheets";
 import { AppError } from "~/server/lib/error-boundary";
-import { useExclusive } from "~/server/lib/lock";
+import { runExclusive } from "~/server/lib/lock";
 import { getTargetSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
 import { ASSET_COLUMNS, MASTER_COLUMNS } from "~/shared/schema";
 import type { SheetRole } from "~/shared/types";
@@ -411,7 +411,7 @@ export function setupSheetsUnlocked(
 export function setupSheets(
   ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): { initializedRoles: SheetRole[] } {
-  return useExclusive(() => setupSheetsUnlocked(ss));
+  return runExclusive(() => setupSheetsUnlocked(ss));
 }
 
 /**
@@ -474,5 +474,5 @@ export function syncDataValidationsUnlocked(
 export function syncDataValidations(
   ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): { syncedColumns: string[] } {
-  return useExclusive(() => syncDataValidationsUnlocked(ss));
+  return runExclusive(() => syncDataValidationsUnlocked(ss));
 }

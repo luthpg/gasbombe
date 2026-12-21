@@ -18,6 +18,7 @@ import {
   ASSET_STATUS_VALUES,
   type AssetInput,
   type AssetViewRecord,
+  cloneAssetInput,
   cloneAssetRecord,
   createEmptyAssetInput,
 } from "~/shared/schema";
@@ -47,6 +48,7 @@ function toAssetInput(row: BulkRow): AssetInput {
 }
 
 const ASSET_STATUS_SET = new Set<string>(ASSET_STATUS_VALUES);
+const EMPTY_INPUT_ENTRIES = Object.entries(createEmptyAssetInput());
 
 function isBulkRowArray(raw: unknown): raw is BulkRow[] {
   return (
@@ -55,23 +57,22 @@ function isBulkRowArray(raw: unknown): raw is BulkRow[] {
     raw.every((item) => {
       if (item == null || typeof item !== "object") return false;
       const r = item as Record<string, unknown>;
-      return (
-        typeof r.rowKey === "string" &&
-        r.rowKey.trim() !== "" &&
-        typeof r.assetName === "string" &&
-        typeof r.category === "string" &&
-        typeof r.subCategory === "string" &&
-        typeof r.serialNumber === "string" &&
-        typeof r.status === "string" &&
-        ASSET_STATUS_SET.has(r.status) &&
-        typeof r.assignee === "string" &&
-        typeof r.location === "string" &&
-        typeof r.purchasedAt === "string" &&
-        typeof r.purchasePrice === "number" &&
-        Number.isFinite(r.purchasePrice) &&
-        typeof r.disposedAt === "string" &&
-        typeof r.note === "string"
-      );
+      if (typeof r.rowKey !== "string" || r.rowKey.trim() === "") return false;
+      for (const [key, defaultVal] of EMPTY_INPUT_ENTRIES) {
+        const val = r[key];
+        if (key === "status") {
+          if (typeof val !== "string" || !ASSET_STATUS_SET.has(val)) {
+            return false;
+          }
+          continue;
+        }
+        if (typeof defaultVal === "number") {
+          if (typeof val !== "number" || !Number.isFinite(val)) return false;
+        } else if (typeof val !== typeof defaultVal) {
+          return false;
+        }
+      }
+      return true;
     })
   );
 }
@@ -151,12 +152,7 @@ export default function BulkInputPage() {
     setRows((prev) => {
       const target = prev[idx];
       if (target == null) return prev;
-      const copy: BulkRow = {
-        ...target,
-        rowKey: makeRowKey(),
-        serialNumber: "",
-        assignee: "",
-      };
+      const copy: BulkRow = toBulkRow(cloneAssetInput(toAssetInput(target)));
       return [...prev.slice(0, idx + 1), copy, ...prev.slice(idx + 1)];
     });
   };

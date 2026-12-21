@@ -18,6 +18,7 @@ import {
   assetInputSchema,
   cloneAssetRecord,
   createEmptyAssetInput,
+  pickAssetInput,
 } from "~/shared/schema";
 import type {
   ApiErrorPayload,
@@ -47,6 +48,8 @@ export default function SingleAssetPage() {
   const [pickerMode, setPickerMode] = useState<"none" | "edit" | "quote">(
     "none",
   );
+  const [listQuery, setListQuery] = useState("");
+  const [listStatus, setListStatus] = useState<string>("ALL");
 
   const [localIssues, setLocalIssues] = useState<ValidationIssue[]>([]);
   const [preview, setPreview] = useState<PreviewMutationResult | null>(null);
@@ -102,21 +105,25 @@ export default function SingleAssetPage() {
     [masters],
   );
 
+  const filteredAssets = useMemo(() => {
+    const q = listQuery.trim().toLowerCase();
+    return assets.filter((a) => {
+      if (listStatus !== "ALL" && a.status !== listStatus) return false;
+      if (q === "") return true;
+      return (
+        a.id.toLowerCase().includes(q) ||
+        a.assetName.toLowerCase().includes(q) ||
+        a.serialNumber.toLowerCase().includes(q) ||
+        a.assignee.toLowerCase().includes(q) ||
+        a.categoryLabel.toLowerCase().includes(q) ||
+        a.locationLabel.toLowerCase().includes(q)
+      );
+    });
+  }, [assets, listQuery, listStatus]);
+
   const handleEditRecord = (record: AssetViewRecord) => {
     setEditingRecord(record);
-    setForm({
-      assetName: record.assetName,
-      category: record.category,
-      subCategory: record.subCategory,
-      serialNumber: record.serialNumber,
-      status: record.status,
-      assignee: record.assignee,
-      location: record.location,
-      purchasedAt: record.purchasedAt,
-      purchasePrice: record.purchasePrice,
-      disposedAt: record.disposedAt,
-      note: record.note,
-    });
+    setForm(pickAssetInput(record));
     setPickerMode("none");
     setNotice(
       `${record.id} (Ver.${record.version}) を編集モードで読み込みました。`,
@@ -492,6 +499,86 @@ export default function SingleAssetPage() {
       >
         書き込み前 Diff を確認する
       </button>
+
+      <div style={{ marginTop: "16px" }}>
+        <div className="row-between">
+          <h3>登録済み資産一覧 ({filteredAssets.length}件)</h3>
+        </div>
+        <div className="action-bar">
+          <input
+            type="search"
+            value={listQuery}
+            onChange={(e) => setListQuery(e.target.value)}
+            placeholder="資産ID・資産名・シリアル・利用者・分類で検索..."
+            style={{ flex: "1 1 200px" }}
+          />
+          <select
+            value={listStatus}
+            onChange={(e) => setListStatus(e.target.value)}
+            style={{ width: "auto", minWidth: "130px" }}
+            aria-label="ステータス絞り込み"
+          >
+            <option value="ALL">すべてのステータス</option>
+            {ASSET_STATUS_VALUES.map((s) => (
+              <option key={s} value={s}>
+                {ASSET_STATUS_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {filteredAssets.length === 0 ? (
+          <p className="muted">該当する資産はありません。</p>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table className="diff-table">
+              <thead>
+                <tr>
+                  <th>資産番号</th>
+                  <th>資産名</th>
+                  <th>分類</th>
+                  <th>シリアル</th>
+                  <th>ステータス</th>
+                  <th>利用者</th>
+                  <th>保管場所</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAssets.map((a) => (
+                  <tr key={a.id}>
+                    <td>{a.id}</td>
+                    <td>{a.assetName}</td>
+                    <td>{a.categoryLabel || a.category}</td>
+                    <td>{a.serialNumber || "—"}</td>
+                    <td>{a.statusLabel || ASSET_STATUS_LABELS[a.status]}</td>
+                    <td>{a.assignee || "—"}</td>
+                    <td>{a.locationLabel || a.location || "—"}</td>
+                    <td>
+                      <div className="action-bar" style={{ marginBottom: 0 }}>
+                        <button
+                          type="button"
+                          className="btn-xs"
+                          onClick={() => handleEditRecord(a)}
+                        >
+                          編集
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-xs"
+                          onClick={() => handleQuoteRecord(a)}
+                        >
+                          引用
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
       {preview != null && (
         <DiffPreviewModal
