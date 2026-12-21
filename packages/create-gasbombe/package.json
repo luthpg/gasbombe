@@ -1,6 +1,6 @@
 {
   "name": "create-gasbombe",
-  "version": "0.6.0",
+  "version": "0.6.2",
   "description": "Scaffold a modern TypeScript & AI Agent-Ready Google Apps Script project via npm create gasbombe",
   "type": "module",
   "bin": {
