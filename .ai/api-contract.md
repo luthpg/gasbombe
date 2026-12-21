@@ -26,6 +26,7 @@ export type TemplateType =
   | "automation"
   | "react"
   | "react-ciderjs"
+  | "sheet-db"
   | "vue"
   | "vue-ciderjs"
   | "html-js";
@@ -63,7 +64,7 @@ export interface ProjectOptions {
 | `packageManager` | `PackageManager` | `options.packageManager` |
 | `biomeVersion` | `string` | `dist/catalog.json["@biomejs/biome"]` から `^` を除去（フォールバック `"2.0.0"`） |
 | `isServerOnly` | `boolean` | `server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation` |
-| `isCiderjs` | `boolean` | `server-ciderjs`, `webhook`, `automation`, `react-ciderjs`, `vue-ciderjs` |
+| `isCiderjs` | `boolean` | `server-ciderjs`, `webhook`, `automation`, `react-ciderjs`, `sheet-db`, `vue-ciderjs` |
 
 ## 5. CLI オプション契約（[`src/cli.ts`](../src/cli.ts)）
 
@@ -72,7 +73,7 @@ export interface ProjectOptions {
 | `-v, --version` | — | `package.json` の `version` を表示 |
 | `-n, --name [projectName]` | `""` | `"."`、単一フォルダ名、または下位相対パス（例: `apps/my-app`）。`..`・絶対パスは不可。未指定時は対話入力 |
 | `-p, --pkg [packageManager]` | `""` | `npm \| pnpm \| yarn`。`--skipInstall` かつ `clasp` が `create`/`list` 以外なら対話省略し `"npm"` 扱い |
-| `-t, --template [templateType]` | `""` | 10 種の `TemplateType`。不正値は `Error("Invalid project template")` |
+| `-t, --template [templateType]` | `""` | 11 種の `TemplateType`。不正値は `Error("Invalid project template")` |
 | `-c, --clasp [claspSetupCommand]` | `""` | `create \| list \| input \| skip`。`input` 時は追加で Script ID を対話入力 |
 | `--skipInstall` | `false` | `generateProject` の `install` を `false` にする |
 | `-g, --git [boolean]` | `undefined` | `true`/`"true"` で初期化、`false`/`"false"` でスキップ、未指定かつ `--skipGit` なしなら対話確認（既定 `true`） |

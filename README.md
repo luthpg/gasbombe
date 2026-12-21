@@ -34,13 +34,13 @@ npm create gasbombe
 | AI Agent-Ready (`.agents/`) | **Claude, Cursor, Gemini, Codex, Copilot** | None | None |
 | Runtime dependencies | **0** (fast `npx` cold start) | Multiple | N/A |
 
-## Templates (10 Ready-to-Use Stacks)
+## Templates (11 Ready-to-Use Stacks)
 
 - **Server-side (Plain):** `server-ts` (TypeScript), `server-js` (JavaScript), `server-ciderjs` (TS + CiderJS)
 - **Server-side (Purpose-Built / CiderJS):** `webhook` (Google Chat / LINE / Slack / Discord Bot), `automation` (Scheduled Batch, Gmail & Form Triggers)
-- **SPA / Web App:** `react` (React 19 + TS), `react-ciderjs`, `vue` (Vue 3 + TS), `vue-ciderjs`, `html-js` (Vanilla)
+- **SPA / Web App:** `react` (React 19 + TS), `react-ciderjs`, `sheet-db` (Spreadsheet-as-DB Asset Management Ledger / React + CiderJS), `vue` (Vue 3 + TS), `vue-ciderjs`, `html-js` (Vanilla)
 
-The `*-ciderjs`, `webhook`, and `automation` templates wire up the CiderJS ecosystem automatically:
+The `*-ciderjs`, `webhook`, `automation`, and `sheet-db` templates wire up the CiderJS ecosystem automatically:
 
 - [`@ciderjs/gasnuki`](https://github.com/luthpg/gasnuki) — Generates client-side TypeScript types directly from GAS server functions
 - [`@ciderjs/city-gas`](https://github.com/luthpg/city-gas) — Type-safe SPA router for `HtmlService`
@@ -49,11 +49,11 @@ The `*-ciderjs`, `webhook`, and `automation` templates wire up the CiderJS ecosy
 
 ## AI Agent-Ready by Default (`.agents/`)
 
-AI coding assistants frequently hallucinate Node.js/DOM APIs (`fetch`, `fs`) or generate slow cell-by-cell spreadsheet loops in GAS. Every scaffolded project composes layered rules and executable skills tailored to the selected template (`base` + `server` / `webhook` / `automation` / `spa` / `ciderjs`):
+AI coding assistants frequently hallucinate Node.js/DOM APIs (`fetch`, `fs`) or generate slow cell-by-cell spreadsheet loops in GAS. Every scaffolded project composes layered rules and executable skills tailored to the selected template (`base` + `server` / `webhook` / `automation` / `spa` / `ciderjs` / `sheet-db`):
 
 - **Master guide:** `.agents/AGENTS.md`
 - **Rules (`.agents/rules/`):** GAS sandbox constraints, anti-patterns, Biome style, template architecture, `gasnuki` type workflow
-- **Skills (`.agents/skills/`):** Step-by-step workflows for adding server functions/endpoints/UI components, running Vitest, building, pushing with `clasp`, and deploying
+- **Skills (`.agents/skills/`):** Step-by-step workflows for adding server functions/endpoints/UI components, running Vitest, building, pushing with `clasp`, deploying, and managing GAS external libraries & TypeScript global `.d.ts` definitions with **`dgs`** (bundled in `server-ciderjs`, `react-ciderjs`, `vue-ciderjs`, `sheet-db`, `webhook`, and `automation`)
 - **Entrypoints:** Pre-wired `CLAUDE.md`, `GEMINI.md`, `CODEX.md`, `.cursor/rules/gasbombe.mdc`, and `.github/copilot-instructions.md`
 
 ## Non-Interactive CLI & Programmatic API

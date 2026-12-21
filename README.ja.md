@@ -34,13 +34,13 @@ npm create gasbombe
 | AI エージェント対応（`.agents/`） | **Claude, Cursor, Gemini, Codex, Copilot** | なし | なし |
 | ランタイム依存 | **0**（`npx` のコールドスタートが高速） | 複数 | 対象外 |
 
-## テンプレート（すぐ使える 10 構成）
+## テンプレート（すぐ使える 11 構成）
 
 - **サーバーサイド（プレーン）:** `server-ts`（TypeScript）、`server-js`（JavaScript）、`server-ciderjs`（TS + CiderJS）
 - **サーバーサイド（目的特化 / CiderJS）:** `webhook`（Google Chat / LINE / Slack / Discord 向け Bot）、`automation`（定期バッチ・Gmail 整理・フォーム回答トリガー）
-- **SPA / Web アプリ:** `react`（React 19 + TS）、`react-ciderjs`、`vue`（Vue 3 + TS）、`vue-ciderjs`、`html-js`（Vanilla）
+- **SPA / Web アプリ:** `react`（React 19 + TS）、`react-ciderjs`、`sheet-db`（スプレッドシート DB 備品・資産管理台帳 / React + CiderJS）、`vue`（Vue 3 + TS）、`vue-ciderjs`、`html-js`（Vanilla）
 
-`*-ciderjs`、`webhook`、`automation` テンプレートでは、CiderJS エコシステムが自動で組み込まれます。
+`*-ciderjs`、`webhook`、`automation`、`sheet-db` テンプレートでは、CiderJS エコシステムが自動で組み込まれます。
 
 - [`@ciderjs/gasnuki`](https://github.com/luthpg/gasnuki) — GAS サーバー関数からクライアント向け TypeScript 型定義を自動生成
 - [`@ciderjs/city-gas`](https://github.com/luthpg/city-gas) — `HtmlService` 向けの型安全な SPA ルーター
@@ -49,11 +49,11 @@ npm create gasbombe
 
 ## 標準で AI エージェント対応（`.agents/`）
 
-AI コーディングアシスタントは、GAS 環境で Node.js / DOM API（`fetch` や `fs`）を誤って生成したり、低速なセル単位のスプレッドシートループを書いたりしがちです。Gasbombe で生成されるすべてのプロジェクトには、選択したテンプレートに合わせて階層化されたルールと実行可能なスキル（`base` + `server` / `webhook` / `automation` / `spa` / `ciderjs`）が組み込まれます。
+AI コーディングアシスタントは、GAS 環境で Node.js / DOM API（`fetch` や `fs`）を誤って生成したり、低速なセル単位のスプレッドシートループを書いたりしがちです。Gasbombe で生成されるすべてのプロジェクトには、選択したテンプレートに合わせて階層化されたルールと実行可能なスキル（`base` + `server` / `webhook` / `automation` / `spa` / `ciderjs` / `sheet-db`）が組み込まれます。
 
 - **総合ガイド:** `.agents/AGENTS.md`
 - **ルール集（`.agents/rules/`）:** GAS サンドボックス制約、アンチパターン、Biome スタイル、テンプレート設計、`gasnuki` 型ワークフロー
-- **スキル集（`.agents/skills/`）:** サーバー関数・エンドポイント・UI コンポーネントの追加、Vitest 実行、ビルド、`clasp` での push・デプロイ手順
+- **スキル集（`.agents/skills/`）:** サーバー関数・エンドポイント・UI コンポーネントの追加、Vitest 実行、ビルド、`clasp` での push・デプロイ手順、および GAS 外部ライブラリと TypeScript グローバル型定義（`.d.ts`）を管理する **`dgs`** スキル（`server-ciderjs`・`react-ciderjs`・`vue-ciderjs`・`sheet-db`・`webhook`・`automation` に同梱）
 - **エントリーポイント:** `CLAUDE.md`、`GEMINI.md`、`CODEX.md`、`.cursor/rules/gasbombe.mdc`、`.github/copilot-instructions.md` を初期配置
 
 ## 非対話 CLI & Programmatic API

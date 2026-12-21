@@ -26,7 +26,7 @@
 ## 3. テンプレート生成パイプライン不変条件
 
 - **Vue テンプレートの TypeScript 5.x 維持**: `template-projects/vue` と `template-projects/vue-ciderjs` の `"typescript"` は `vue-tsc` 互換のため `^5.8.3` を維持し、サーバー型チェックは `"@typescript/v7"` で分離する（`pnpm -r update -L` の無条件実行禁止）。
-- **クロスプラットフォーム変数展開**: 全 10 テンプレートの `package.json` の `update` スクリプトは `cross-var` 互換のため `%GAS_DEPLOYMENT_ID%` 記法を用いる（`$GAS_DEPLOYMENT_ID` 禁止）。
+- **クロスプラットフォーム変数展開**: 全 11 テンプレートの `package.json` の `update` スクリプトは `cross-var` 互換のため `%GAS_DEPLOYMENT_ID%` 記法を用いる（`$GAS_DEPLOYMENT_ID` 禁止）。
 - **`.agents/AGENTS.md` の相対リンク**: ユーザー生成物向け `template-projects/ai-files/base/.agents/AGENTS.md` 内のリンクは `.agents/` 起点の相対パス（`rules/...`, `skills/...`）で統一する。
 - **クリーンな `dist/templates/` 生成**: `template-projects/` 配下に一時生成物（`src/generated/`, `types/appsscript/client.ts` 等）が残存した状態で公開用ビルドを実行しない（`.ai/pitfalls/packaging-and-types.md` 参照）。
 - **テンプレート用プレースホルダー `.env`**: テンプレート配下のダミー `.env`（`GAS_DEPLOYMENT_ID=input your deployment id`）は意図的に追跡・配布しており、誤って削除・無視しない（逆に実運用シークレットを含む `.env` は絶対にコミット・閲覧しない）。

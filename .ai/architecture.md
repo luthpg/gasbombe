@@ -1,6 +1,6 @@
 # Architecture (`@ciderjs/gasbombe`)
 
-`@ciderjs/gasbombe` は Google Apps Script（GAS）プロジェクトをスキャフォールドする Node.js CLI 兼 Programmatic API パッケージであり、同時に配布対象 10 テンプレート（`@gasbombe/*`）を pnpm workspace + Turborepo で開発・検証するモノレポ構成をとる。
+`@ciderjs/gasbombe` は Google Apps Script（GAS）プロジェクトをスキャフォールドする Node.js CLI 兼 Programmatic API パッケージであり、同時に配布対象 11 テンプレート（`@gasbombe/*`）を pnpm workspace + Turborepo で開発・検証するモノレポ構成をとる。
 
 ## ランタイムとモジュール境界
 
@@ -19,7 +19,7 @@
 | [`types/index.ts`](../types/index.ts) | `PackageManager`, `TemplateType`, `ClaspOption`, `ProjectOptions` の型定義 SSoT |
 | [`scripts/copyTemplates.ts`](../scripts/copyTemplates.ts) | `template-projects/` と `pnpm-workspace.yaml` の `catalog` から `dist/templates/**/*.ejs` と `dist/catalog.json` を生成するビルド後段スクリプト |
 | [`scripts/knowledge/`](../scripts/knowledge) | ルート AI ナレッジの参照整合（`check-knowledge-refs.ts`）とドキュメント同期（`check-doc-sync.ts`）を検証 |
-| `template-projects/` | 10 個の配布テンプレート実体（`@gasbombe/*`）＋ `common/` ＋ `ai-files/`（生成プロジェクト向け `.agents/` 断片） |
+| `template-projects/` | 11 個の配布テンプレート実体（`@gasbombe/*`）＋ `common/` ＋ `ai-files/`（生成プロジェクト向け `.agents/` 断片） |
 
 ## ビルド・生成パイプライン
 
@@ -32,7 +32,7 @@
 3. **`pnpm run generate`（`tsx scripts/copyTemplates`）**:
    - `pnpm-workspace.yaml` の `catalog` を `dist/catalog.json` へ書き出す。
    - `template-projects/` 配下を `dist/templates/` へコピーしつつ `.ejs` 拡張子を付与し、`package.json` の `name` を `<%= projectName %>`、`catalog:` 依存を実バージョンへ展開、`common_` 接頭辞を剥がす。
-   - `TEMPLATE_AI_MAPPING` に従い `template-projects/ai-files/{base,server,spa,ciderjs,webhook,automation}` を各 `dist/templates/<name>/` へマージする。
+   - `TEMPLATE_AI_MAPPING` に従い `template-projects/ai-files/{base,server,spa,ciderjs,webhook,automation,sheet-db}` を各 `dist/templates/<name>/` へマージする。
 
 ## 生成時フロー（`generateProject`）
 

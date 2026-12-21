@@ -7,7 +7,7 @@
 [`src/index.ts`](../src/index.ts) では、テンプレート種別ごとの性質を `if` 文字列分岐ではなく `ReadonlySet<TemplateType>` に集約している。
 
 - `SERVER_ONLY_TEMPLATES`: `server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation`
-- `CIDERJS_TEMPLATES`: `server-ciderjs`, `webhook`, `automation`, `react-ciderjs`, `vue-ciderjs`
+- `CIDERJS_TEMPLATES`: `server-ciderjs`, `webhook`, `automation`, `react-ciderjs`, `sheet-db`, `vue-ciderjs`
 
 新しいテンプレートを追加するときは、EJS 側でテンプレート名をハードコードする前に `isServerOnly` / `isCiderjs` で表現できないか検討する。固有分岐が必要な場合のみ `templateType === "..."` を用いる。
 
@@ -26,10 +26,11 @@
 | `common` | `base`（全テンプレート共通の `.agents/AGENTS.md`, 共通 rules/skills, 各エージェント入口ファイル） |
 | `server-ts`, `server-js` | `server` |
 | `server-ciderjs` | `server`, `ciderjs` |
-| `webhook` | `server`, `webhook` |
-| `automation` | `server`, `automation` |
+| `webhook` | `server`, `webhook`, `dgs` |
+| `automation` | `server`, `automation`, `dgs` |
 | `react`, `vue`, `html-js` | `spa` |
 | `react-ciderjs`, `vue-ciderjs` | `spa`, `ciderjs` |
+| `sheet-db` | `spa`, `ciderjs`, `sheet-db` |
 
 - `copyAiFilesRecursively` はすでに `.ejs` で終わるファイルには二重付与しない。
 - `template-projects/ai-files/` 内の Markdown には EJS タグ（`<% if (...) { %>`）が含まれるため、[`tests/templates.spec.ts`](../tests/templates.spec.ts) のように EJS レンダリング後の出力も検証する。
