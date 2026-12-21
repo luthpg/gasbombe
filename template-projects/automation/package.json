@@ -11,7 +11,8 @@
     "auth": "clasp-auth upload",
     "push": "clasp push",
     "deploy": "clasp create-deployment",
-    "update": "dotenv cross-var \"clasp update-deployment %GAS_DEPLOYMENT_ID%\""
+    "update": "dotenv cross-var \"clasp update-deployment %GAS_DEPLOYMENT_ID%\"",
+    "update:dgs": "npx skills update ciderjs/dgs"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

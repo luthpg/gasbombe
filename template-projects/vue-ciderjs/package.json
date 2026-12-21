@@ -17,7 +17,8 @@
     "deploy": "clasp create-deployment",
     "update": "dotenv cross-var \"clasp update-deployment %GAS_DEPLOYMENT_ID%\"",
     "preview:local": "vite preview",
-    "preview:web": "clasp open-web-app"
+    "preview:web": "clasp open-web-app",
+    "update:dgs": "npx skills update ciderjs/dgs"
   },
   "dependencies": {
     "@ciderjs/city-gas": "catalog:",
