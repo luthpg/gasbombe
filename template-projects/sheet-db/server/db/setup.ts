@@ -235,14 +235,20 @@ function setupViewAssetsFormula(
 
   const recName = recordsSheet.getName().replace(/'/g, "''");
   const mstName = mastersSheet.getName().replace(/'/g, "''");
+  const recIdIdx = recordsKeyToIndex.get("Col_id");
+  const recIdLetter = recIdIdx != null ? columnToLetter(recIdIdx + 1) : null;
 
   // 1. Records の各 Col_* を View_Assets 側の対応列へ動的にミラーする（列入れ替え・26列超対応）
+  // 空行が ARRAYFORMULA で数値 0 に評価されないよう Col_id="" ガードを付与する
   for (const col of ASSET_COLUMNS) {
     const recIdx = recordsKeyToIndex.get(col.colKey);
     const viewIdx = viewKeyToIndex.get(col.colKey);
     if (recIdx == null || viewIdx == null) continue;
     const recColLetter = columnToLetter(recIdx + 1);
-    const formula = `=ARRAYFORMULA('${recName}'!${recColLetter}3:${recColLetter})`;
+    const formula =
+      recIdLetter != null
+        ? `=ARRAYFORMULA(IF('${recName}'!${recIdLetter}3:${recIdLetter}="","",'${recName}'!${recColLetter}3:${recColLetter}))`
+        : `=ARRAYFORMULA('${recName}'!${recColLetter}3:${recColLetter})`;
     viewSheet.getRange(3, viewIdx + 1).setFormula(formula);
   }
 

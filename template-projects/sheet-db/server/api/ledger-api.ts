@@ -16,7 +16,9 @@ import {
   buildImportRangeFormula,
   clearSavedSheetIdMap,
   diagnoseSheets,
+  getSavedSheetIdMap,
   rebindSheetRole,
+  saveSheetIdMap,
 } from "~/server/db/sheet-registry";
 import {
   commitMutation as runCommitMutation,
@@ -179,16 +181,33 @@ export function configureSpreadsheet(
       const spreadsheetId = extractSpreadsheetId(idOrUrl);
       const ss = SpreadsheetApp.openById(spreadsheetId);
       const prevId = getConfiguredSpreadsheetId();
-      if (prevId != null && prevId !== spreadsheetId) {
+      const prevSheetIdMap = getSavedSheetIdMap();
+      const isSwitching = prevId != null && prevId !== spreadsheetId;
+
+      if (isSwitching) {
         clearSavedSheetIdMap();
+      }
+
+      let initializedRoles: SheetRole[] = [];
+      try {
+        initializedRoles = initialize
+          ? setupSheetsUnlocked(ss).initializedRoles
+          : [];
+      } catch (err) {
+        if (Object.keys(prevSheetIdMap).length > 0) {
+          saveSheetIdMap(prevSheetIdMap);
+        } else {
+          clearSavedSheetIdMap();
+        }
+        throw err;
+      }
+
+      saveConfiguredSpreadsheetId(spreadsheetId);
+      if (isSwitching) {
         clearMasterCache(prevId);
       }
-      saveConfiguredSpreadsheetId(spreadsheetId);
       clearMasterCache(spreadsheetId);
 
-      const initializedRoles = initialize
-        ? setupSheetsUnlocked(ss).initializedRoles
-        : [];
       return {
         spreadsheetId: ss.getId(),
         spreadsheetName: ss.getName(),
@@ -212,12 +231,31 @@ export function createAndBindSpreadsheet(title?: string): ApiResult<{
       const name = title?.trim() || "sheet-db 資産管理台帳";
       const ss = SpreadsheetApp.create(name);
       const prevId = getConfiguredSpreadsheetId();
-      if (prevId != null && prevId !== ss.getId()) {
+      const prevSheetIdMap = getSavedSheetIdMap();
+      const isSwitching = prevId != null && prevId !== ss.getId();
+
+      if (isSwitching) {
         clearSavedSheetIdMap();
+      }
+
+      let initializedRoles: SheetRole[] = [];
+      try {
+        initializedRoles = setupSheetsUnlocked(ss).initializedRoles;
+      } catch (err) {
+        if (Object.keys(prevSheetIdMap).length > 0) {
+          saveSheetIdMap(prevSheetIdMap);
+        } else {
+          clearSavedSheetIdMap();
+        }
+        throw err;
+      }
+
+      saveConfiguredSpreadsheetId(ss.getId());
+      if (isSwitching) {
         clearMasterCache(prevId);
       }
-      saveConfiguredSpreadsheetId(ss.getId());
-      const { initializedRoles } = setupSheetsUnlocked(ss);
+      clearMasterCache(ss.getId());
+
       return {
         spreadsheetId: ss.getId(),
         spreadsheetName: ss.getName(),

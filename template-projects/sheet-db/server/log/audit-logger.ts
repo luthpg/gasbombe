@@ -100,6 +100,130 @@ export function appendAuditLogs(
   appendRowsBatched(sheet, rowsToAppend);
 }
 
+export interface CommittedTxStatus {
+  committed: boolean;
+  committedCount: number;
+  remainingStartIndex: number | null;
+}
+
+/**
+ * 指定 txId の直近コミット状態（完了／部分コミット／未コミット）を取得する（冪等性チェック用）。
+ * - ScriptCache に保存された部分コミット位置（remainingStartIndex）を優先参照する。
+ * - キャッシュミス時は AuditLogs 末尾から逆順走査し、該当 txId の最新行が ROLLBACK なら未コミットを返す。
+ * - 部分コミット後にレスポンス消失でリトライされた場合も、確定済みユニーク logId 件数と
+ *   expectedOperationsCount の差から remainingStartIndex を復元して未処理分の継続を可能にする。
+ */
+export function getCommittedTxStatus(
+  txId: string,
+  expectedOperationsCount?: number,
+  ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
+): CommittedTxStatus {
+  const cacheKey = getTxCacheKey(ss.getId(), txId);
+  try {
+    const cached = CacheService.getScriptCache()?.get(cacheKey);
+    if (cached != null) {
+      if (cached === "1") {
+        return {
+          committed: true,
+          committedCount: expectedOperationsCount ?? 0,
+          remainingStartIndex: null,
+        };
+      }
+      const parsed = JSON.parse(cached) as {
+        committedCount?: unknown;
+        remainingStartIndex?: unknown;
+      };
+      const committedCount =
+        typeof parsed.committedCount === "number" ? parsed.committedCount : 0;
+      const remainingStartIndex =
+        typeof parsed.remainingStartIndex === "number"
+          ? parsed.remainingStartIndex
+          : null;
+      return {
+        committed: true,
+        committedCount,
+        remainingStartIndex,
+      };
+    }
+  } catch {
+    // Ignore cache error
+  }
+
+  const sheet = resolveSheet("audit_logs", ss);
+  const layout = readTableLayoutOnly(sheet, {
+    requiredColKeys: ["Col_logId", "Col_txId", "Col_action"],
+  });
+  const logIdIdx = layout.colKeyToIndex.get("Col_logId");
+  const txIdx = layout.colKeyToIndex.get("Col_txId");
+  const actionIdx = layout.colKeyToIndex.get("Col_action");
+  if (logIdIdx == null || txIdx == null || actionIdx == null) {
+    return { committed: false, committedCount: 0, remainingStartIndex: null };
+  }
+
+  const lastRow = sheet.getLastRow();
+  const dataStartRow = layout.headerRowIndex + 2; // 1-based first data row
+  if (lastRow < dataStartRow) {
+    return { committed: false, committedCount: 0, remainingStartIndex: null };
+  }
+
+  const scanStartRow = Math.max(dataStartRow, lastRow - MAX_TX_SCAN_ROWS + 1);
+  const numRows = lastRow - scanStartRow + 1;
+  const numCols = Math.max(
+    sheet.getLastColumn(),
+    logIdIdx + 1,
+    txIdx + 1,
+    actionIdx + 1,
+  );
+  const rows = sheet.getRange(scanStartRow, 1, numRows, numCols).getValues();
+
+  const committedLogIds = new Set<string>();
+  let matchedAny = false;
+
+  for (let r = rows.length - 1; r >= 0; r--) {
+    const row = rows[r];
+    if (row == null) continue;
+    if (String(row[txIdx] ?? "").trim() !== txId) continue;
+
+    const action = String(row[actionIdx] ?? "").trim();
+    if (action === "ROLLBACK") {
+      // 最新行が ROLLBACK なら補償済み＝リトライ許可。
+      // 過去の ROLLBACK より新しい確定行を既に収集済みならそこで走査を止める。
+      if (!matchedAny) {
+        return {
+          committed: false,
+          committedCount: 0,
+          remainingStartIndex: null,
+        };
+      }
+      break;
+    }
+
+    matchedAny = true;
+    const logId = String(row[logIdIdx] ?? "").trim();
+    if (logId !== "") {
+      committedLogIds.add(logId);
+    }
+  }
+
+  if (!matchedAny) {
+    return { committed: false, committedCount: 0, remainingStartIndex: null };
+  }
+
+  const committedCount = committedLogIds.size;
+  const remainingStartIndex =
+    expectedOperationsCount != null &&
+    committedCount > 0 &&
+    committedCount < expectedOperationsCount
+      ? committedCount
+      : null;
+
+  return {
+    committed: true,
+    committedCount,
+    remainingStartIndex,
+  };
+}
+
 /**
  * 指定 txId が直近の AuditLogs 上で「コミット済み」か確認する（冪等性チェック用）。
  * - 末尾から逆順走査し、該当 txId の **最新行** が ROLLBACK なら未コミット（false）を返す。
@@ -109,48 +233,19 @@ export function hasCommittedTxId(
   txId: string,
   ss: GoogleAppsScript.Spreadsheet.Spreadsheet = getTargetSpreadsheetOrThrow(),
 ): boolean {
-  const cacheKey = getTxCacheKey(ss.getId(), txId);
-  try {
-    const cached = CacheService.getScriptCache()?.get(cacheKey);
-    if (cached === "1") return true;
-  } catch {
-    // Ignore cache error
-  }
-
-  const sheet = resolveSheet("audit_logs", ss);
-  const layout = readTableLayoutOnly(sheet, {
-    requiredColKeys: ["Col_txId", "Col_action"],
-  });
-  const txIdx = layout.colKeyToIndex.get("Col_txId");
-  const actionIdx = layout.colKeyToIndex.get("Col_action");
-  if (txIdx == null || actionIdx == null) return false;
-
-  const lastRow = sheet.getLastRow();
-  const dataStartRow = layout.headerRowIndex + 2; // 1-based first data row
-  if (lastRow < dataStartRow) return false;
-
-  const scanStartRow = Math.max(dataStartRow, lastRow - MAX_TX_SCAN_ROWS + 1);
-  const numRows = lastRow - scanStartRow + 1;
-  const numCols = Math.max(sheet.getLastColumn(), txIdx + 1, actionIdx + 1);
-  const rows = sheet.getRange(scanStartRow, 1, numRows, numCols).getValues();
-
-  for (let r = rows.length - 1; r >= 0; r--) {
-    const row = rows[r];
-    if (row == null) continue;
-    if (String(row[txIdx] ?? "").trim() === txId) {
-      const action = String(row[actionIdx] ?? "").trim();
-      // 最新状態が ROLLBACK であれば補償済み＝リトライを許可するため false を返す
-      return action !== "ROLLBACK";
-    }
-  }
-  return false;
+  return getCommittedTxStatus(txId, undefined, ss).committed;
 }
 
-export function markTxIdCommitted(spreadsheetId: string, txId: string): void {
+export function markTxIdCommitted(
+  spreadsheetId: string,
+  txId: string,
+  committedCount = 0,
+  remainingStartIndex: number | null = null,
+): void {
   try {
     CacheService.getScriptCache()?.put(
       getTxCacheKey(spreadsheetId, txId),
-      "1",
+      JSON.stringify({ committedCount, remainingStartIndex }),
       LIMITS.TX_CACHE_TTL_SEC,
     );
   } catch {

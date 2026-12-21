@@ -34,7 +34,7 @@ jobs:
       - name: Add dgs agent skill
         working-directory: template-projects/ai-files/ciderjs
         run: |
-          pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y
+          pnpm dlx skills@1.12.1 add ciderjs/dgs --skill dgs --agent codex --copy -y
           test -f .agents/skills/dgs/SKILL.md
 
       - name: Build package

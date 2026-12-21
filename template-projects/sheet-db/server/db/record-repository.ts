@@ -56,7 +56,7 @@ export function parseAssetRow(
   };
 
   const id = String(get("Col_id") ?? "").trim();
-  if (id === "" || FORMULA_ERROR_TOKENS.has(id)) return null;
+  if (id === "" || id === "0" || FORMULA_ERROR_TOKENS.has(id)) return null;
 
   const statusRaw = String(get("Col_status") ?? "IN_STOCK").trim();
   const status: AssetStatus =

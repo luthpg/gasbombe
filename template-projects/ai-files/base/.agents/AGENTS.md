@@ -111,6 +111,7 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 - **台帳カラムの追加**: [skills/sheet-db-add-column/SKILL.md](skills/sheet-db-add-column/SKILL.md)
 - **マスタ種別・項目の追加**: [skills/sheet-db-add-master/SKILL.md](skills/sheet-db-add-master/SKILL.md)
 - **バリデーションルールの追加**: [skills/sheet-db-add-rule/SKILL.md](skills/sheet-db-add-rule/SKILL.md)
+- **ロール認可（メール許可リスト / Google グループ判定）の追加**: [skills/sheet-db-add-auth/SKILL.md](skills/sheet-db-add-auth/SKILL.md)
 <% } -%>
 
 ---

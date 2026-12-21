@@ -11,6 +11,8 @@ import {
   getCellQuotaStatus,
   trimEmptyEdges,
 } from "~/server/db/quota-guard";
+import { parseAssetRow } from "~/server/db/record-repository";
+import { setupSheetsUnlocked } from "~/server/db/setup";
 import {
   appendRowsBatched,
   columnToLetter,
@@ -246,5 +248,27 @@ describe("sheet-client / sheet-registry / cell-chunk / quota-guard", () => {
     // View_Assets とユーザー追加シートは削られないこと
     expect(view.sheet.getMaxRows()).toBe(50);
     expect(userSheet.sheet.getMaxRows()).toBe(100);
+  });
+
+  it("View_Assets の ARRAYFORMULA に空行ガードが付与され、parseAssetRow は id='0' のゴースト行を除外すること", () => {
+    const fake = createFakeSpreadsheet();
+    setupSheetsUnlocked(fake.spreadsheet);
+
+    const viewHandle = Array.from(fake.sheets.values()).find(
+      (s) => s.name === "View_Assets",
+    );
+    expect(viewHandle).toBeDefined();
+    const idFormula = viewHandle?.formulas.get("3:2") ?? "";
+    expect(idFormula).toContain('ARRAYFORMULA(IF(\'Records\'!B3:B="","",');
+
+    const layout = resolveTableLayout([
+      [makeSheetRoleMarker("records"), "Col_id", "Col_assetName"],
+      [ROW_HEADER_ANCHOR, "ID", "名称"],
+    ]);
+    expect(parseAssetRow(["", "0", "0"], layout)).toBeNull();
+    expect(parseAssetRow(["", 0, 0], layout)).toBeNull();
+    expect(parseAssetRow(["", "AST-2026-0001", "MacBook"], layout)?.id).toBe(
+      "AST-2026-0001",
+    );
   });
 });

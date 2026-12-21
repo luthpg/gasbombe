@@ -46,17 +46,33 @@ function toAssetInput(row: BulkRow): AssetInput {
   return rest;
 }
 
+const ASSET_STATUS_SET = new Set<string>(ASSET_STATUS_VALUES);
+
 function isBulkRowArray(raw: unknown): raw is BulkRow[] {
   return (
     Array.isArray(raw) &&
     raw.length > 0 &&
-    raw.every(
-      (item) =>
-        item != null &&
-        typeof item === "object" &&
-        "assetName" in item &&
-        typeof (item as BulkRow).assetName === "string",
-    )
+    raw.every((item) => {
+      if (item == null || typeof item !== "object") return false;
+      const r = item as Record<string, unknown>;
+      return (
+        typeof r.rowKey === "string" &&
+        r.rowKey.trim() !== "" &&
+        typeof r.assetName === "string" &&
+        typeof r.category === "string" &&
+        typeof r.subCategory === "string" &&
+        typeof r.serialNumber === "string" &&
+        typeof r.status === "string" &&
+        ASSET_STATUS_SET.has(r.status) &&
+        typeof r.assignee === "string" &&
+        typeof r.location === "string" &&
+        typeof r.purchasedAt === "string" &&
+        typeof r.purchasePrice === "number" &&
+        Number.isFinite(r.purchasePrice) &&
+        typeof r.disposedAt === "string" &&
+        typeof r.note === "string"
+      );
+    })
   );
 }
 
@@ -250,7 +266,11 @@ export default function BulkInputPage() {
             .map((op, i) => ({ ...op, clientRowIndex: i }));
           setRows(remainingRows);
           setPendingOps(remainingOps);
+          setPreview(null);
           pendingTxIdRef.current = generateTxId();
+          setNotice(
+            `${details.committedOpsCount} 件は確定済みのため除外しました。未処理の ${remainingRows.length} 件のみ残しています。内容を確認し、再度「差分プレビューして確定」を実行してください。`,
+          );
         }
         setError(res.error);
         return;

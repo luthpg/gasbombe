@@ -10,7 +10,7 @@ import {
   type AuditWriteInput,
   appendAuditLogs,
   clearTxIdCommittedCache,
-  hasCommittedTxId,
+  getCommittedTxStatus,
   markTxIdCommitted,
 } from "~/server/log/audit-logger";
 import { validateOperations } from "~/server/validation/server-validator";
@@ -269,12 +269,17 @@ export function commitMutation(
     const chunkTxKey =
       req.chunkIndex != null ? `${req.txId}#${req.chunkIndex}` : req.txId;
 
-    if (hasCommittedTxId(chunkTxKey, ss)) {
+    const committedStatus = getCommittedTxStatus(
+      chunkTxKey,
+      req.operations.length,
+      ss,
+    );
+    if (committedStatus.committed) {
       return {
         txId: req.txId,
         duplicateSkipped: true,
         committedCount: 0,
-        remainingStartIndex: null,
+        remainingStartIndex: committedStatus.remainingStartIndex,
         affectedIds: [],
       };
     }
@@ -464,8 +469,11 @@ export function commitMutation(
       });
     }
 
-    // 書き込み I/O 開始前の経過時間チェック
-    if (Date.now() - startedAt > LIMITS.MAX_EXECUTION_MS) {
+    // ループ内で部分中断しなかった場合のみ、書き込み I/O 開始前の経過時間チェックを行う
+    if (
+      remainingStartIndex == null &&
+      Date.now() - startedAt > LIMITS.MAX_EXECUTION_MS
+    ) {
       return {
         txId: req.txId,
         duplicateSkipped: false,
@@ -486,7 +494,12 @@ export function commitMutation(
       }
       appendAuditLogs(auditEntries, ss);
       SpreadsheetApp.flush();
-      markTxIdCommitted(ss.getId(), chunkTxKey);
+      markTxIdCommitted(
+        ss.getId(),
+        chunkTxKey,
+        affectedIds.length,
+        remainingStartIndex,
+      );
     } catch (writeErr) {
       // 補償ロールバック：実追記差分行の削除＋更新分の事前スナップショット復元＋flush
       try {

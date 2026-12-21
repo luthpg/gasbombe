@@ -9,6 +9,7 @@
 - 接続先スプレッドシート ID は `ScriptProperties`（`SHEET_DB_SPREADSHEET_ID`）で管理し、`SpreadsheetApp.openById()` でアクセスします。
 - 排他制御・設定・キャッシュはすべて **Script 単位**（`ScriptLock` / `ScriptProperties` / `ScriptCache`）に統一しています。
 - 閲覧・編集の権限分離モデル: Web アプリは `executeAs: "USER_ACCESSING"` のため、編集権限者による UI 書き込みを阻害しないよう DB シート保護は **`warningOnly`（警告のみ）** を採用しています。閲覧専用ユーザーには別スプレッドシートへの `IMPORTRANGE` で参照分離します（`IMPORTRANGE` 先の閲覧者は元ファイル権限なしでも View 範囲全体を閲覧できる点に注意してください）。
+- アプリ内認可（ロール制御）の前提: 標準では Google Workspace 組織内限定デプロイ（`access: "DOMAIN"`）およびスプレッドシートの共有権限でアクセス制御を行う前提とし、アプリ独自の個別ロール認可（管理者判定等）は実装していません。接続先変更・初期化・アーカイブ等の管理操作や更新操作を特定ユーザーまたは Google グループに限定したい場合は、同梱の Agent Skill（`.agents/skills/sheet-db-add-auth/SKILL.md`）を参照して認可ガードを追加してください。
 
 ## 初回セットアップ手順
 

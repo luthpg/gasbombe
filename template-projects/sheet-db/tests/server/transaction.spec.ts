@@ -281,10 +281,10 @@ describe("transaction / validation / audit-log / rollback / standalone", () => {
     );
     expect(viewHandle).toBeDefined();
     expect(viewHandle?.formulas.get("3:2")).toBe(
-      "=ARRAYFORMULA('Records'!C3:C)",
+      "=ARRAYFORMULA(IF('Records'!C3:C=\"\",\"\",'Records'!C3:C))",
     );
     expect(viewHandle?.formulas.get("3:4")).toBe(
-      "=ARRAYFORMULA('Records'!B3:B)",
+      "=ARRAYFORMULA(IF('Records'!C3:C=\"\",\"\",'Records'!B3:B))",
     );
     // Masters の実列（Col_masterType = D, Col_code = C, Col_label = B）を参照していること
     const catLabelFormula = viewHandle?.formulas.get("3:20") ?? "";
@@ -483,5 +483,110 @@ describe("transaction / validation / audit-log / rollback / standalone", () => {
         fake.spreadsheet,
       ),
     ).toThrow();
+  });
+
+  it("commitMutation: 部分コミット後にレスポンス消失で同一チャンクが再送された場合、キャッシュ有無によらず remainingStartIndex を返すこと", () => {
+    const fake = createFakeSpreadsheet();
+    setupSheets(fake.spreadsheet);
+
+    const ops = [0, 1, 2].map((i) => ({
+      kind: "create" as const,
+      clientRowIndex: i,
+      input: {
+        assetName: `Partial Item ${i}`,
+        category: "PC",
+        subCategory: "LAPTOP_MAC",
+        serialNumber: `SN-PART-${i}`,
+        status: "IN_STOCK" as const,
+        assignee: "",
+        location: "HQ_STORAGE",
+        purchasedAt: "",
+        purchasePrice: 100000,
+        disposedAt: "",
+        note: "",
+      },
+    }));
+
+    // 1 件処理した後に 4 分制限超過をシミュレート
+    let nowCall = 0;
+    const baseTime = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => {
+      nowCall++;
+      // startedAt -> 0ms, i=1 チェック時 -> +300,000ms (MAX_EXECUTION_MS=240,000ms 超過)
+      return nowCall === 1 ? baseTime : baseTime + 300_000;
+    });
+
+    try {
+      const first = commitMutation(
+        {
+          txId: "tx-partial-retry",
+          source: "WEBAPP_BULK",
+          chunkIndex: 0,
+          totalChunks: 1,
+          operations: ops,
+        },
+        fake.spreadsheet,
+      );
+      expect(first.committedCount).toBe(1);
+      expect(first.remainingStartIndex).toBe(1);
+
+      // 1) キャッシュヒット時の再送でも remainingStartIndex: 1 が返ること
+      const retryCached = commitMutation(
+        {
+          txId: "tx-partial-retry",
+          source: "WEBAPP_BULK",
+          chunkIndex: 0,
+          totalChunks: 1,
+          operations: ops,
+        },
+        fake.spreadsheet,
+      );
+      expect(retryCached.duplicateSkipped).toBe(true);
+      expect(retryCached.remainingStartIndex).toBe(1);
+
+      // 2) キャッシュ失効後の再送（AuditLogs 走査）でも remainingStartIndex: 1 が復元されること
+      cacheBag = {};
+      const retryFromAudit = commitMutation(
+        {
+          txId: "tx-partial-retry",
+          source: "WEBAPP_BULK",
+          chunkIndex: 0,
+          totalChunks: 1,
+          operations: ops,
+        },
+        fake.spreadsheet,
+      );
+      expect(retryFromAudit.duplicateSkipped).toBe(true);
+      expect(retryFromAudit.remainingStartIndex).toBe(1);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it("configureSpreadsheet: 初期化に失敗した場合は旧接続先 ID とシート ID マップを維持すること", () => {
+    const fake1 = createFakeSpreadsheet("1OldSheetId1234567890", "OldLedger");
+    const fake2 = createFakeSpreadsheet("1NewSheetId1234567890", "NewLedger");
+    // fake2 の getSheetByName が例外を投げることで setupSheetsUnlocked を失敗させる
+    const brokenSs = {
+      ...fake2.spreadsheet,
+      getSheets: () => {
+        throw new Error("Simulated permission failure during setup");
+      },
+    } as unknown as GoogleAppsScript.Spreadsheet.Spreadsheet;
+
+    mockChain("SpreadsheetApp.openById", (id: string) =>
+      id === "1OldSheetId1234567890" ? fake1.spreadsheet : brokenSs,
+    );
+
+    const okRes = configureSpreadsheet("1OldSheetId1234567890", true);
+    expect(okRes.ok).toBe(true);
+    const savedMapBefore = propBag.SHEET_DB_SHEET_ID_MAP;
+    expect(savedMapBefore).toBeDefined();
+
+    const failRes = configureSpreadsheet("1NewSheetId1234567890", true);
+    expect(failRes.ok).toBe(false);
+    // 旧接続先 ID と旧 SHEET_ID_MAP がそのまま復元されていること
+    expect(propBag.SHEET_DB_SPREADSHEET_ID).toBe("1OldSheetId1234567890");
+    expect(propBag.SHEET_DB_SHEET_ID_MAP).toBe(savedMapBefore);
   });
 });

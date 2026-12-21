@@ -372,6 +372,17 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
         ),
         "utf-8",
       );
+      const addAuthSkill = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "sheet-db",
+          ".agents",
+          "skills",
+          "sheet-db-add-auth",
+          "SKILL.md.ejs",
+        ),
+        "utf-8",
+      );
       const agentsGuide = await fs.readFile(
         path.resolve(distTemplatesDir, "common", ".agents", "AGENTS.md.ejs"),
         "utf-8",
@@ -392,8 +403,12 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
         "syncDataValidationsUnlocked",
       );
       expect(ejs.render(addRuleSkill, ejsData)).toContain("validateOperations");
+      const renderedAuthSkill = ejs.render(addAuthSkill, ejsData);
+      expect(renderedAuthSkill).toContain("GroupsApp.getGroupByEmail");
+      expect(renderedAuthSkill).toContain("oauthScopes");
       const renderedGuide = ejs.render(agentsGuide, ejsData);
       expect(renderedGuide).toContain("(rules/sheet-db-architecture.md)");
+      expect(renderedGuide).toContain("(skills/sheet-db-add-auth/SKILL.md)");
       expect(renderedGuide).toContain("スタンドアロン GAS");
     });
 

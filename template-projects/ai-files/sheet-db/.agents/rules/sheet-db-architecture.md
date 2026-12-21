@@ -57,3 +57,4 @@
 - **正本 (`Records`) / マスタ (`Masters`) / 参照ビュー (`View_Assets`) / 監査ログ (`AuditLogs`) / エラーログ (`ErrorLogs`)** の 5 シート構成。
 - 一覧表示は数式結合済みの `View_Assets` から 1 通信で取得し、書き込みは `Records` のみに行う軽量 CQRS を採用。
 - `View_Assets` 以外の DB 4 シートは全セル書式 `"@"`（文字列）に統一し、読み込み直後にも `"@"` へ強制リセットすることで手動編集由来の型崩れ（`0` 始まり消失・日付化）を防ぐ。
+- アプリ内個別ロール認可は標準では実装せず、`access: "DOMAIN"` + `executeAs: "USER_ACCESSING"` およびスプレッドシート共有権限を前提とする。管理者・編集者等のロール認可（個別メールアドレス／Google グループ所属判定）を追加する場合は `skills/sheet-db-add-auth/SKILL.md` に従うこと。
