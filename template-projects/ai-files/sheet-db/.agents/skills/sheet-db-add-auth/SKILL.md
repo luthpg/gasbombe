@@ -54,15 +54,12 @@ description: Add role-based authorization (direct email allowlist and Google Gro
 1. `tests/server/auth.spec.ts` を追加し、`@ciderjs/vitest-plugin-gas-mock` の `mockChain` で以下を検証する:
    - 個別メールアドレス一致で `admin` / `editor` が許可されること
    - `mockChain("GroupsApp.getGroupByEmail", ...)` でグループ所属ユーザーが許可され、未所属ユーザーが `PERMISSION_DENIED` となること
-     - **TypeScript 型注釈の注意**: `@types/google-apps-script` の `Group.hasUser` は `hasUser(user: User)` と `hasUser(email: string)` のオーバーロードを持つため、`mockChain` の戻り値では以下のようにユニオン型で受けること（`email: string` 単体だと `TS2345` になる）:
 
-       ```ts
-       mockChain("GroupsApp.getGroupByEmail", () => ({
-         hasUser: (user: string | GoogleAppsScript.Base.User) =>
-           (typeof user === "string" ? user : user.getEmail()) ===
-           "tester@example.com",
-       }));
-       ```
+     ```ts
+     mockChain("GroupsApp.getGroupByEmail", () => ({
+       hasUser: (email: string) => email === "tester@example.com",
+     }));
+     ```
 
    - `Session.getActiveUser.getEmail` が空文字のとき fail-closed で拒否されること
    - `GroupsApp.getGroupByEmail` が例外を投げたとき fail-closed で拒否されること
