@@ -166,6 +166,7 @@ export function getCommittedTxStatus(
   }
 
   const scanStartRow = Math.max(dataStartRow, lastRow - MAX_TX_SCAN_ROWS + 1);
+  const isTruncatedWindow = scanStartRow > dataStartRow;
   const numRows = lastRow - scanStartRow + 1;
   const numCols = Math.max(
     sheet.getLastColumn(),
@@ -177,6 +178,7 @@ export function getCommittedTxStatus(
 
   const committedLogIds = new Set<string>();
   let matchedAny = false;
+  let reachedWindowTopWithTx = false;
 
   for (let r = rows.length - 1; r >= 0; r--) {
     const row = rows[r];
@@ -198,6 +200,9 @@ export function getCommittedTxStatus(
     }
 
     matchedAny = true;
+    if (r === 0) {
+      reachedWindowTopWithTx = true;
+    }
     const logId = String(row[logIdIdx] ?? "").trim();
     if (logId !== "") {
       committedLogIds.add(logId);
@@ -209,7 +214,11 @@ export function getCommittedTxStatus(
   }
 
   const committedCount = committedLogIds.size;
+  // 走査窓の先頭まで同一 txId が達している場合、窓外に確定行が押し出されている可能性があるため
+  // 部分復元による二重実行を避けて安全側（全件スキップ扱い）へ倒す
+  const mayBeTruncated = isTruncatedWindow && reachedWindowTopWithTx;
   const remainingStartIndex =
+    !mayBeTruncated &&
     expectedOperationsCount != null &&
     committedCount > 0 &&
     committedCount < expectedOperationsCount

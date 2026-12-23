@@ -126,7 +126,7 @@ describe("transaction / validation / audit-log / rollback / standalone", () => {
       fake.spreadsheet,
     );
     expect(commitDup.duplicateSkipped).toBe(true);
-    expect(commitDup.committedCount).toBe(0);
+    expect(commitDup.committedCount).toBe(1);
 
     // 論理削除 -> DELETE 履歴からの Revert が kind: "restore" となり論理削除解除されること
     commitMutation(
@@ -292,7 +292,7 @@ describe("transaction / validation / audit-log / rollback / standalone", () => {
       "=ARRAYFORMULA(IF('Records'!C3:C=\"\",\"\",'Records'!C3:C))",
     );
     expect(viewHandle?.formulas.get(`3:${colOf("Col_assetName")}`)).toBe(
-      "=ARRAYFORMULA(IF('Records'!C3:C=\"\",\"\",'Records'!B3:B))",
+      "=ARRAYFORMULA(IF(('Records'!C3:C=\"\")+('Records'!B3:B=\"\"),\"\",'Records'!B3:B))",
     );
     // Masters の実列（Col_masterType = D, Col_code = C, Col_label = B）を参照していること
     const catLabelFormula =
@@ -539,7 +539,7 @@ describe("transaction / validation / audit-log / rollback / standalone", () => {
       expect(first.committedCount).toBe(1);
       expect(first.remainingStartIndex).toBe(1);
 
-      // 1) キャッシュヒット時の再送でも remainingStartIndex: 1 が返ること
+      // 1) キャッシュヒット時の再送でも remainingStartIndex: 1 / committedCount: 1 が返ること
       const retryCached = commitMutation(
         {
           txId: "tx-partial-retry",
@@ -551,9 +551,10 @@ describe("transaction / validation / audit-log / rollback / standalone", () => {
         fake.spreadsheet,
       );
       expect(retryCached.duplicateSkipped).toBe(true);
+      expect(retryCached.committedCount).toBe(1);
       expect(retryCached.remainingStartIndex).toBe(1);
 
-      // 2) キャッシュ失効後の再送（AuditLogs 走査）でも remainingStartIndex: 1 が復元されること
+      // 2) キャッシュ失効後の再送（AuditLogs 走査）でも remainingStartIndex: 1 / committedCount: 1 が復元されること
       cacheBag = {};
       const retryFromAudit = commitMutation(
         {
@@ -566,10 +567,84 @@ describe("transaction / validation / audit-log / rollback / standalone", () => {
         fake.spreadsheet,
       );
       expect(retryFromAudit.duplicateSkipped).toBe(true);
+      expect(retryFromAudit.committedCount).toBe(1);
       expect(retryFromAudit.remainingStartIndex).toBe(1);
     } finally {
       nowSpy.mockRestore();
     }
+  });
+
+  it("commitMutation: AuditLogs 走査窓（2,000行）の先頭まで同一 txId が達している場合は安全側（全件スキップ）へ倒すこと", () => {
+    const fake = createFakeSpreadsheet();
+    setupSheets(fake.spreadsheet);
+    const auditHandle = Array.from(fake.sheets.values()).find(
+      (s) => s.name === "AuditLogs",
+    );
+    expect(auditHandle).toBeDefined();
+    if (auditHandle == null) return;
+
+    const makeAuditRow = (logId: string, txId: string) => [
+      "",
+      logId,
+      txId,
+      "0",
+      "1",
+      "2026-01-01T00:00:00.000Z",
+      "tester@example.com",
+      "WEBAPP_BULK",
+      "CREATE",
+      "AST-2026-0001",
+      "",
+      "1",
+      "",
+      "",
+      "",
+      "{}",
+      "",
+    ];
+
+    // 先頭に 5 行の同一 txId を積み、その下に 1,999 行の別 txId を追加（合計 2,004 行 > 2,000 行）
+    // 走査窓（末尾 2,000 行）の先頭行が tx-truncated#0 になる境界状態を再現
+    for (let i = 0; i < 5; i++) {
+      auditHandle.rows.push(makeAuditRow(`log-trunc-${i}`, "tx-truncated#0"));
+    }
+    for (let i = 0; i < 1999; i++) {
+      auditHandle.rows.push(makeAuditRow(`log-other-${i}`, `tx-other-${i}`));
+    }
+    auditHandle.maxRows = 2100;
+    auditHandle.maxCols = 20;
+
+    const ops = [0, 1, 2].map((i) => ({
+      kind: "create" as const,
+      clientRowIndex: i,
+      input: {
+        assetName: `Truncated Item ${i}`,
+        category: "PC",
+        subCategory: "LAPTOP_MAC",
+        serialNumber: `SN-TRUNC-${i}`,
+        status: "IN_STOCK" as const,
+        assignee: "",
+        location: "HQ_STORAGE",
+        purchasedAt: "",
+        purchasePrice: 100000,
+        disposedAt: "",
+        note: "",
+      },
+    }));
+
+    const res = commitMutation(
+      {
+        txId: "tx-truncated",
+        source: "WEBAPP_BULK",
+        chunkIndex: 0,
+        totalChunks: 1,
+        operations: ops,
+      },
+      fake.spreadsheet,
+    );
+    expect(res.duplicateSkipped).toBe(true);
+    expect(res.committedCount).toBe(1);
+    expect(res.remainingStartIndex).toBeNull();
   });
 
   it("configureSpreadsheet: 初期化に失敗した場合は旧接続先 ID とシート ID マップを維持すること", () => {

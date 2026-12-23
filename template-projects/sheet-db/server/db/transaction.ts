@@ -278,7 +278,7 @@ export function commitMutation(
       return {
         txId: req.txId,
         duplicateSkipped: true,
-        committedCount: 0,
+        committedCount: committedStatus.committedCount,
         remainingStartIndex: committedStatus.remainingStartIndex,
         affectedIds: [],
       };
