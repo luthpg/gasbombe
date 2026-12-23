@@ -50,10 +50,10 @@ jobs:
             const [maj, min] = process.versions.node.split("-")[0].split(".").map(Number);
             const [nMaj, nMin, nPat] = process.env.NPM_VERSION.split("-")[0].split(".").map(Number);
             if (maj < 22 || (maj === 22 && min < 14)) {
-              throw new Error(`Node.js >= 22.14.0 is required for npm Trusted Publishing (got ${process.versions.node})`);
+              throw new Error("Node.js >= 22.14.0 is required for npm Trusted Publishing (got " + process.versions.node + ")");
             }
             if (nMaj < 11 || (nMaj === 11 && (nMin < 5 || (nMin === 5 && nPat < 1)))) {
-              throw new Error(`npm >= 11.5.1 is required for npm Trusted Publishing (got ${process.env.NPM_VERSION})`);
+              throw new Error("npm >= 11.5.1 is required for npm Trusted Publishing (got " + process.env.NPM_VERSION + ")");
             }
           '
 

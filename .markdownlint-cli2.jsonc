@@ -10,6 +10,7 @@
     ".git/**",
     ".local/**",
     ".agents/skills/tsdown/**",
+    ".agents/skills/pnpm-*/**",
     "template-projects/**/node_modules/**",
     "template-projects/**/dist/**",
     "packages/**/node_modules/**",

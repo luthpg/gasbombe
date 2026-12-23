@@ -30,7 +30,8 @@
       "!**/.turbo/**/*",
       "!**/src/generated/**/*",
       "!**/types/appsscript/client.ts",
-      "!.agents/skills/tsdown"
+      "!.agents/skills/tsdown",
+      "!.agents/skills/pnpm-*"
     ]
   },
   "formatter": {
