@@ -92,7 +92,12 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry_run || false }}
         run: |
+          PKG_NAME=$(node -p "require('./package.json').name")
           PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$DRY_RUN" != "true" ] && npm view "${PKG_NAME}@${PKG_VERSION}" version >/dev/null 2>&1; then
+            echo "Skipping ${PKG_NAME}@${PKG_VERSION} (already published on npm)"
+            exit 0
+          fi
           PUBLISH_ARGS=(--provenance --access public --ignore-scripts)
           if [[ "$PKG_VERSION" == *-* ]]; then
             PUBLISH_ARGS+=(--tag next)
@@ -106,6 +111,11 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry_run || false }}
         run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$DRY_RUN" != "true" ] && npm view "create-gasbombe@${PKG_VERSION}" version >/dev/null 2>&1; then
+            echo "Skipping create-gasbombe@${PKG_VERSION} (already published on npm)"
+            exit 0
+          fi
           node -e '
             const fs = require("node:fs");
             const root = JSON.parse(fs.readFileSync("package.json", "utf8"));
@@ -115,7 +125,6 @@ jobs:
             pkg.dependencies["@ciderjs/gasbombe"] = root.version;
             fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
           '
-          PKG_VERSION=$(node -p "require('./package.json').version")
           PUBLISH_ARGS=(--provenance --access public --ignore-scripts)
           if [[ "$PKG_VERSION" == *-* ]]; then
             PUBLISH_ARGS+=(--tag next)
