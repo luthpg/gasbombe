@@ -21,14 +21,14 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 
 ## 1. プロジェクト基本コマンド
 
-| コマンド                             | 説明                                                                                           |
-| :----------------------------------- | :--------------------------------------------------------------------------------------------- |
-| `npm run check` / `pnpm run check`   | Biomeによるリント & フォーマット修正（コミット前に必ず実行）                                   |
-| `npm test` / `pnpm test`             | Vitestによる単体テスト実行<%= isCiderjs ? '（`@ciderjs/vitest-plugin-gas-mock` 内包）' : '' %> |
-| `npm run build` / `pnpm run build`   | プロジェクトの完全ビルド（型チェック、バンドル処理）                                           |
-| `npm run push` / `pnpm run push`     | `@google/clasp` による GAS へのスクリプト反映（`clasp push`）                                  |
-| `npm run deploy` / `pnpm run deploy` | 新規 GAS デプロイの作成（`clasp create-deployment`）                                           |
-| `npm run update` / `pnpm run update` | 既存デプロイのバージョン更新（`clasp update-deployment` + `%GAS_DEPLOYMENT_ID%`）              |
+| コマンド                             | 説明                                                                                                      |
+| :----------------------------------- | :-------------------------------------------------------------------------------------------------------- |
+| `npm run check` / `pnpm run check`   | Biomeによるリント & フォーマット修正（コミット前に必ず実行）                                              |
+| `npm test` / `pnpm test`             | Vitestによる単体テスト実行<%= isCiderjs ? '（`@ciderjs/vitest-plugin-gas-mock` 内包）' : '' %>            |
+| `npm run build` / `pnpm run build`   | プロジェクトの完全ビルド（型チェック、バンドル処理）                                                      |
+| `npm run push` / `pnpm run push`     | `@google/clasp` による GAS へのスクリプト反映（`clasp push`）                                             |
+| `npm run deploy` / `pnpm run deploy` | 新規 GAS デプロイの作成（`clasp create-deployment`）                                                      |
+| `npm run update` / `pnpm run update` | 既存デプロイのバージョン更新（`.env` の `GAS_DEPLOYMENT_ID` を読み込んで `clasp update-deployment` 実行） |
 
 <% if (isCiderjs) { -%>
 | `pnpm run auth <owner/repo>` | `@ciderjs/clasp-auth` で clasp 認証情報・プロジェクト情報を GitHub Secrets に登録 |

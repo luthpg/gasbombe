@@ -14,6 +14,7 @@
       "template-projects/**/*.tsx",
       "template-projects/**/*.vue",
       "template-projects/**/*.js",
+      "template-projects/**/*.mjs",
       "template-projects/**/*.jsx",
       "template-projects/**/*.json",
       "template-projects/**/*.md",
@@ -28,7 +29,8 @@
       "!**/dist/**/*",
       "!**/.turbo/**/*",
       "!**/src/generated/**/*",
-      "!**/types/appsscript/client.ts"
+      "!**/types/appsscript/client.ts",
+      "!.agents/skills/tsdown"
     ]
   },
   "formatter": {
@@ -88,6 +90,16 @@
         "rules": {
           "complexity": {
             "noBannedTypes": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["template-projects/**/*.mjs"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noUndeclaredEnvVars": "off"
           }
         }
       }

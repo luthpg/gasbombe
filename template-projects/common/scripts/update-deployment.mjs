@@ -41,6 +41,14 @@ function resolveClaspBin() {
 }
 
 const claspBin = resolveClaspBin();
-execFileSync(process.execPath, [claspBin, "update-deployment", deploymentId], {
-  stdio: "inherit",
-});
+try {
+  execFileSync(
+    process.execPath,
+    [claspBin, "update-deployment", deploymentId],
+    {
+      stdio: "inherit",
+    },
+  );
+} catch (err) {
+  process.exit(typeof err?.status === "number" ? err.status : 1);
+}
