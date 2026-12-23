@@ -7,7 +7,7 @@ allowBuilds:
   esbuild: true
 
 catalog:
-  '@biomejs/biome': ^2.6.11
+  '@biomejs/biome': ^2.6.12
   '@ciderjs/city-gas': ^1.1.2
   '@ciderjs/clasp-auth': ^0.4.1
   '@ciderjs/gasnuki': ^0.5.10
@@ -42,6 +42,7 @@ catalog:
   zod: ^4.6.7
 
 minimumReleaseAgeExclude:
+  - '@biomejs/*'
   - '@ciderjs/*'
   - rolldown-plugin-remove-export
   - vite-plugin-google-apps-script

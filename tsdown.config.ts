@@ -7,6 +7,7 @@ export default defineConfig({
   format: ["esm", "cjs"],
   platform: "node",
   fixedExtension: true,
+  publint: true,
   sourcemap: false,
   dts: {
     sourcemap: false,

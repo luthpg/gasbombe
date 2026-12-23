@@ -22,7 +22,7 @@
 - 公開ソース（`src/`, `types/`）では相対パスインポートのみを使用し、非標準パスエイリアス（`@/*` 等）を導入しない。
 - `scripts/knowledge/*.ts` は `tsconfig.json` で型チェック対象としつつ、`tsdown.config.ts` の `entry` には絶対に含めない（`dist/` 汚染禁止）。
 - `devDependencies` のうち `tsdown.config.ts` の `deps.neverBundle` に列挙されたパッケージ（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）のメジャーバージョンを更新したら、必ず `package.json` の `peerDependencies` レンジも拡張する。
-- `package.json` の `"types"` は実在する `"dist/index.d.mts"` を指し、`tsdown.config.ts` では `sourcemap: false`・`dts: { sourcemap: false }` を維持してリンク切れ `.map` の混入を防ぐ。
+- `package.json` の `"types"` は実在する `"dist/index.d.mts"` を指し、`tsdown.config.ts` では `publint: true`・`sourcemap: false`・`dts: { sourcemap: false }` を維持してパッケージ整合性検証とリンク切れ `.map` 混入防止を行う。
 
 ## 3. テンプレート生成パイプライン不変条件
 
@@ -40,7 +40,9 @@
 
 ## 5. CI / リリース整合性
 
-- [`.github/workflows/ci.yaml`](../.github/workflows/ci.yaml) の `actions/checkout` は `fetch-depth: 0` を維持し、PR ベースブランチとの diff 検証（`check:doc-sync`）を動作させる。
+- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) は Node.js 24.x / 26.x マトリクスで実行し、`actions/checkout` は `fetch-depth: 0` を維持して PR ベースブランチとの diff 検証（`check:doc-sync`）を動作させる。
+- [`.github/workflows/publish.yml`](../.github/workflows/publish.yml) は Node.js 24.x・OIDC Trusted Publisher（`contents: read`, `id-token: write`, `--provenance --access public --ignore-scripts`）で公開する。
+- GitHub Actions の外部アクション参照は `gh actions-lock`（[`.github/workflows/actions.lock`](../.github/workflows/actions.lock)）でコミット SHA にピン留めする。
 - ワークフロー変更時は `actionlint` を通過させる。
 - ルート `package.json` の `devEngines.packageManager` は Turborepo の単一メジャー制約と CI の `pnpm/action-setup` の両立を意識して維持する（`.ai/pitfalls/workflow-ci.md` 参照）。
 - テンプレートの GitHub Actions（`template-projects/*/.github/workflows/appsscript.yml` と `gas-deploy` スキル）が参照する clasp 認証アクションは `ciderjs/setup-clasp-auth`（v0.4.0）で統一し、`pnpm-workspace.yaml` の catalog `@ciderjs/clasp-auth` のメジャー・マイナーと揃える。

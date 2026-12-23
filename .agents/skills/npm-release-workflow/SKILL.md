@@ -6,7 +6,7 @@ description: "@ciderjs/gasbombe の npm 公開前チェック（ビルド・tarb
 # npm Release Workflow (`@ciderjs/gasbombe`)
 
 `@ciderjs/gasbombe` を npm レジストリへ安全に公開するための事前検証・タグ付け手順書。
-自動公開は [`../../../.github/workflows/publish.yaml`](../../../.github/workflows/publish.yaml) が `v*` タグのプッシュ（または `workflow_dispatch`）をトリガーに `npm publish --access public` を実行する。
+自動公開は [`../../../.github/workflows/publish.yml`](../../../.github/workflows/publish.yml) が `v*` タグのプッシュ（または `workflow_dispatch`）をトリガーに `npm publish --access public` を実行する。
 
 ## 1. 公開前チェックリスト
 
@@ -39,7 +39,7 @@ pnpm run pack:check
 
 `pnpm pack --dry-run` の出力一覧を目視し、以下を確認する:
 
-- **必須同梱物**: `dist/index.{mjs,cjs,d.mts,d.cts}`, `dist/cli.{mjs,cjs,d.mts,d.cts}`, `dist/catalog.json`, `dist/templates/**`, `LICENSE`, `README.md`, `README.ja.md` が含まれていること（CD 公開時は `publish.yaml` が `dgs` スキルを動的取得し、`REQUIRE_DGS_SKILL=true` で 6 テンプレートの `SKILL.md.ejs` 同梱を検証する）。
+- **必須同梱物**: `dist/index.{mjs,cjs,d.mts,d.cts}`, `dist/cli.{mjs,cjs,d.mts,d.cts}`, `dist/catalog.json`, `dist/templates/**`, `LICENSE`, `README.md`, `README.ja.md` が含まれていること（CD 公開時は `publish.yml` が `dgs` スキルを動的取得し、`REQUIRE_DGS_SKILL=true` で 6 テンプレートの `SKILL.md.ejs` 同梱を検証する）。
 - **混入禁止物（0 件であること）**:
   - `AGENTS.md`, `.ai/`, `.agents/`, `scripts/`, `tests/`, `template-projects/`, `turbo.json`, `.github/`
   - `dist/*.map`（`.d.mts.map`, `.d.cts.map`, `.mjs.map` 等のソースマップ・宣言マップ）
@@ -50,7 +50,7 @@ pnpm run pack:check
 
 `v*` タグのプッシュは即座に npm 公開をトリガーするため、AI エージェントは上記 Step 1〜3 の公開前チェックまでを担当し、**タグの作成とプッシュは必ずメンテナーが手動で実行する**。
 
-1. リリース対象コミットが `main` にマージ済みかつ CI（[`../../../.github/workflows/ci.yaml`](../../../.github/workflows/ci.yaml)）がすべて成功していることを確認する。
+1. リリース対象コミットが `main` にマージ済みかつ CI（[`../../../.github/workflows/ci.yml`](../../../.github/workflows/ci.yml)）がすべて成功していることを確認する。
 2. トピックブランチの HEAD へ誤ってタグを打たないよう、最新の `origin/main` を取得したうえで対象コミット（`origin/main` または確認済み `<commit-sha>`）を明示して [`../../../package.json`](../../../package.json) の `version` と一致する `v<version>` タグを作成・プッシュする:
 
    ```bash

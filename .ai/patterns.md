@@ -33,7 +33,7 @@
 | `sheet-db`                     | `spa`, `ciderjs`, `sheet-db`                                                                      |
 
 - `copyAiFilesRecursively` はすでに `.ejs` で終わるファイルには二重付与しない。
-- `dgs` スキル配下は `.github/workflows/publish.yaml` でビルド前に動的取得し、`copyTemplates.ts` が `<%` → `<%%` へエスケープしてコピーする（`REQUIRE_DGS_SKILL=true` 時は不在なら即エラー）。
+- `dgs` スキル配下は `.github/workflows/publish.yml` でビルド前に動的取得し、`copyTemplates.ts` が `<%` → `<%%` へエスケープしてコピーする（`REQUIRE_DGS_SKILL=true` 時は不在なら即エラー）。
 - `template-projects/ai-files/` 内の Markdown には EJS タグ（`<% if (...) { %>`）が含まれるため、[`tests/templates.spec.ts`](../tests/templates.spec.ts) のように EJS レンダリング後の出力も検証する。
 
 ## 4. `catalog:` バージョン展開パターン

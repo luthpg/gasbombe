@@ -33,7 +33,7 @@
    - `pnpm-workspace.yaml` の `catalog` を `dist/catalog.json` へ書き出す。
    - `template-projects/` 配下を `dist/templates/` へコピーしつつ `.ejs` 拡張子を付与し、`package.json` の `name` を `<%= projectName %>`、`catalog:` 依存を実バージョンへ展開、`common_` 接頭辞を剥がす。
    - `TEMPLATE_AI_MAPPING` に従い `template-projects/ai-files/{base,server,spa,ciderjs,webhook,automation,sheet-db}` を各 `dist/templates/<name>/` へマージする。
-   - CD（[`.github/workflows/publish.yaml`](../.github/workflows/publish.yaml)）ではビルド前に `pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y` を実行し、`REQUIRE_DGS_SKILL=true` で 6 テンプレートへの `dgs` 同梱と `<%%` エスケープを保証する。
+   - CD（[`.github/workflows/publish.yml`](../.github/workflows/publish.yml)）ではビルド前に `pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y` を実行し、`REQUIRE_DGS_SKILL=true` で 6 テンプレートへの `dgs` 同梱と `<%%` エスケープを保証する。
 
 ## 生成時フロー（`generateProject`）
 

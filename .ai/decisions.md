@@ -23,7 +23,7 @@
 ## ADR-004: Turborepo によるテンプレート横断タスク実行と `devEngines.packageManager`
 
 - **決定**: [`turbo.json`](../turbo.json) を導入し、`pnpm run templates:verify` 等で 10 個の `@gasbombe/*` パッケージの `generate` / `check` / `test` / `build` を並列実行する。ルート `package.json` には `"devEngines": { "packageManager": { "name": "pnpm", "version": "^12.0.0", "onFail": "ignore" } }` を設定する。
-- **理由**: Turborepo v2.11 は `devEngines.packageManager` または `packageManager` を必須とし、かつ単一メジャーバージョン範囲を要求する。一方 CI（[`.github/workflows/ci.yaml`](../.github/workflows/ci.yaml)）は `pnpm/action-setup` で `11.24.0` を利用しているため、`onFail: "ignore"` で CI とローカル `pnpm 12` の衝突を回避している。
+- **理由**: Turborepo v2.11 は `devEngines.packageManager` または `packageManager` を必須とし、かつ単一メジャーバージョン範囲を要求する。一方 CI（[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)）は `pnpm/action-setup` で `11.24.0` を利用しているため、`onFail: "ignore"` で CI とローカル `pnpm 12` の衝突を回避している。
 
 ## ADR-005: 本体 AI ナレッジ基盤とテンプレート内 `.agents/` の責務分離
 
@@ -43,5 +43,5 @@
 
 ## ADR-008: `dgs` Agent Skill の CD 動的注入とスタンドアロン GAS 標準化
 
-- **決定**: `dgs` スキル本体（`ciderjs` モジュール配下に動的配置される `dgs` ディレクトリおよび `skills-lock.json`）はリポジトリ管理せず、[`.github/workflows/publish.yaml`](../.github/workflows/publish.yaml) で公開ビルド前に `pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y` により動的取得・バンドルする。また、Gasbombe の生成テンプレート（特に `sheet-db`）は `clasp create --type standalone` 経路に合わせ、スタンドアロン GAS + Web アプリ前提に統一する。
+- **決定**: `dgs` スキル本体（`ciderjs` モジュール配下に動的配置される `dgs` ディレクトリおよび `skills-lock.json`）はリポジトリ管理せず、[`.github/workflows/publish.yml`](../.github/workflows/publish.yml) で公開ビルド前に `pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y` により動的取得・バンドルする。また、Gasbombe の生成テンプレート（特に `sheet-db`）は `clasp create --type standalone` 経路に合わせ、スタンドアロン GAS + Web アプリ前提に統一する。
 - **理由**: `dgs` スキル本体の SSoT を上流 `ciderjs/dgs` に一本化しつつ PR 差分肥大化を防ぐため。また、`sheet-db` を含め `Document*` スコープや `getActiveSpreadsheet()` に依存しない堅牢な構成にするため。
