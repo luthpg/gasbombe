@@ -4,10 +4,10 @@ GitHub Actions、Turborepo、`pnpm`、および Windows PowerShell 5.1 環境に
 
 ## CI の `actions/checkout` 浅いクローンによる `check:doc-sync` 失敗
 
-- **NG**: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) の `actions/checkout@v5` をデフォルト（`fetch-depth: 1`）のままにして `git diff origin/<base>...HEAD` を実行する。
+- **NG**: [`.github/workflows/ci.yaml`](../../.github/workflows/ci.yaml) の `actions/checkout@v5` をデフォルト（`fetch-depth: 1`）のままにして `git diff origin/<base>...HEAD` を実行する。
 - **OK**: `actions/checkout@v5` に `with: fetch-depth: 0` を必ず設定し、PR 時は `origin/${BASE_REF}`、`push` 時は `github.event.before`（全ゼロ時は `HEAD~1`）を比較ベースに渡す。`--ci` モードでベース ref が解決できない場合は失敗させて比較範囲欠落を検知する。
 - **理由**: 浅いクローンではマージベースが存在せず `git diff base...HEAD` が失敗し、PR の差分検知が機能しなくなる。
-- **参照**: [`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`../../scripts/knowledge/check-doc-sync.ts`](../../scripts/knowledge/check-doc-sync.ts)
+- **参照**: [`../../.github/workflows/ci.yaml`](../../.github/workflows/ci.yaml), [`../../scripts/knowledge/check-doc-sync.ts`](../../scripts/knowledge/check-doc-sync.ts)
 
 ## Turborepo `devEngines.packageManager` と CI の `pnpm` バージョン両立
 
@@ -18,10 +18,10 @@ GitHub Actions、Turborepo、`pnpm`、および Windows PowerShell 5.1 環境に
 
 ## `actionlint` によるワークフロー式・シェル検証
 
-- **NG**: `.github/workflows/*.yml` の `run:` ブロックへ `${{ github.base_ref }}` などのコンテキスト式を直接展開する（コマンドインジェクション警告 `untrusted` 対象）または未検証のままプッシュする。
+- **NG**: `.github/workflows/*.{yml,yaml}` の `run:` ブロックへ `${{ github.base_ref }}` などのコンテキスト式を直接展開する（コマンドインジェクション警告 `untrusted` 対象）または未検証のままプッシュする。
 - **OK**: ワークフロー変数は `env:` 経由で受け渡し、変更後は GitHub Actions の `reviewdog/action-actionlint` でエラー 0 件を確認する。
 - **理由**: CI には `fail_level: any` で `actionlint` が組み込まれており、軽微なシェル記法・式警告でも即座に CI 失敗となる。
-- **参照**: [`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
+- **参照**: [`../../.github/workflows/ci.yaml`](../../.github/workflows/ci.yaml)
 
 ## Windows PowerShell 5.1 でのコマンド連結と POSIX 構文
 

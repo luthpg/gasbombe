@@ -41,6 +41,6 @@
 
 ## CI での振る舞い
 
-- [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) は `check:doc-sync` を `--ci` モードで実行する。
+- [`.github/workflows/ci.yaml`](../../.github/workflows/ci.yaml) は `check:doc-sync` を `--ci` モードで実行する。
 - `REQUIRED` ルールで同期対象が 1 件も変更されていない場合のみ終了コード `1` で失敗する。
 - `RECOMMENDED` と `CHECK_IF_SPEC_CHANGED` は警告表示のみで CI をブロックしない。

@@ -50,7 +50,7 @@ pnpm run pack:check
 
 `v*` タグのプッシュは即座に npm 公開をトリガーするため、AI エージェントは上記 Step 1〜3 の公開前チェックまでを担当し、**タグの作成とプッシュは必ずメンテナーが手動で実行する**。
 
-1. リリース対象コミットが `main` にマージ済みかつ CI（[`../../../.github/workflows/ci.yml`](../../../.github/workflows/ci.yml)）がすべて成功していることを確認する。
+1. リリース対象コミットが `main` にマージ済みかつ CI（[`../../../.github/workflows/ci.yaml`](../../../.github/workflows/ci.yaml)）がすべて成功していることを確認する。
 2. トピックブランチの HEAD へ誤ってタグを打たないよう、最新の `origin/main` を取得したうえで対象コミット（`origin/main` または確認済み `<commit-sha>`）を明示して [`../../../package.json`](../../../package.json) の `version` と一致する `v<version>` タグを作成・プッシュする:
 
    ```bash
