@@ -41,10 +41,11 @@ catalog:
   vue-tsc: ^3.4.4
   zod: ^4.6.7
 
-ignoredBuiltDependencies:
-  - esbuild
-
 minimumReleaseAgeExclude:
   - '@ciderjs/*'
   - rolldown-plugin-remove-export
   - vite-plugin-google-apps-script
+
+permissions:
+  tsdown:
+    skills: true
