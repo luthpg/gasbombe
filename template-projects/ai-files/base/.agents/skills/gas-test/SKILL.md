@@ -21,11 +21,11 @@ description: <%= isCiderjs ? 'Vitest と @ciderjs/vitest-plugin-gas-mock を使�
 GAS のグローバルオブジェクト（`SpreadsheetApp`, `DriveApp`, `PropertiesService`, `Logger` 等）は、プラグインによって自動的にグローバル注入されています。
 
 ```typescript
-import { describe, it, expect } from 'vitest';
-import { mySheetLogic } from '../src/app';
+import { describe, it, expect } from "vitest";
+import { mySheetLogic } from "../src/app";
 
-describe('mySheetLogic', () => {
-  it('SpreadsheetApp が正常にモックされること', () => {
+describe("mySheetLogic", () => {
+  it("SpreadsheetApp が正常にモックされること", () => {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     expect(ss).toBeDefined();
   });
@@ -37,14 +37,19 @@ describe('mySheetLogic', () => {
 深いメソッドチェーン（例: `SpreadsheetApp.getActiveSpreadsheet().getActiveSheet().getName()`）の戻り値を型安全に設定するには、`mockChain` を使用します。
 
 ```typescript
-import { it, expect } from 'vitest';
-import { mockChain } from '@ciderjs/vitest-plugin-gas-mock';
+import { it, expect } from "vitest";
+import { mockChain } from "@ciderjs/vitest-plugin-gas-mock";
 
-it('シート名を取得するテスト', () => {
-  mockChain('SpreadsheetApp.getActiveSpreadsheet.getActiveSheet.getName', 'TargetSheet');
+it("シート名を取得するテスト", () => {
+  mockChain(
+    "SpreadsheetApp.getActiveSpreadsheet.getActiveSheet.getName",
+    "TargetSheet",
+  );
 
-  const sheetName = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet().getName();
-  expect(sheetName).toBe('TargetSheet');
+  const sheetName = SpreadsheetApp.getActiveSpreadsheet()
+    .getActiveSheet()
+    .getName();
+  expect(sheetName).toBe("TargetSheet");
 });
 ```
 
@@ -53,8 +58,8 @@ it('シート名を取得するテスト', () => {
 引数に応じた戻り値の分岐や `DeepPartial` を返す場合:
 
 ```typescript
-mockChain('SpreadsheetApp.getActiveSpreadsheet.getSheetByName', (sheetName) => {
-  if (sheetName === 'NotFound') return null;
+mockChain("SpreadsheetApp.getActiveSpreadsheet.getSheetByName", (sheetName) => {
+  if (sheetName === "NotFound") return null;
   return {
     getName: () => sheetName,
     getLastRow: () => 10,

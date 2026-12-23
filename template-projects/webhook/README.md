@@ -23,17 +23,17 @@ This template provides a TypeScript Google Apps Script Web App foundation tailor
 
 Configure the following keys in **Project Settings > Script Properties** as needed:
 
-| Key | Required | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `WEBHOOK_SECRET` | No | `""` | Shared token checked against `?token=...` or `payload.token` when set (**leave empty only in local/dev; always set in production**) |
-| `OUTGOING_WEBHOOK_URL` | No | `""` | Outgoing / Incoming Webhook URL used by `postBotMessage` and platform webhook helpers |
-| `OUTGOING_WEBHOOK_FORMAT` | No | `"text"` | Default payload field for `postOutgoingWebhook`: `"text"` (Slack / Google Chat) or `"content"` (Discord) |
-| `LINE_CHANNEL_ACCESS_TOKEN` | No | `""` | Channel Access Token for LINE Reply / Push / Broadcast APIs |
-| `SLACK_BOT_TOKEN` | No | `""` | Bot User OAuth Token (`xoxb-...`) for Slack `chat.postMessage` |
-| `DISCORD_BOT_TOKEN` | No | `""` | Bot Token for Discord Bot REST API channel posting |
-| `ERROR_WEBHOOK_URL` | No | `""` | Optional Incoming Webhook URL for unhandled route error alerts |
-| `ERROR_WEBHOOK_FORMAT` | No | `"text"` | Error webhook payload field: `"text"` (Slack / Google Chat) or `"content"` (Discord) |
-| `LOCK_TIMEOUT_MS` | No | `10000` | ScriptLock acquisition timeout in milliseconds |
+| Key                         | Required | Default  | Description                                                                                                                         |
+| :-------------------------- | :------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------- |
+| `WEBHOOK_SECRET`            | No       | `""`     | Shared token checked against `?token=...` or `payload.token` when set (**leave empty only in local/dev; always set in production**) |
+| `OUTGOING_WEBHOOK_URL`      | No       | `""`     | Outgoing / Incoming Webhook URL used by `postBotMessage` and platform webhook helpers                                               |
+| `OUTGOING_WEBHOOK_FORMAT`   | No       | `"text"` | Default payload field for `postOutgoingWebhook`: `"text"` (Slack / Google Chat) or `"content"` (Discord)                            |
+| `LINE_CHANNEL_ACCESS_TOKEN` | No       | `""`     | Channel Access Token for LINE Reply / Push / Broadcast APIs                                                                         |
+| `SLACK_BOT_TOKEN`           | No       | `""`     | Bot User OAuth Token (`xoxb-...`) for Slack `chat.postMessage`                                                                      |
+| `DISCORD_BOT_TOKEN`         | No       | `""`     | Bot Token for Discord Bot REST API channel posting                                                                                  |
+| `ERROR_WEBHOOK_URL`         | No       | `""`     | Optional Incoming Webhook URL for unhandled route error alerts                                                                      |
+| `ERROR_WEBHOOK_FORMAT`      | No       | `"text"` | Error webhook payload field: `"text"` (Slack / Google Chat) or `"content"` (Discord)                                                |
+| `LOCK_TIMEOUT_MS`           | No       | `10000`  | ScriptLock acquisition timeout in milliseconds                                                                                      |
 
 > **Tip (`curl` testing & 302 redirect)**: GAS Web Apps return `302 Found` to `script.googleusercontent.com`. When testing `doPost` with `curl`, use `curl -L -H "Content-Type: application/json" -d '{"type":"ping"}' "<WEB_APP_URL>"` and **do not** pass `-X POST` (which turns the redirected GET into a POST and fails with HTTP 405).
 
@@ -43,6 +43,14 @@ Configure the following keys in **Project Settings > Script Properties** as need
 2. Run `pnpm exec clasp login` and `gh auth login`. Ensure `.clasp.json` points to the intended Apps Script project and uses `dist` as its `rootDir`.
 3. Run `pnpm run auth repoOwner/repoName` from the project directory to upload `CLASPRC_JSON` and `CLASP_JSON` to GitHub Actions Secrets.
 4. For the initial Web App deployment, run `pnpm run build`, `pnpm run push`, and `pnpm run deploy`, then store the Deployment ID as `GAS_DEPLOYMENT_ID` so future updates keep the same Webhook URL via `pnpm run update`.
+
+## Managing GAS External Libraries with `dgs` (Agent Skill)
+
+This template bundles the **`dgs`** Agent Skill in `.agents/skills/dgs/` for managing external Google Apps Script libraries in `src/appsscript.json` and wiring global TypeScript type definitions (`src/types/dgs/*.d.ts` and `globals.d.ts`) into your local `clasp` project.
+
+- **Bundled type definitions**: Ready-to-use `.d.ts` files for popular GAS libraries (`OAuth2`, `FirestoreApp`, `Cheerio`, `ImgApp`, `BetterLog`, `Parser`, `SlackApp`, `ChatWorkClient`, `SpreadSheetsSQL`, `Day.js`) plus workflow support for generating types for unlisted or private GAS libraries.
+- **Bundler-first guardrail**: For general-purpose JS utilities (e.g., `dayjs`), `dgs` recommends installing via `npm`/`pnpm` so Rolldown can bundle them directly, while using GAS libraries for GAS-native or private libraries.
+- **Prerequisite**: Log in with `@google/clasp` (`pnpm exec clasp login`) before fetching library versions. Ask your AI coding agent (e.g., "Add the OAuth2 GAS library using dgs") or run `node .agents/skills/dgs/scripts/dgs-helper.mjs inspect`.
 
 ## Documentation
 
@@ -73,17 +81,17 @@ Configure the following keys in **Project Settings > Script Properties** as need
 
 必要に応じて **プロジェクトの設定 > スクリプト プロパティ** に以下のキーを設定してください。
 
-| キー | 必須 | 既定値 | 説明 |
-| :--- | :--- | :--- | :--- |
-| `WEBHOOK_SECRET` | いいえ | `""` | 設定時に `?token=...` または `payload.token` と照合する共有トークン（**空のままにするのはローカル／開発時のみとし、本番では必ず設定してください**） |
-| `OUTGOING_WEBHOOK_URL` | いいえ | `""` | `postBotMessage` や各プラットフォームの Webhook ヘルパーが使用する送信先 URL |
-| `OUTGOING_WEBHOOK_FORMAT` | いいえ | `"text"` | `postOutgoingWebhook` の既定ペイロード形式: `"text"`（Slack / Google Chat）または `"content"`（Discord） |
-| `LINE_CHANNEL_ACCESS_TOKEN` | いいえ | `""` | LINE Reply / Push / Broadcast API 用のチャネルアクセストークン |
-| `SLACK_BOT_TOKEN` | いいえ | `""` | Slack `chat.postMessage` 用の Bot User OAuth Token（`xoxb-...`） |
-| `DISCORD_BOT_TOKEN` | いいえ | `""` | Discord Bot REST API によるチャンネル投稿用の Bot Token |
-| `ERROR_WEBHOOK_URL` | いいえ | `""` | ルート内の未捕捉エラーを通知する任意の Incoming Webhook URL |
-| `ERROR_WEBHOOK_FORMAT` | いいえ | `"text"` | エラー通知 Webhook のペイロード形式: `"text"`（Slack / Google Chat）または `"content"`（Discord） |
-| `LOCK_TIMEOUT_MS` | いいえ | `10000` | ScriptLock 取得のタイムアウト時間（ミリ秒） |
+| キー                        | 必須   | 既定値   | 説明                                                                                                                                                |
+| :-------------------------- | :----- | :------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WEBHOOK_SECRET`            | いいえ | `""`     | 設定時に `?token=...` または `payload.token` と照合する共有トークン（**空のままにするのはローカル／開発時のみとし、本番では必ず設定してください**） |
+| `OUTGOING_WEBHOOK_URL`      | いいえ | `""`     | `postBotMessage` や各プラットフォームの Webhook ヘルパーが使用する送信先 URL                                                                        |
+| `OUTGOING_WEBHOOK_FORMAT`   | いいえ | `"text"` | `postOutgoingWebhook` の既定ペイロード形式: `"text"`（Slack / Google Chat）または `"content"`（Discord）                                            |
+| `LINE_CHANNEL_ACCESS_TOKEN` | いいえ | `""`     | LINE Reply / Push / Broadcast API 用のチャネルアクセストークン                                                                                      |
+| `SLACK_BOT_TOKEN`           | いいえ | `""`     | Slack `chat.postMessage` 用の Bot User OAuth Token（`xoxb-...`）                                                                                    |
+| `DISCORD_BOT_TOKEN`         | いいえ | `""`     | Discord Bot REST API によるチャンネル投稿用の Bot Token                                                                                             |
+| `ERROR_WEBHOOK_URL`         | いいえ | `""`     | ルート内の未捕捉エラーを通知する任意の Incoming Webhook URL                                                                                         |
+| `ERROR_WEBHOOK_FORMAT`      | いいえ | `"text"` | エラー通知 Webhook のペイロード形式: `"text"`（Slack / Google Chat）または `"content"`（Discord）                                                   |
+| `LOCK_TIMEOUT_MS`           | いいえ | `10000`  | ScriptLock 取得のタイムアウト時間（ミリ秒）                                                                                                         |
 
 > **ヒント（`curl` による検証と 302 リダイレクト）**: GAS Web アプリは応答時に `script.googleusercontent.com` へ `302 Found` を返します。`curl` で `doPost` を検証する際は `curl -L -H "Content-Type: application/json" -d '{"type":"ping"}' "<WEB_APP_URL>"` のように実行し、**`-X POST` は付けないでください**（リダイレクト先にも `POST` が送られて HTTP 405 で失敗します）。
 
@@ -93,6 +101,14 @@ Configure the following keys in **Project Settings > Script Properties** as need
 2. `pnpm exec clasp login` と `gh auth login` を実行します。`.clasp.json` が対象の Apps Script プロジェクトを指しており、`rootDir` が `dist` になっていることを確認してください。
 3. プロジェクトディレクトリで `pnpm run auth repoOwner/repoName` を実行し、`CLASPRC_JSON` と `CLASP_JSON` を GitHub Actions Secrets へアップロードします。
 4. 初回の Web アプリ公開時は `pnpm run build`、`pnpm run push`、`pnpm run deploy` を順に実行し、発行された Deployment ID を `GAS_DEPLOYMENT_ID` として保存してください。以降は `pnpm run update` を使うことで同じ Webhook URL を維持したまま更新できます。
+
+### GAS 外部ライブラリ管理（`dgs` Agent Skill）
+
+このテンプレートには `.agents/skills/dgs/` に **`dgs`** スキルが同梱されています。`src/appsscript.json` への GAS 外部ライブラリ追加と、TypeScript グローバル型定義（`src/types/dgs/*.d.ts` および `globals.d.ts`）の配置・同期を自動化できます。
+
+- **同梱型定義**: `OAuth2`、`FirestoreApp`、`Cheerio`、`ImgApp`、`BetterLog`、`Parser`、`SlackApp`、`ChatWorkClient`、`SpreadSheetsSQL`、`Day.js` などの `.d.ts` を同梱。未掲載・プライベート GAS ライブラリの型生成手順にも対応しています。
+- **バンドラー優先ガードレール**: 汎用 JS ライブラリ（`dayjs` など）は Rolldown でのバンドル（`pnpm add`）を優先案内し、GAS ネイティブ／プライベートライブラリに GAS ライブラリ機能を使います。
+- **前提**: バージョン一覧取得には `@google/clasp` でのログイン（`pnpm exec clasp login`）が必要です。AI エージェントに「`dgs` で OAuth2 ライブラリを追加して」と依頼するか、`node .agents/skills/dgs/scripts/dgs-helper.mjs inspect` を実行してください。
 
 ### ドキュメント
 

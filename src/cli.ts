@@ -28,7 +28,7 @@ export async function main(): Promise<void> {
     )
     .option(
       "-t, --template [templateType]",
-      'Project template label ("server-ts" | "server-js" | "server-ciderjs" | "webhook" | "automation" | "react" | "react-ciderjs" | "vue" | "vue-ciderjs" | "html-js")',
+      'Project template label ("server-ts" | "server-js" | "server-ciderjs" | "webhook" | "automation" | "sheet-db" | "react" | "react-ciderjs" | "vue" | "vue-ciderjs" | "html-js")',
       "",
     )
     .option(
@@ -159,6 +159,12 @@ export async function main(): Promise<void> {
                 "Scheduled Batch, Gmail & Form Trigger Automation (CiderJS Server-Side)",
             },
             {
+              name: "sheet-db",
+              value: "sheet-db",
+              description:
+                "Spreadsheet DB Ledger with Guided Input, Diff Preview & Audit Logs (React + CiderJS)",
+            },
+            {
               name: "react",
               value: "react",
               description: "TSX-React (Client-Side & Server-Side)",
@@ -191,6 +197,7 @@ export async function main(): Promise<void> {
           "server-ciderjs",
           "webhook",
           "automation",
+          "sheet-db",
           "react",
           "react-ciderjs",
           "vue",

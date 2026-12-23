@@ -13,7 +13,7 @@ GAS で最も一般的なパフォーマンス問題です。API 呼び出しの
 ```typescript
 for (let i = 1; i <= 1000; i++) {
   const value = sheet.getRange(i, 1).getValue(); // 1000回API呼び出し
-  sheet.getRange(i, 2).setValue(value * 2);       // 1000回API呼び出し
+  sheet.getRange(i, 2).setValue(value * 2); // 1000回API呼び出し
 }
 ```
 
@@ -68,9 +68,9 @@ global.SpreadsheetApp = {
 ### ⭕ Good (`vitest-plugin-gas-mock` の `mockChain` を利用)
 
 ```typescript
-import { mockChain } from '@ciderjs/vitest-plugin-gas-mock';
+import { mockChain } from "@ciderjs/vitest-plugin-gas-mock";
 
-mockChain('SpreadsheetApp.getActiveSpreadsheet.getName', 'TestSheet');
+mockChain("SpreadsheetApp.getActiveSpreadsheet.getName", "TestSheet");
 ```
 
 <% } else { -%>
@@ -91,13 +91,13 @@ global.SpreadsheetApp = {
 ### ⭕ Good (`vi.stubGlobal` を利用し、`afterEach` でクリーンアップ)
 
 ```typescript
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 
-describe('SpreadsheetApp を使うテスト', () => {
+describe("SpreadsheetApp を使うテスト", () => {
   beforeEach(() => {
-    vi.stubGlobal('SpreadsheetApp', {
+    vi.stubGlobal("SpreadsheetApp", {
       getActiveSpreadsheet: () => ({
-        getName: () => 'TestSheet',
+        getName: () => "TestSheet",
       }),
     });
   });
@@ -106,8 +106,8 @@ describe('SpreadsheetApp を使うテスト', () => {
     vi.unstubAllGlobals(); // 他テストへのスタブ漏れを防ぐ
   });
 
-  it('シート名を取得できること', () => {
-    expect(SpreadsheetApp.getActiveSpreadsheet().getName()).toBe('TestSheet');
+  it("シート名を取得できること", () => {
+    expect(SpreadsheetApp.getActiveSpreadsheet().getName()).toBe("TestSheet");
   });
 });
 ```
@@ -125,7 +125,7 @@ GAS の Web App や HtmlService において、SPA からのバックエンド�
 ### ❌ Bad
 
 ```typescript
-const res = await fetch('/api/users');
+const res = await fetch("/api/users");
 const data = await res.json();
 ```
 
@@ -134,7 +134,7 @@ const data = await res.json();
 <% if (isCiderjs) { -%>
 
 ```typescript
-import { serverScripts } from '../lib/server';
+import { serverScripts } from "../lib/server";
 
 // parseJson: true 設定済みのため、型付きオブジェクトとして得られます
 const users = await serverScripts.getUsers();

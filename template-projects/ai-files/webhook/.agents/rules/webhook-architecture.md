@@ -24,18 +24,18 @@
 
 ## 1. ディレクトリ構成と責務
 
-| パス | 責務 |
-| :--- | :--- |
-| `src/app.ts` | GAS 公開エントリーポイント（`doGet`, `doPost`, 能動投稿用 `postBotMessage` を名前付きエクスポート） |
-| `src/config/properties.ts` | 型安全な `PropertiesService` スキーマ定義とストア（`APP_PROPERTIES_SCHEMA`, `appProperties`） |
-| `src/lib/http.ts` | JSON 返却・安全ボディ/フォームパース（`parseJsonBody`, `parseFormPayload`）・共通 POST ヘルパー（`postJson`） |
-| `src/lib/messenger.ts` | Bot からの能動投稿・返信クライアント（Google Chat / LINE / Slack / Discord）および同期応答ビルダー |
-| `src/lib/lock.ts` | `LockService` ラッパー（`withScriptLock`, `withLock`：`try/finally` で確実に解放） |
-| `src/lib/cache.ts` | `CacheService` ラッパー（`createCacheStore`, `scriptCache`：TTL クランプ・JSON 保存・`markProcessedOnce` 重複排除） |
-| `src/lib/notifier.ts` | 未捕捉例外時のチャット Webhook 通知フック（`createDefaultErrorNotifier`, `createWebhookErrorNotifier`） |
-| `src/lib/router.ts` | `doGet` / `doPost` の `?action=` / `pathInfo` 分岐、ミドルウェア合成（`createSharedTokenMiddleware`）、エラー捕捉・通知 |
-| `src/handlers/` | ルートごとのビジネスロジック（`health.ts`, `webhook.ts` および追加ハンドラ） |
-| `tests/helpers/` | Spreadsheet / Gmail のインメモリテストフェイク（`fakeSheet.ts`, `fakeGmail.ts`） |
+| パス                       | 責務                                                                                                                    |
+| :------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| `src/app.ts`               | GAS 公開エントリーポイント（`doGet`, `doPost`, 能動投稿用 `postBotMessage` を名前付きエクスポート）                     |
+| `src/config/properties.ts` | 型安全な `PropertiesService` スキーマ定義とストア（`APP_PROPERTIES_SCHEMA`, `appProperties`）                           |
+| `src/lib/http.ts`          | JSON 返却・安全ボディ/フォームパース（`parseJsonBody`, `parseFormPayload`）・共通 POST ヘルパー（`postJson`）           |
+| `src/lib/messenger.ts`     | Bot からの能動投稿・返信クライアント（Google Chat / LINE / Slack / Discord）および同期応答ビルダー                      |
+| `src/lib/lock.ts`          | `LockService` ラッパー（`withScriptLock`, `withLock`：`try/finally` で確実に解放）                                      |
+| `src/lib/cache.ts`         | `CacheService` ラッパー（`createCacheStore`, `scriptCache`：TTL クランプ・JSON 保存・`markProcessedOnce` 重複排除）     |
+| `src/lib/notifier.ts`      | 未捕捉例外時のチャット Webhook 通知フック（`createDefaultErrorNotifier`, `createWebhookErrorNotifier`）                 |
+| `src/lib/router.ts`        | `doGet` / `doPost` の `?action=` / `pathInfo` 分岐、ミドルウェア合成（`createSharedTokenMiddleware`）、エラー捕捉・通知 |
+| `src/handlers/`            | ルートごとのビジネスロジック（`health.ts`, `webhook.ts` および追加ハンドラ）                                            |
+| `tests/helpers/`           | Spreadsheet / Gmail のインメモリテストフェイク（`fakeSheet.ts`, `fakeGmail.ts`）                                        |
 
 ---
 
@@ -87,12 +87,12 @@ Slack（3秒以内）や LINE / Google Chat などの Webhook は応答遅延時
 
 ## 3. プラットフォーム別の実装ポイント（受信・応答・能動投稿）
 
-| プラットフォーム | 受信形式 (`doPost`) | 応答の要点 | 能動投稿 / 返信 (`src/lib/messenger.ts`) | 備考 |
-| :--- | :--- | :--- | :--- | :--- |
-| **Google Chat** | JSON (`type`, `message`, `space` または Workspace Add-on `chat`) | `createGoogleChatReply({ text })` / `cardsV2` を同期返却 | `postToGoogleChat()`（スレッド返信・Cards v2 対応） | `appsscript.json` の `webapp` 設定および Chat API のエンドポイント設定を確認 |
-| **LINE Messaging API** | JSON (`events[]`, `webhookEventId`, `replyToken`) | 即座に `okJson()` を返し、返信は Reply API を呼ぶ | `replyToLine()` / `pushToLine()` / `broadcastToLine()`（1〜5 件制限対応） | `events: []` の空検証リクエストを安全にスキップし、配列全体をループしつつ `webhookEventId` で重複排除。`LINE_CHANNEL_ACCESS_TOKEN` を設定 |
-| **Slack** | JSON (`url_verification`, `event_callback`) / Form (`Slash Commands`, `Interactivity`) | `url_verification` は `{ challenge }` 即返却、フォームは `parseFormPayload()` | `postToSlackWebhook()`（Incoming / `response_url`） / `postToSlackChannel()`（`chat.postMessage`） | `event_id` 重複排除 + `bot_id` 無限ループ防止。Web API は HTTP 200 でも `ok: false` を検証。`SLACK_BOT_TOKEN` を設定 |
-| **Discord** | JSON（前段プロキシ経由 Interactions `type: 1` PING / `type: 2` Command） | `type: 1` は `{ type: 1 }` 即返却、コマンドは `createDiscordInteractionReply()` | `postToDiscordWebhook()`（HTTP 204・`threadId` 対応） / `postToDiscordChannel()`（Bot REST API） | Interactions Endpoint 直接受信は Ed25519 ヘッダー署名検証必須のため前段プロキシ + 共有トークン構成を利用。`DISCORD_BOT_TOKEN` を設定 |
+| プラットフォーム       | 受信形式 (`doPost`)                                                                    | 応答の要点                                                                      | 能動投稿 / 返信 (`src/lib/messenger.ts`)                                                           | 備考                                                                                                                                      |
+| :--------------------- | :------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Google Chat**        | JSON (`type`, `message`, `space` または Workspace Add-on `chat`)                       | `createGoogleChatReply({ text })` / `cardsV2` を同期返却                        | `postToGoogleChat()`（スレッド返信・Cards v2 対応）                                                | `appsscript.json` の `webapp` 設定および Chat API のエンドポイント設定を確認                                                              |
+| **LINE Messaging API** | JSON (`events[]`, `webhookEventId`, `replyToken`)                                      | 即座に `okJson()` を返し、返信は Reply API を呼ぶ                               | `replyToLine()` / `pushToLine()` / `broadcastToLine()`（1〜5 件制限対応）                          | `events: []` の空検証リクエストを安全にスキップし、配列全体をループしつつ `webhookEventId` で重複排除。`LINE_CHANNEL_ACCESS_TOKEN` を設定 |
+| **Slack**              | JSON (`url_verification`, `event_callback`) / Form (`Slash Commands`, `Interactivity`) | `url_verification` は `{ challenge }` 即返却、フォームは `parseFormPayload()`   | `postToSlackWebhook()`（Incoming / `response_url`） / `postToSlackChannel()`（`chat.postMessage`） | `event_id` 重複排除 + `bot_id` 無限ループ防止。Web API は HTTP 200 でも `ok: false` を検証。`SLACK_BOT_TOKEN` を設定                      |
+| **Discord**            | JSON（前段プロキシ経由 Interactions `type: 1` PING / `type: 2` Command）               | `type: 1` は `{ type: 1 }` 即返却、コマンドは `createDiscordInteractionReply()` | `postToDiscordWebhook()`（HTTP 204・`threadId` 対応） / `postToDiscordChannel()`（Bot REST API）   | Interactions Endpoint 直接受信は Ed25519 ヘッダー署名検証必須のため前段プロキシ + 共有トークン構成を利用。`DISCORD_BOT_TOKEN` を設定      |
 
 ---
 

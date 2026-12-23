@@ -6,7 +6,7 @@ description: "@ciderjs/gasbombe の npm 公開前チェック（ビルド・tarb
 # npm Release Workflow (`@ciderjs/gasbombe`)
 
 `@ciderjs/gasbombe` を npm レジストリへ安全に公開するための事前検証・タグ付け手順書。
-自動公開は [`../../../.github/workflows/publish.yaml`](../../../.github/workflows/publish.yaml) が `v*` タグのプッシュ（または `workflow_dispatch`）をトリガーに `npm publish --access public` を実行する。
+自動公開は [`../../../.github/workflows/publish.yml`](../../../.github/workflows/publish.yml) が `v*` タグのプッシュ（または `workflow_dispatch`）をトリガーに `npm publish --access public` を実行する。
 
 ## 1. 公開前チェックリスト
 
@@ -39,9 +39,10 @@ pnpm run pack:check
 
 `pnpm pack --dry-run` の出力一覧を目視し、以下を確認する:
 
-- **必須同梱物**: `dist/index.{mjs,cjs,d.mts,d.cts,d.ts}`, `dist/cli.{mjs,cjs}`, `dist/catalog.json`, `dist/templates/**`, `LICENSE`, `README.md`, `README.ja.md` が含まれていること。
+- **必須同梱物**: `dist/index.{mjs,cjs,d.mts,d.cts}`, `dist/cli.{mjs,cjs,d.mts,d.cts}`, `dist/catalog.json`, `dist/templates/**`, `LICENSE`, `README.md`, `README.ja.md` が含まれていること（CD 公開時は `publish.yml` が `dgs` スキルを動的取得し、`REQUIRE_DGS_SKILL=true` で 6 テンプレートの `SKILL.md.ejs` 同梱を検証する）。
 - **混入禁止物（0 件であること）**:
   - `AGENTS.md`, `.ai/`, `.agents/`, `scripts/`, `tests/`, `template-projects/`, `turbo.json`, `.github/`
+  - `dist/*.map`（`.d.mts.map`, `.d.cts.map`, `.mjs.map` 等のソースマップ・宣言マップ）
   - `dist/templates/*/src/generated/` や `dist/templates/*/types/appsscript/client.ts` のような一時生成物
   - 開発者個人の `.env.local` や `.clasp.json` 認証情報
 

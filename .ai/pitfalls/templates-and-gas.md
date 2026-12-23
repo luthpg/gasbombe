@@ -9,11 +9,11 @@
 - **理由**: `vue-tsc` がまだ TypeScript 7 系に未対応であり、`vue-tsc -b` が失敗する。
 - **参照**: [`../../.agents/skills/update-dependencies/SKILL.md`](../../.agents/skills/update-dependencies/SKILL.md), [`../decisions.md`](../decisions.md)
 
-## `cross-var` での `$VAR` 記法による Windows 非互換
+## `cross-var` / `shell: true` による `core-js@2` 汚染と脆弱性リスク
 
-- **NG**: テンプレートの `package.json` の `update` スクリプトで `cross-var clasp deploy -i $GAS_DEPLOYMENT_ID` のように `$VAR` を使う。
-- **OK**: 全テンプレートの `update` スクリプトは `cross-var clasp deploy -i %GAS_DEPLOYMENT_ID%`（`%VAR%` 記法）で統一する。
-- **理由**: `cross-var` は POSIX / Windows 双方で `%VAR%` を展開する設計であり、Windows 環境では `$GAS_DEPLOYMENT_ID` がリテラル文字列のまま渡されてデプロイ更新が失敗する。
+- **NG**: テンプレートの `package.json` で `cross-var` や `dotenv-cli` を導入する、または `execFileSync(..., { shell: true })` で環境変数をシェル経由に渡す。
+- **OK**: サブスクリプト呼び出しは `node --run` を用い、`update` スクリプトは `template-projects/common/scripts/update-deployment.mjs`（`process.loadEnvFile(".env")`・形式バリデーション・`process.execPath` による `@google/clasp` 直接起動）を使用する。
+- **理由**: `cross-var@1.1.0` は Babel 6 経由で EOL 済みの `core-js@2.6.12` を引き込み pnpm v10+/v12 でビルドスクリプト警告・エラーを起こすため。また `shell: true` はコマンドインジェクションおよび Node `DEP0190` 警告の原因になる。
 - **参照**: [`../invariants.md`](../invariants.md)
 
 ## GAS Web App の HTTP ステータス制約（200 固定）の誤認

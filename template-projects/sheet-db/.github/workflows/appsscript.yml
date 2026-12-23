@@ -1,0 +1,46 @@
+name: Publish to GoogleAppsScript
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Prebuild
+        run: pnpm run check && pnpm run test
+
+      - name: Build package
+        run: pnpm run build
+
+      - name: Restore clasp credentials
+        uses: ciderjs/setup-clasp-auth@v0.4.0
+        with:
+          clasprc_json: ${{ secrets.CLASPRC_JSON }}
+          clasp_json: ${{ secrets.CLASP_JSON }}
+
+      - name: Publish to AppsScript
+        run: pnpm run push

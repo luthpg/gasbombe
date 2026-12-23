@@ -1,0 +1,127 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run npm publish with --dry-run without actually publishing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # Required for npm Trusted Publishing (OIDC) and provenance
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+
+      - name: Verify Node.js and npm versions
+        run: |
+          NPM_VERSION=$(npm -v)
+          echo "Node: $(node -v), npm: v${NPM_VERSION}, pnpm: v$(pnpm -v)"
+          NPM_VERSION="$NPM_VERSION" node -e '
+            const [maj, min] = process.versions.node.split("-")[0].split(".").map(Number);
+            const [nMaj, nMin, nPat] = process.env.NPM_VERSION.split("-")[0].split(".").map(Number);
+            if (maj < 22 || (maj === 22 && min < 14)) {
+              throw new Error("Node.js >= 22.14.0 is required for npm Trusted Publishing (got " + process.versions.node + ")");
+            }
+            if (nMaj < 11 || (nMaj === 11 && (nMin < 5 || (nMin === 5 && nPat < 1)))) {
+              throw new Error("npm >= 11.5.1 is required for npm Trusted Publishing (got " + process.env.NPM_VERSION + ")");
+            }
+          '
+
+      - name: Verify tag matches package.json version
+        if: github.event_name == 'push'
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG_NAME" != "v$PKG_VERSION" ]; then
+            echo "Error: Git tag ($TAG_NAME) does not match package.json version (v$PKG_VERSION)" >&2
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile -w
+
+      - name: Add dgs agent skill
+        working-directory: template-projects/ai-files/ciderjs
+        run: |
+          pnpm dlx skills@1.12.1 add ciderjs/dgs --skill dgs --agent codex --copy -y
+          test -f .agents/skills/dgs/SKILL.md
+
+      - name: Build package
+        env:
+          REQUIRE_DGS_SKILL: "true"
+        run: pnpm run build
+
+      - name: Verify dgs skill bundled in templates
+        run: |
+          for tpl in server-ciderjs react-ciderjs vue-ciderjs sheet-db webhook automation; do
+            test -f "dist/templates/${tpl}/.agents/skills/dgs/SKILL.md.ejs"
+          done
+
+      - name: Publish to npm
+        env:
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          PUBLISH_ARGS=(--provenance --access public --ignore-scripts)
+          if [[ "$PKG_VERSION" == *-* ]]; then
+            PUBLISH_ARGS+=(--tag next)
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            PUBLISH_ARGS+=(--dry-run)
+          fi
+          npm publish "${PUBLISH_ARGS[@]}"
+
+      - name: Sync version and publish create-gasbombe
+        env:
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const root = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const pkgPath = "packages/create-gasbombe/package.json";
+            const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+            pkg.version = root.version;
+            pkg.dependencies["@ciderjs/gasbombe"] = root.version;
+            fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+          '
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          PUBLISH_ARGS=(--provenance --access public --ignore-scripts)
+          if [[ "$PKG_VERSION" == *-* ]]; then
+            PUBLISH_ARGS+=(--tag next)
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            PUBLISH_ARGS+=(--dry-run)
+          fi
+          cd packages/create-gasbombe
+          npm publish "${PUBLISH_ARGS[@]}"

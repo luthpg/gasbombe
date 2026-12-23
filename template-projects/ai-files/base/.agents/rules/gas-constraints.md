@@ -56,8 +56,8 @@ GAS サーバー環境には Node.js のコアモジュールは存在しませ�
 ```typescript
 // Good
 const scriptProperties = PropertiesService.getScriptProperties();
-const apiKey = scriptProperties.getProperty('API_KEY');
+const apiKey = scriptProperties.getProperty("API_KEY");
 if (!apiKey) {
-  throw new Error('API_KEY is not configured in Script Properties.');
+  throw new Error("API_KEY is not configured in Script Properties.");
 }
 ```

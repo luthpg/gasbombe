@@ -118,6 +118,7 @@ const CIDERJS_TEMPLATES: ReadonlySet<TemplateType> = new Set([
   "server-ciderjs",
   "webhook",
   "automation",
+  "sheet-db",
   "react-ciderjs",
   "vue-ciderjs",
 ]);

@@ -24,15 +24,15 @@
 
 ## 1. ディレクトリ構成と責務
 
-| パス | 責務 |
-| :--- | :--- |
-| `src/app.ts` | GAS 公開エントリーポイント（`setupTriggers`, `deleteTriggers`, `requestTriggerReset`, `clearTriggerResetFlag`, `runDailyBatch`, `continueDailyBatch`, `onFormSubmit` 等を名前付きエクスポート） |
-| `src/config/properties.ts` | 型安全な `PropertiesService` スキーマ定義とストア（通知先 URL、リセットフラグ、バッチカーソル等） |
-| `src/lib/trigger.ts` | 重複防止つきトリガー登録・削除（定期・イベント・ワンショット `after`/`at`、`cleanupOneShotTrigger`）およびセルフクリーニング判定 |
-| `src/lib/batch.ts` | 実行時間ガード・ScriptLock 排他・エラー通知フック連携を備えたバッチランナー（`runBatch`, `runSafeJob`） |
-| `src/lib/notifier.ts` | エラー通知フック（`ErrorNotifier`, `createWebhookNotifier`, `createDefaultErrorNotifier`） |
-| `src/jobs/` | 業務ジョブ実装（`dailySummary.ts`, `formSubmit.ts` および追加ジョブ） |
-| `tests/helpers/` | Spreadsheet / Gmail のインメモリテストフェイク（`fakeSheet.ts`, `fakeGmail.ts`） |
+| パス                       | 責務                                                                                                                                                                                            |
+| :------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app.ts`               | GAS 公開エントリーポイント（`setupTriggers`, `deleteTriggers`, `requestTriggerReset`, `clearTriggerResetFlag`, `runDailyBatch`, `continueDailyBatch`, `onFormSubmit` 等を名前付きエクスポート） |
+| `src/config/properties.ts` | 型安全な `PropertiesService` スキーマ定義とストア（通知先 URL、リセットフラグ、バッチカーソル等）                                                                                               |
+| `src/lib/trigger.ts`       | 重複防止つきトリガー登録・削除（定期・イベント・ワンショット `after`/`at`、`cleanupOneShotTrigger`）およびセルフクリーニング判定                                                                |
+| `src/lib/batch.ts`         | 実行時間ガード・ScriptLock 排他・エラー通知フック連携を備えたバッチランナー（`runBatch`, `runSafeJob`）                                                                                         |
+| `src/lib/notifier.ts`      | エラー通知フック（`ErrorNotifier`, `createWebhookNotifier`, `createDefaultErrorNotifier`）                                                                                                      |
+| `src/jobs/`                | 業務ジョブ実装（`dailySummary.ts`, `formSubmit.ts` および追加ジョブ）                                                                                                                           |
+| `tests/helpers/`           | Spreadsheet / Gmail のインメモリテストフェイク（`fakeSheet.ts`, `fakeGmail.ts`）                                                                                                                |
 
 ---
 
@@ -127,10 +127,10 @@ GAS の 1 回の実行上限は **6 分** です。大量の行データや Gmai
 `@ciderjs/vitest-plugin-gas-mock` の `mockChain` で `ScriptApp` のようにデフォルトの `GasRegistry` に含まれないサービスをモックする場合は、第 2 型引数へメソッドの型を明示して型安全に記述してください。
 
 ```typescript
-mockChain<
+mockChain<"ScriptApp.getProjectTriggers", typeof ScriptApp.getProjectTriggers>(
   "ScriptApp.getProjectTriggers",
-  typeof ScriptApp.getProjectTriggers
->("ScriptApp.getProjectTriggers", () => [...registeredTriggers]);
+  () => [...registeredTriggers],
+);
 ```
 
 Spreadsheet や Gmail を扱うジョブのテストでは、手作業でモックを組み立てず同梱のヘルパー（`~/tests/helpers/fakeSheet`, `~/tests/helpers/fakeGmail`）を `mockChain` と組み合わせて使用してください。
@@ -148,8 +148,7 @@ mockChain("SpreadsheetApp.openById", () => fakeSs.spreadsheet);
 const fakeThread = createFakeGmailThread([
   { id: "m1", subject: "Notice", body: "Hello" },
 ]);
-mockChain<"GmailApp.search", typeof GmailApp.search>(
-  "GmailApp.search",
-  () => [fakeThread.thread],
-);
+mockChain<"GmailApp.search", typeof GmailApp.search>("GmailApp.search", () => [
+  fakeThread.thread,
+]);
 ```

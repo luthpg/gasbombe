@@ -55,9 +55,9 @@ HtmlService では、JS / CSS をそれぞれ HTML ファイルとして GAS プ
 
 ```typescript
 // vite.config.ts
-import { defineConfig } from 'vite';
-import { viteSingleFile } from 'vite-plugin-singlefile';
-import { gas } from 'vite-plugin-google-apps-script';
+import { defineConfig } from "vite";
+import { viteSingleFile } from "vite-plugin-singlefile";
+import { gas } from "vite-plugin-google-apps-script";
 
 export default defineConfig({
   plugins: [
@@ -68,7 +68,7 @@ export default defineConfig({
     viteSingleFile(),
   ],
   build: {
-    outDir: 'dist',
+    outDir: "dist",
   },
 });
 ```
@@ -87,11 +87,18 @@ export default defineConfig({
 コールバック地獄を防ぐために Promise ラッパーを作成して呼び出します。ローカル開発環境では `google.script.run` が存在しないため、モック or reject で対応してください。
 
 ```typescript
-export function callGasServer<T>(functionName: string, ...args: unknown[]): Promise<T> {
+export function callGasServer<T>(
+  functionName: string,
+  ...args: unknown[]
+): Promise<T> {
   return new Promise((resolve, reject) => {
-    if (!('google' in window) || !google?.script?.run) {
+    if (!("google" in window) || !google?.script?.run) {
       // ローカル開発環境: 空オブジェクトを返さず、明示的に reject して未対応呼び出しを検知する
-      reject(new Error(`[Local Dev] google.script.run is unavailable. Mock the function: ${functionName}`));
+      reject(
+        new Error(
+          `[Local Dev] google.script.run is unavailable. Mock the function: ${functionName}`,
+        ),
+      );
       return;
     }
 

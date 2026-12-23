@@ -1,11 +1,11 @@
 {
   "name": "@ciderjs/gasbombe",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "A CLI & TypeScript Project Generator for Google Apps Script (React, Vue, CiderJS, AI Agent-Ready)",
   "type": "module",
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
-  "types": "dist/index.d.ts",
+  "types": "dist/index.d.mts",
   "exports": {
     ".": {
       "import": {
@@ -49,6 +49,7 @@
   ],
   "scripts": {
     "dev": "tsx src/cli",
+    "ci": "pnpm run check:ci && pnpm run lint:md && pnpm run tsc && pnpm run test && pnpm run build",
     "tsc": "tsc --noEmit",
     "check": "biome check --write",
     "check:ci": "biome ci",
@@ -59,7 +60,7 @@
     "pack:check": "pnpm pack --dry-run",
     "generate": "tsx scripts/copyTemplates",
     "test": "vitest run --coverage",
-    "build": "pnpm run tsc && unbuild && pnpm run generate",
+    "build": "pnpm run tsc && tsdown && pnpm run generate",
     "templates:build": "turbo run build --filter=\"@gasbombe/*\"",
     "templates:test": "turbo run test --filter=\"@gasbombe/*\"",
     "templates:check": "turbo run check --filter=\"@gasbombe/*\"",
@@ -78,7 +79,8 @@
     ":js": "pnpm -C template-projects/server-js",
     ":ts-c": "pnpm -C template-projects/server-ciderjs",
     ":webhook": "pnpm -C template-projects/webhook",
-    ":automation": "pnpm -C template-projects/automation"
+    ":automation": "pnpm -C template-projects/automation",
+    ":sheet-db": "pnpm -C template-projects/sheet-db"
   },
   "keywords": [
     "googleappsscript",
@@ -107,24 +109,25 @@
     "url": "https://github.com/luthpg/gasbombe/issues"
   },
   "homepage": "https://ciderlabs.link/docs/gasbombe",
+  "packageManager": "pnpm@12.30.1",
   "devDependencies": {
     "@biomejs/biome": "catalog:",
-    "@inquirer/prompts": "^10.0.0",
+    "@inquirer/prompts": "^10.0.2",
     "@types/ejs": "^3.1.5",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "catalog:",
-    "@typescript/typescript6": "^6.0.2",
     "@vitest/coverage-v8": "catalog:",
     "commander": "^15.1.0",
     "consola": "^3.4.2",
     "ejs": "^7.0.2",
-    "glob": "^15.0.5",
-    "js-yaml": "^5.6.0",
-    "markdownlint-cli2": "^0.24.2",
+    "glob": "^15.0.9",
+    "js-yaml": "^5.6.1",
+    "markdownlint-cli2": "^0.25.0",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.11",
     "tsx": "^4.23.16",
-    "turbo": "^2.11.16",
+    "turbo": "^2.11.17",
     "typescript": "catalog:",
-    "unbuild": "^3.6.1",
     "vite": "catalog:",
     "vitest": "catalog:"
   },

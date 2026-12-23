@@ -26,6 +26,7 @@ export type TemplateType =
   | "automation"
   | "react"
   | "react-ciderjs"
+  | "sheet-db"
   | "vue"
   | "vue-ciderjs"
   | "html-js";
@@ -44,39 +45,39 @@ export interface ProjectOptions {
 
 ## 3. 公開関数・定数（[`src/index.ts`](../src/index.ts)）
 
-| シンボル | シグネチャ | 契約・副作用 |
-| :--- | :--- | :--- |
-| `generateProject` | `(options: ProjectOptions) => Promise<void>` | `dist/templates/common` + `dist/templates/<templateType>` を EJS 展開し、`.clasp.json` 設定・依存インストール・Git 初期化（既定 `git = true` 時は `git init` に加えて `git add -A` と初回 `git commit` を実行。`projectName: "."` では既存ファイルも対象になり得るため不要時は `git: false` を指定）を行う。既存ディレクトリ衝突時は `process.exit(1)`、`"."` 確認キャンセル時は `process.exit(0)` |
-| `DEFAULT_CLASP_CONFIG` | `{ $schema, scriptId, rootDir: "dist" }` | `.clasp.json` フォールバック用の既定 JSON テンプレート |
-| `fallbackClaspJson` | `(outputDir: string, existingClaspJson: Record<string, unknown> \| null) => Promise<void>` | `clasp` 連携失敗時に既存 `.clasp.json` を尊重しつつ `DEFAULT_CLASP_CONFIG` で補完書き出し |
-| `runCommand` | `(command: string, args: string[], cwd: string, capture?: boolean) => Promise<string>` | 子プロセスを実行。Windows では `shell: true`、終了コード非 0 で `Error` を reject |
-| `isWindows` | `() => boolean` | `process.platform === "win32"` を返す |
+| シンボル               | シグネチャ                                                                                 | 契約・副作用                                                                                                                                                                                                                                                                                                                                                                                       |
+| :--------------------- | :----------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `generateProject`      | `(options: ProjectOptions) => Promise<void>`                                               | `dist/templates/common` + `dist/templates/<templateType>` を EJS 展開し、`.clasp.json` 設定・依存インストール・Git 初期化（既定 `git = true` 時は `git init` に加えて `git add -A` と初回 `git commit` を実行。`projectName: "."` では既存ファイルも対象になり得るため不要時は `git: false` を指定）を行う。既存ディレクトリ衝突時は `process.exit(1)`、`"."` 確認キャンセル時は `process.exit(0)` |
+| `DEFAULT_CLASP_CONFIG` | `{ $schema, scriptId, rootDir: "dist" }`                                                   | `.clasp.json` フォールバック用の既定 JSON テンプレート                                                                                                                                                                                                                                                                                                                                             |
+| `fallbackClaspJson`    | `(outputDir: string, existingClaspJson: Record<string, unknown> \| null) => Promise<void>` | `clasp` 連携失敗時に既存 `.clasp.json` を尊重しつつ `DEFAULT_CLASP_CONFIG` で補完書き出し                                                                                                                                                                                                                                                                                                          |
+| `runCommand`           | `(command: string, args: string[], cwd: string, capture?: boolean) => Promise<string>`     | 子プロセスを実行。Windows では `shell: true`、終了コード非 0 で `Error` を reject                                                                                                                                                                                                                                                                                                                  |
+| `isWindows`            | `() => boolean`                                                                            | `process.platform === "win32"` を返す                                                                                                                                                                                                                                                                                                                                                              |
 
 ## 4. EJS テンプレート変数契約（`generateProject` 内部 → テンプレート）
 
 テンプレート（`template-projects/**` および `template-projects/ai-files/**`）が依存する変数。名称変更・削除は破壊的変更となる。
 
-| 変数 | 型 | 算出元 |
-| :--- | :--- | :--- |
-| `projectName` | `string` | `path.basename(outputDir)` を npm パッケージ名互換へ正規化した値（例: `apps/my-bot` → `my-bot`、`.` → カレントフォルダ名） |
-| `templateType` | `TemplateType` | `options.templateType` |
-| `packageManager` | `PackageManager` | `options.packageManager` |
-| `biomeVersion` | `string` | `dist/catalog.json["@biomejs/biome"]` から `^` を除去（フォールバック `"2.0.0"`） |
-| `isServerOnly` | `boolean` | `server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation` |
-| `isCiderjs` | `boolean` | `server-ciderjs`, `webhook`, `automation`, `react-ciderjs`, `vue-ciderjs` |
+| 変数             | 型               | 算出元                                                                                                                     |
+| :--------------- | :--------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| `projectName`    | `string`         | `path.basename(outputDir)` を npm パッケージ名互換へ正規化した値（例: `apps/my-bot` → `my-bot`、`.` → カレントフォルダ名） |
+| `templateType`   | `TemplateType`   | `options.templateType`                                                                                                     |
+| `packageManager` | `PackageManager` | `options.packageManager`                                                                                                   |
+| `biomeVersion`   | `string`         | `dist/catalog.json["@biomejs/biome"]` から `^` を除去（フォールバック `"2.0.0"`）                                          |
+| `isServerOnly`   | `boolean`        | `server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation`                                                        |
+| `isCiderjs`      | `boolean`        | `server-ciderjs`, `webhook`, `automation`, `react-ciderjs`, `sheet-db`, `vue-ciderjs`                                      |
 
 ## 5. CLI オプション契約（[`src/cli.ts`](../src/cli.ts)）
 
-| オプション | 引数 / 既定値 | 挙動 |
-| :--- | :--- | :--- |
-| `-v, --version` | — | `package.json` の `version` を表示 |
-| `-n, --name [projectName]` | `""` | `"."`、単一フォルダ名、または下位相対パス（例: `apps/my-app`）。`..`・絶対パスは不可。未指定時は対話入力 |
-| `-p, --pkg [packageManager]` | `""` | `npm \| pnpm \| yarn`。`--skipInstall` かつ `clasp` が `create`/`list` 以外なら対話省略し `"npm"` 扱い |
-| `-t, --template [templateType]` | `""` | 10 種の `TemplateType`。不正値は `Error("Invalid project template")` |
-| `-c, --clasp [claspSetupCommand]` | `""` | `create \| list \| input \| skip`。`input` 時は追加で Script ID を対話入力 |
-| `--skipInstall` | `false` | `generateProject` の `install` を `false` にする |
-| `-g, --git [boolean]` | `undefined` | `true`/`"true"` で初期化、`false`/`"false"` でスキップ、未指定かつ `--skipGit` なしなら対話確認（既定 `true`） |
-| `--skipGit` | `false` | Git 初期化をスキップ（`--git` より優先） |
+| オプション                        | 引数 / 既定値 | 挙動                                                                                                           |
+| :-------------------------------- | :------------ | :------------------------------------------------------------------------------------------------------------- |
+| `-v, --version`                   | —             | `package.json` の `version` を表示                                                                             |
+| `-n, --name [projectName]`        | `""`          | `"."`、単一フォルダ名、または下位相対パス（例: `apps/my-app`）。`..`・絶対パスは不可。未指定時は対話入力       |
+| `-p, --pkg [packageManager]`      | `""`          | `npm \| pnpm \| yarn`。`--skipInstall` かつ `clasp` が `create`/`list` 以外なら対話省略し `"npm"` 扱い         |
+| `-t, --template [templateType]`   | `""`          | 11 種の `TemplateType`。不正値は `Error("Invalid project template")`                                           |
+| `-c, --clasp [claspSetupCommand]` | `""`          | `create \| list \| input \| skip`。`input` 時は追加で Script ID を対話入力                                     |
+| `--skipInstall`                   | `false`       | `generateProject` の `install` を `false` にする                                                               |
+| `-g, --git [boolean]`             | `undefined`   | `true`/`"true"` で初期化、`false`/`"false"` でスキップ、未指定かつ `--skipGit` なしなら対話確認（既定 `true`） |
+| `--skipGit`                       | `false`       | Git 初期化をスキップ（`--git` より優先）                                                                       |
 
 - ユーザーがプロンプトを `Ctrl+C`（`SIGINT`）で中断した場合は `process.exit(0)` で正常終了する。
 

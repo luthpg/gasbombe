@@ -26,7 +26,7 @@ const ROOT_EXACT_FILES = new Set([
   "README.ja.md",
   "package.json",
   "tsconfig.json",
-  "build.config.ts",
+  "tsdown.config.ts",
   "vitest.config.ts",
   "biome.json",
   "turbo.json",

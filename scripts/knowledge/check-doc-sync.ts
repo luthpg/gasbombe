@@ -41,10 +41,10 @@ const RULES: DocSyncRule[] = [
   {
     id: "build-and-workspace-config",
     severity: "REQUIRED",
-    description: "TypeScript, unbuild, Turborepo, or workspace catalog config",
+    description: "TypeScript, tsdown, Turborepo, or workspace catalog config",
     match: (f) =>
       f === "tsconfig.json" ||
-      f === "build.config.ts" ||
+      f === "tsdown.config.ts" ||
       f === "turbo.json" ||
       f === "pnpm-workspace.yaml",
     docs: [".ai/invariants.md", ".ai/pitfalls/packaging-and-types.md"],

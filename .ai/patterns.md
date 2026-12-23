@@ -7,7 +7,7 @@
 [`src/index.ts`](../src/index.ts) では、テンプレート種別ごとの性質を `if` 文字列分岐ではなく `ReadonlySet<TemplateType>` に集約している。
 
 - `SERVER_ONLY_TEMPLATES`: `server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation`
-- `CIDERJS_TEMPLATES`: `server-ciderjs`, `webhook`, `automation`, `react-ciderjs`, `vue-ciderjs`
+- `CIDERJS_TEMPLATES`: `server-ciderjs`, `webhook`, `automation`, `react-ciderjs`, `sheet-db`, `vue-ciderjs`
 
 新しいテンプレートを追加するときは、EJS 側でテンプレート名をハードコードする前に `isServerOnly` / `isCiderjs` で表現できないか検討する。固有分岐が必要な場合のみ `templateType === "..."` を用いる。
 
@@ -21,17 +21,19 @@
 
 ユーザー生成物向け `.agents/` 資産は `template-projects/ai-files/` にモジュール分割されており、[`scripts/copyTemplates.ts`](../scripts/copyTemplates.ts) の `TEMPLATE_AI_MAPPING` で合成する。
 
-| 対象テンプレート | マージするモジュール |
-| :--- | :--- |
-| `common` | `base`（全テンプレート共通の `.agents/AGENTS.md`, 共通 rules/skills, 各エージェント入口ファイル） |
-| `server-ts`, `server-js` | `server` |
-| `server-ciderjs` | `server`, `ciderjs` |
-| `webhook` | `server`, `webhook` |
-| `automation` | `server`, `automation` |
-| `react`, `vue`, `html-js` | `spa` |
-| `react-ciderjs`, `vue-ciderjs` | `spa`, `ciderjs` |
+| 対象テンプレート               | マージするモジュール                                                                              |
+| :----------------------------- | :------------------------------------------------------------------------------------------------ |
+| `common`                       | `base`（全テンプレート共通の `.agents/AGENTS.md`, 共通 rules/skills, 各エージェント入口ファイル） |
+| `server-ts`, `server-js`       | `server`                                                                                          |
+| `server-ciderjs`               | `server`, `ciderjs`                                                                               |
+| `webhook`                      | `server`, `webhook`, `dgs`                                                                        |
+| `automation`                   | `server`, `automation`, `dgs`                                                                     |
+| `react`, `vue`, `html-js`      | `spa`                                                                                             |
+| `react-ciderjs`, `vue-ciderjs` | `spa`, `ciderjs`                                                                                  |
+| `sheet-db`                     | `spa`, `ciderjs`, `sheet-db`                                                                      |
 
 - `copyAiFilesRecursively` はすでに `.ejs` で終わるファイルには二重付与しない。
+- `dgs` スキル配下は `.github/workflows/publish.yml` でビルド前に動的取得し、`copyTemplates.ts` が `<%` → `<%%` へエスケープしてコピーする（`REQUIRE_DGS_SKILL=true` 時は不在なら即エラー）。
 - `template-projects/ai-files/` 内の Markdown には EJS タグ（`<% if (...) { %>`）が含まれるため、[`tests/templates.spec.ts`](../tests/templates.spec.ts) のように EJS レンダリング後の出力も検証する。
 
 ## 4. `catalog:` バージョン展開パターン
@@ -48,4 +50,4 @@
 
 - 本体の [`runCommand`](../src/index.ts) は Windows のみ `shell: true` を付与する（`npm`/`pnpm`/`npx` が `.cmd` ラッパーのため）。
 - 検証スクリプト（`scripts/knowledge/*.ts`）では引数にユーザー入力や空白パスが入り得るため、シェルを介さず `execFileSync("git", [...args])` を使用する。
-- テンプレート内スクリプトで環境変数を参照する場合は `dotenv -e .env -- cross-var ... %VAR%` 形式に統一する。
+- テンプレート内スクリプトでサブスクリプトを呼ぶ場合は `node --run` を使用し、`.env` の環境変数をコマンドへ渡す処理は `template-projects/common/scripts/update-deployment.mjs` のように `process.loadEnvFile()` + 入力検証 + `execFileSync(process.execPath, ...)` でシェルを介さず実行する。

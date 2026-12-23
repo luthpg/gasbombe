@@ -1,10 +1,12 @@
 import { exec } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import ejs from "ejs";
 import { createServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { escapeEjsTags, mergeAiFiles } from "../scripts/copyTemplates";
 
 const execAsync = promisify(exec);
 
@@ -20,6 +22,7 @@ const TEMPLATES = [
   "server-ciderjs",
   "webhook",
   "automation",
+  "sheet-db",
 ] as const;
 
 type TemplateName = (typeof TEMPLATES)[number];
@@ -29,6 +32,7 @@ const FRONTEND_TEMPLATES: ReadonlySet<TemplateName> = new Set([
   "html-js",
   "react",
   "react-ciderjs",
+  "sheet-db",
   "vue",
   "vue-ciderjs",
 ]);
@@ -43,6 +47,7 @@ const TYPECHECK_COMMANDS: Partial<Record<TemplateName, string>> = {
   "server-ciderjs": "pnpm -C template-projects/server-ciderjs exec tsc",
   webhook: "pnpm -C template-projects/webhook exec tsc",
   automation: "pnpm -C template-projects/automation exec tsc",
+  "sheet-db": "pnpm -C template-projects/sheet-db exec tsc -b",
 };
 
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -64,7 +69,11 @@ async function cleanupDist(templateName: string): Promise<void> {
 
 async function cleanupTemplateArtifacts(templateName: string): Promise<void> {
   await cleanupDist(templateName);
-  if (templateName === "react-ciderjs" || templateName === "vue-ciderjs") {
+  if (
+    templateName === "react-ciderjs" ||
+    templateName === "vue-ciderjs" ||
+    templateName === "sheet-db"
+  ) {
     const generatedDir = path.resolve(
       TEMPLATES_DIR,
       templateName,
@@ -317,6 +326,156 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
         "(skills/gas-add-automation-job/SKILL.md)",
       );
       expect(renderedGuide).toContain("@ciderjs/clasp-auth");
+    });
+
+    it("sheet-db テンプレートに固有ルール・スキルが配置され EJS が正常に展開されること", async () => {
+      const sheetDbRule = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "sheet-db",
+          ".agents",
+          "rules",
+          "sheet-db-architecture.md.ejs",
+        ),
+        "utf-8",
+      );
+      const addColSkill = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "sheet-db",
+          ".agents",
+          "skills",
+          "sheet-db-add-column",
+          "SKILL.md.ejs",
+        ),
+        "utf-8",
+      );
+      const addMasterSkill = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "sheet-db",
+          ".agents",
+          "skills",
+          "sheet-db-add-master",
+          "SKILL.md.ejs",
+        ),
+        "utf-8",
+      );
+      const addRuleSkill = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "sheet-db",
+          ".agents",
+          "skills",
+          "sheet-db-add-rule",
+          "SKILL.md.ejs",
+        ),
+        "utf-8",
+      );
+      const addAuthSkill = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "sheet-db",
+          ".agents",
+          "skills",
+          "sheet-db-add-auth",
+          "SKILL.md.ejs",
+        ),
+        "utf-8",
+      );
+      const agentsGuide = await fs.readFile(
+        path.resolve(distTemplatesDir, "common", ".agents", "AGENTS.md.ejs"),
+        "utf-8",
+      );
+
+      const ejsData = {
+        projectName: "my-sheet-db",
+        templateType: "sheet-db",
+        packageManager: "pnpm",
+        biomeVersion: "2.6.11",
+        isServerOnly: false,
+        isCiderjs: true,
+      };
+
+      expect(ejs.render(sheetDbRule, ejsData)).toContain("スタンドアロン GAS");
+      expect(ejs.render(addColSkill, ejsData)).toContain("parseAssetRow");
+      expect(ejs.render(addMasterSkill, ejsData)).toContain(
+        "syncDataValidationsUnlocked",
+      );
+      expect(ejs.render(addRuleSkill, ejsData)).toContain("validateOperations");
+      const renderedAuthSkill = ejs.render(addAuthSkill, ejsData);
+      expect(renderedAuthSkill).toContain("GroupsApp.getGroupByEmail");
+      expect(renderedAuthSkill).toContain("oauthScopes");
+      const renderedGuide = ejs.render(agentsGuide, ejsData);
+      expect(renderedGuide).toContain("(rules/sheet-db-architecture.md)");
+      expect(renderedGuide).toContain("(skills/sheet-db-add-auth/SKILL.md)");
+      expect(renderedGuide).toContain("スタンドアロン GAS");
+    });
+
+    it("mergeAiFiles が dgs スキルの <% を <%% へエスケープして 6 テンプレートへ展開し、REQUIRE_DGS_SKILL 時に欠落を検知すること", async () => {
+      const tmpRoot = await fs.mkdtemp(
+        path.join(os.tmpdir(), "gasbombe-dgs-test-"),
+      );
+      try {
+        const srcDir = path.join(tmpRoot, "template-projects");
+        const outDir = path.join(tmpRoot, "dist-templates");
+
+        // dgs 欠落時、requireDgsSkill: true なら即エラー
+        const emptyAiDir = path.join(srcDir, "ai-files", "ciderjs");
+        await fs.mkdir(emptyAiDir, { recursive: true });
+        await expect(
+          mergeAiFiles({
+            srcDir,
+            distTemplatesDir: outDir,
+            requireDgsSkill: true,
+          }),
+        ).rejects.toThrow(/REQUIRE_DGS_SKILL=true/);
+
+        // dgs フィクスチャを配置（EJS タグ含む）
+        const dgsDir = path.join(emptyAiDir, ".agents", "skills", "dgs");
+        await fs.mkdir(dgsDir, { recursive: true });
+        await fs.writeFile(
+          path.join(dgsDir, "SKILL.md"),
+          "Example: <%= rawTemplate %>",
+          "utf-8",
+        );
+        await fs.writeFile(
+          path.join(emptyAiDir, "skills-lock.json"),
+          '{"version":2}',
+          "utf-8",
+        );
+
+        await mergeAiFiles({
+          srcDir,
+          distTemplatesDir: outDir,
+          requireDgsSkill: true,
+        });
+
+        for (const tpl of [
+          "server-ciderjs",
+          "react-ciderjs",
+          "vue-ciderjs",
+          "sheet-db",
+          "webhook",
+          "automation",
+        ]) {
+          const content = await fs.readFile(
+            path.join(
+              outDir,
+              tpl,
+              ".agents",
+              "skills",
+              "dgs",
+              "SKILL.md.ejs",
+            ),
+            "utf-8",
+          );
+          expect(content).toBe(escapeEjsTags("Example: <%= rawTemplate %>"));
+          expect(ejs.render(content, {})).toBe("Example: <%= rawTemplate %>");
+        }
+      } finally {
+        await fs.rm(tmpRoot, { recursive: true, force: true });
+      }
     });
   });
 });

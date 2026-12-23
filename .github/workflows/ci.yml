@@ -2,53 +2,63 @@ name: CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches:
+      - main
   pull_request:
-  workflow_dispatch: {}
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  check-and-test:
+  ci:
+    name: CI (Node.js ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [24, 26]
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.24.0
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6.1.1
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v7.2.0
         with:
-          node-version: '24'
-          cache: 'pnpm'
+          node-version: ${{ matrix.node-version }}
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Run actionlint (Workflow Lint)
+        if: matrix.node-version == 24
         uses: reviewdog/action-actionlint@v1.77.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           fail_level: any
 
-      - name: Lint & Format Check (Biome)
-        run: pnpm run check:ci
+      - name: Run CI checks
+        run: pnpm run ci
 
-      - name: Lint & Format Check (Markdownlint)
-        run: pnpm run lint:md
-
-      - name: Knowledge Ref Check
+      - name: Check knowledge references
+        if: matrix.node-version == 24
         run: pnpm run check:knowledge
 
-      - name: Doc-Sync Check
+      - name: Check doc-sync
+        if: matrix.node-version == 24
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
@@ -62,11 +72,28 @@ jobs:
             pnpm run check:doc-sync -- --base "HEAD~1" --ci
           fi
 
-      - name: Type Check
-        run: pnpm run tsc
-
-      - name: Build
-        run: pnpm run build
-
-      - name: Run Tests (Vitest)
-        run: pnpm run test
+      - name: Verify npm tarball hygiene
+        if: matrix.node-version == 24
+        run: |
+          PACK_JSON="$(npm pack --dry-run --json --ignore-scripts)"
+          node -e '
+            const data = JSON.parse(process.argv[1]);
+            const files = data[0].files.map((f) => f.path);
+            const forbidden = files.filter((p) =>
+              p === "AGENTS.md" ||
+              p.startsWith(".ai/") ||
+              p.startsWith(".agents/") ||
+              p.startsWith(".agent/") ||
+              p.startsWith(".docs/") ||
+              p.startsWith(".local/") ||
+              p.startsWith("scripts/") ||
+              p.startsWith("tests/") ||
+              p.startsWith("src/") ||
+              p.startsWith("template-projects/")
+            );
+            if (forbidden.length > 0) {
+              console.error("Forbidden files found in npm tarball:", forbidden);
+              process.exit(1);
+            }
+            console.log("Tarball clean (" + files.length + " files).");
+          ' "$PACK_JSON"

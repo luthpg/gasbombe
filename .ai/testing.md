@@ -6,14 +6,14 @@
 
 ルート Vitest は `template-projects/` を `exclude` し、`tests/` 配下の 2 スイートを実行する（カバレッジ計測対象は `src/**/*.ts`）。
 
-| ファイル | 検証内容 | 実行コスト・特徴 |
-| :--- | :--- | :--- |
-| [`tests/index.spec.ts`](../tests/index.spec.ts) | `generateProject`, `fallbackClaspJson`, `runCommand`, `isWindows`, CLI 引数/対話モックの単体テスト | 高速（数秒）。モック中心で外部ネットワーク不要 |
-| [`tests/templates.spec.ts`](../tests/templates.spec.ts) | 全 10 テンプレートの設定構文・Biome・ビルド・`tsc`/`vue-tsc`・Vite 起動・Vitest 単体テスト・`.agents/` 生成物検証 | 重量級（timeout 120s）。実テンプレートに対してサブプロセスを実行し、前後で `dist` / `src/generated` / `types/appsscript/client.ts` をクリーンアップする |
+| ファイル                                                | 検証内容                                                                                                          | 実行コスト・特徴                                                                                                                                        |
+| :------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`tests/index.spec.ts`](../tests/index.spec.ts)         | `generateProject`, `fallbackClaspJson`, `runCommand`, `isWindows`, CLI 引数/対話モックの単体テスト                | 高速（数秒）。モック中心で外部ネットワーク不要                                                                                                          |
+| [`tests/templates.spec.ts`](../tests/templates.spec.ts) | 全 11 テンプレートの設定構文・Biome・ビルド・`tsc`/`vue-tsc`・Vite 起動・Vitest 単体テスト・`.agents/` 生成物検証 | 重量級（timeout 120s）。実テンプレートに対してサブプロセスを実行し、前後で `dist` / `src/generated` / `types/appsscript/client.ts` をクリーンアップする |
 
 ## テンプレート横断検証（Turborepo）
 
-全 10 テンプレート（`@gasbombe/*`）自体のビルド・リント・型・単体テストを並列検証する場合は Turborepo スクリプトを使う。
+全 11 テンプレート（`@gasbombe/*`）自体のビルド・リント・型・単体テストを並列検証する場合は Turborepo スクリプトを使う。
 
 ```bash
 pnpm run templates:verify    # generate -> check -> test -> build を全テンプレートで実行

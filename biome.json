@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "vcs": {
     "enabled": false,
     "clientKind": "git",
@@ -14,15 +14,24 @@
       "template-projects/**/*.tsx",
       "template-projects/**/*.vue",
       "template-projects/**/*.js",
+      "template-projects/**/*.mjs",
       "template-projects/**/*.jsx",
       "template-projects/**/*.json",
+      "template-projects/**/*.md",
       "./*.ts",
       "./*.json",
+      ".agents/**/*.md",
+      ".ai/**/*.md",
+      ".docs/**/*.md",
+      ".github/**/*.md",
+      ".github/**/*.yml",
       "!**/coverage/**/*",
       "!**/dist/**/*",
       "!**/.turbo/**/*",
       "!**/src/generated/**/*",
-      "!**/types/appsscript/client.ts"
+      "!**/types/appsscript/client.ts",
+      "!.agents/skills/tsdown",
+      "!.agents/skills/pnpm-*"
     ]
   },
   "formatter": {
@@ -47,6 +56,11 @@
       "source": {
         "organizeImports": "on"
       }
+    }
+  },
+  "markdown": {
+    "parser": {
+      "frontmatter": true
     }
   },
   "overrides": [
@@ -77,6 +91,16 @@
         "rules": {
           "complexity": {
             "noBannedTypes": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["template-projects/**/*.mjs"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noUndeclaredEnvVars": "off"
           }
         }
       }

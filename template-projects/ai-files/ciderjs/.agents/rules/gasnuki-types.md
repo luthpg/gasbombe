@@ -39,7 +39,7 @@ export type JsonString<T> = string & { [__brand]: T };
 オブジェクトをクライアントへ返す際は、必ず `@ciderjs/gasnuki` の `serialize` 関数を使用してください。
 
 ```typescript
-import { serialize, type JsonString } from '@ciderjs/gasnuki/json';
+import { serialize, type JsonString } from "@ciderjs/gasnuki/json";
 
 export interface UserProfile {
   id: string;
@@ -50,7 +50,7 @@ export interface UserProfile {
 export function getUserProfile(userId: string): JsonString<UserProfile> {
   const profile: UserProfile = {
     id: userId,
-    name: 'Alice',
+    name: "Alice",
     createdAt: new Date(),
   };
 
@@ -66,8 +66,8 @@ export function getUserProfile(userId: string): JsonString<UserProfile> {
 クライアント側では、`getPromisedServerScripts` に `{ parseJson: true }` を渡します。
 
 ```typescript
-import { getPromisedServerScripts } from '@ciderjs/gasnuki/promise';
-import type { ServerScripts } from '~/types/appsscript/client';
+import { getPromisedServerScripts } from "@ciderjs/gasnuki/promise";
+import type { ServerScripts } from "~/types/appsscript/client";
 
 export const serverScripts = getPromisedServerScripts<ServerScripts>({
   parseJson: true, // ★ これにより UnwrapJson<T> が適用される
@@ -77,7 +77,7 @@ export const serverScripts = getPromisedServerScripts<ServerScripts>({
 ### コンポーネントからの呼び出し
 
 ```typescript
-const profile = await serverScripts.getUserProfile('123');
+const profile = await serverScripts.getUserProfile("123");
 
 // profile の型は any ではなく完全な UserProfile として推論されます！
 console.log(profile.name); // string

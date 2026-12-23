@@ -59,10 +59,18 @@ jobs:
 To update an existing deployment, replace the `pnpm run deploy` step with the following step and add a repository Actions Secret named `GAS_DEPLOYMENT_ID` containing the existing deployment ID. The `update` script updates that deployment; `deploy` creates a new one on each run.
 
 ```yaml
-      - run: pnpm run update
-        env:
-          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+- run: pnpm run update
+  env:
+    GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
 ```
+
+## Managing GAS External Libraries with `dgs` (Agent Skill)
+
+This template bundles the **`dgs`** Agent Skill in `.agents/skills/dgs/` for managing external Google Apps Script libraries in `src/appsscript.json` and wiring global TypeScript type definitions (`src/types/dgs/*.d.ts` and `src/types/dgs/globals.d.ts`) into your local `clasp` project.
+
+- **Bundled type definitions**: Ready-to-use `.d.ts` files for popular GAS libraries (`OAuth2`, `FirestoreApp`, `Cheerio`, `ImgApp`, `BetterLog`, `Parser`, `SlackApp`, `ChatWorkClient`, `SpreadSheetsSQL`, `Day.js`) plus workflow support for generating types for unlisted or private GAS libraries.
+- **Bundler-first guardrail**: For general-purpose JS utilities (e.g., `dayjs`), `dgs` recommends installing via `npm`/`pnpm` so Rolldown can bundle them directly, while using GAS libraries for GAS-native or private libraries.
+- **Prerequisite**: Log in with `@google/clasp` (`pnpm exec clasp login`) before fetching library versions. Ask your AI coding agent (e.g., "Add the OAuth2 GAS library using dgs") or run `node .agents/skills/dgs/scripts/dgs-helper.mjs inspect`.
 
 ## Documentation
 
