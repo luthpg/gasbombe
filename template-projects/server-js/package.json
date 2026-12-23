@@ -10,7 +10,7 @@
     "test": "vitest run --coverage",
     "push": "clasp push",
     "deploy": "clasp create-deployment",
-    "update": "dotenv cross-var \"clasp update-deployment %GAS_DEPLOYMENT_ID%\""
+    "update": "node scripts/update-deployment.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
@@ -19,8 +19,6 @@
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "cpy-cli": "catalog:",
-    "cross-var": "catalog:",
-    "dotenv-cli": "catalog:",
     "rolldown": "catalog:",
     "rolldown-plugin-remove-export": "catalog:",
     "vitest": "catalog:"
