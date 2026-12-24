@@ -8,9 +8,15 @@
     "check": "biome check --write",
     "build": "tsc && rolldown -c && cpy src/*.json dist/",
     "test": "vitest run --coverage",
-    "push": "clasp push",
-    "deploy": "clasp create-deployment",
-    "update": "node scripts/update-deployment.mjs"
+    "push": "node --run push:dev",
+    "push:dev": "clasp -P .clasp-dev.json push",
+    "push:prod": "clasp -P .clasp-prod.json push",
+    "deploy": "node --run deploy:dev",
+    "deploy:dev": "clasp -P .clasp-dev.json create-deployment",
+    "deploy:prod": "clasp -P .clasp-prod.json create-deployment",
+    "update": "node --run update:dev",
+    "update:dev": "node scripts/update-deployment.mjs dev",
+    "update:prod": "node scripts/update-deployment.mjs prod"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

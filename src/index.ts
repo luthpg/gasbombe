@@ -127,7 +127,7 @@ export async function fallbackClaspJson(
   outputDir: string,
   existingClaspJson: { [key: string]: unknown } | null,
 ): Promise<void> {
-  const claspJsonPath = path.join(outputDir, ".clasp.json");
+  const claspJsonPath = path.join(outputDir, ".clasp-dev.json");
   const fallbackJson = existingClaspJson
     ? {
         ...DEFAULT_CLASP_CONFIG,
@@ -141,7 +141,7 @@ export async function fallbackClaspJson(
   const content = JSON.stringify(fallbackJson, null, 2);
   await fs.writeFile(claspJsonPath, content, { encoding: "utf-8" });
   consola.warn(
-    "Falling back to template .clasp.json. Please set `scriptId` manually.",
+    "Falling back to template .clasp-dev.json. Please set `scriptId` manually.",
   );
 }
 
@@ -166,10 +166,10 @@ async function handleClaspSetup(
   const npxLikeCommand = [cmd, ...baseArgs].join(" ");
 
   consola.start(
-    `Setting up .clasp.json with \`${npxLikeCommand} @google/clasp\`...`,
+    `Setting up .clasp-dev.json with \`${npxLikeCommand} @google/clasp\`...`,
   );
 
-  const claspJsonPath = path.join(outputDir, ".clasp.json");
+  const claspJsonPath = path.join(outputDir, ".clasp-dev.json");
   let existingClaspJson: {
     scriptId: string;
     [key: string]: string | string[];
@@ -179,14 +179,14 @@ async function handleClaspSetup(
     const existingContent = await fs.readFile(claspJsonPath, "utf-8");
     existingClaspJson = JSON.parse(existingContent);
   } catch {
-    // No existing .clasp.json, which is fine.
+    // No existing .clasp-dev.json, which is fine.
   }
 
   if (claspOption === "create" || claspOption === "list") {
     try {
       await runCommand(
         cmd,
-        [...baseArgs, "@google/clasp", "status"],
+        [...baseArgs, "@google/clasp", "-P", ".clasp-dev.json", "status"],
         outputDir,
       );
     } catch {
@@ -203,8 +203,9 @@ async function handleClaspSetup(
   switch (claspOption) {
     case "create":
       try {
+        const tempClaspJsonPath = path.join(outputDir, ".clasp.json");
         try {
-          await fs.unlink(claspJsonPath);
+          await fs.unlink(tempClaspJsonPath);
         } catch {
           // No existing .clasp.json, which is fine.
         }
@@ -234,6 +235,12 @@ async function handleClaspSetup(
         consola.error("Failed to create new Apps Script project.", e);
         await fallbackClaspJson(outputDir, existingClaspJson);
         return;
+      } finally {
+        try {
+          await fs.unlink(path.join(outputDir, ".clasp.json"));
+        } catch {
+          // No temporary .clasp.json to clean up.
+        }
       }
       break;
 
@@ -294,17 +301,17 @@ async function handleClaspSetup(
     let claspJson: { scriptId: string; [key: string]: string | string[] } = {
       scriptId,
     };
-    let successMessage = `.clasp.json created successfully with scriptId: ${scriptId}`;
+    let successMessage = `.clasp-dev.json created successfully with scriptId: ${scriptId}`;
 
     if (existingClaspJson) {
       claspJson = { ...existingClaspJson, scriptId };
-      successMessage = `.clasp.json updated successfully with scriptId: ${scriptId}`;
+      successMessage = `.clasp-dev.json updated successfully with scriptId: ${scriptId}`;
     } else {
       try {
         const existingContent = await fs.readFile(claspJsonPath, "utf-8");
         const currentClaspJson = JSON.parse(existingContent);
         claspJson = { ...currentClaspJson, scriptId };
-        successMessage = `.clasp.json updated successfully with scriptId: ${scriptId}`;
+        successMessage = `.clasp-dev.json updated successfully with scriptId: ${scriptId}`;
       } catch {
         // If file doesn't exist or is invalid, we'll just create a new one.
       }

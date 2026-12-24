@@ -42,9 +42,9 @@ GAS triggers belong to the Google account that created them, so other team membe
 ## Using Clasp authentication in CI/CD workflow with `@ciderjs/clasp-auth`
 
 1. Install dependencies with `pnpm install` and commit the generated `pnpm-lock.yaml`.
-2. Run `pnpm exec clasp login` and `gh auth login`. Ensure `.clasp.json` points to the intended Apps Script project and uses `dist` as its `rootDir`.
-3. Run `pnpm run auth repoOwner/repoName` from the project directory to upload `CLASPRC_JSON` and `CLASP_JSON` to GitHub Actions Secrets.
-4. Build and push code via `pnpm run build` and `pnpm run push`, then run `setupTriggers` once from the Apps Script editor to register scheduled triggers safely without duplicates.
+2. Run `pnpm exec clasp login` and `gh auth login`. Ensure `.clasp-dev.json` and `.clasp-prod.json` point to the intended Apps Script projects and use `dist` as `rootDir`.
+3. Run `pnpm run auth:dev repoOwner/repoName` and `pnpm run auth:prod repoOwner/repoName` from the project directory to upload `CLASPRC_JSON`, `CLASP_JSON_DEV`, and `CLASP_JSON_PROD` to GitHub Actions Secrets.
+4. Build and push code via `pnpm run build` and `pnpm run push:dev` (or `push:prod`), then run `setupTriggers` once from the Apps Script editor to register scheduled triggers safely without duplicates.
 
 ## Managing GAS External Libraries with `dgs` (Agent Skill)
 
@@ -102,9 +102,9 @@ GAS のトリガーは作成した Google アカウントに紐づくため、�
 ### `@ciderjs/clasp-auth` を使った CI/CD ワークフローでの Clasp 認証
 
 1. `pnpm install` で依存関係をインストールし、生成された `pnpm-lock.yaml` をコミットします。
-2. `pnpm exec clasp login` と `gh auth login` を実行します。`.clasp.json` が対象の Apps Script プロジェクトを指しており、`rootDir` が `dist` になっていることを確認してください。
-3. プロジェクトディレクトリで `pnpm run auth repoOwner/repoName` を実行し、`CLASPRC_JSON` と `CLASP_JSON` を GitHub Actions Secrets へアップロードします。
-4. `pnpm run build` と `pnpm run push` でビルド・反映したあと、Apps Script エディタから `setupTriggers` を 1 回実行して定期トリガーを重複なく登録します。
+2. `pnpm exec clasp login` と `gh auth login` を実行します。`.clasp-dev.json` / `.clasp-prod.json` が対象の Apps Script プロジェクトを指しており、`rootDir` が `dist` になっていることを確認してください。
+3. プロジェクトディレクトリで `pnpm run auth:dev repoOwner/repoName` および `pnpm run auth:prod repoOwner/repoName` を実行し、`CLASPRC_JSON`・`CLASP_JSON_DEV`・`CLASP_JSON_PROD` を GitHub Actions Secrets へアップロードします。
+4. `pnpm run build` と `pnpm run push:dev`（本番は `push:prod`）でビルド・反映したあと、Apps Script エディタから `setupTriggers` を 1 回実行して定期トリガーを重複なく登録します。
 
 ### GAS 外部ライブラリ管理（`dgs` Agent Skill）
 

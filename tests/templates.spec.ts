@@ -120,18 +120,20 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
       expect(parsedPackageJson.scripts).toHaveProperty("build");
       expect(parsedPackageJson.scripts).toHaveProperty("check");
       expect(parsedPackageJson.scripts).toHaveProperty("test");
+      expect(parsedPackageJson.scripts).toHaveProperty("push");
+      expect(parsedPackageJson.scripts).toHaveProperty("push:dev");
+      expect(parsedPackageJson.scripts).toHaveProperty("push:prod");
+      expect(parsedPackageJson.scripts).toHaveProperty("deploy");
+      expect(parsedPackageJson.scripts).toHaveProperty("deploy:dev");
+      expect(parsedPackageJson.scripts).toHaveProperty("deploy:prod");
+      expect(parsedPackageJson.scripts).toHaveProperty("update");
+      expect(parsedPackageJson.scripts).toHaveProperty("update:dev");
+      expect(parsedPackageJson.scripts).toHaveProperty("update:prod");
 
-      const claspJsonPath = path.resolve(templateDir, ".clasp.json");
-      try {
-        const claspContent = await fs.readFile(claspJsonPath, "utf-8");
-        const parsedClasp = JSON.parse(claspContent);
-        expect(parsedClasp).toHaveProperty("scriptId");
-      } catch (err: unknown) {
-        // clasp.json が存在しないテンプレートの場合はスキップ
-        const error = err as NodeJS.ErrnoException;
-        if (error.code !== "ENOENT") {
-          throw err;
-        }
+      if (FRONTEND_TEMPLATES.has(templateName)) {
+        expect(parsedPackageJson.scripts).toHaveProperty("preview:web");
+        expect(parsedPackageJson.scripts).toHaveProperty("preview:web:dev");
+        expect(parsedPackageJson.scripts).toHaveProperty("preview:web:prod");
       }
     });
 
@@ -221,11 +223,7 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
     const distTemplatesDir = path.resolve(ROOT_DIR, "dist", "templates");
 
     beforeAll(async () => {
-      try {
-        await fs.access(path.resolve(distTemplatesDir, "common"));
-      } catch {
-        await execAsync("pnpm run generate", EXEC_OPTIONS);
-      }
+      await execAsync("pnpm run generate", EXEC_OPTIONS);
     });
 
     it("webhook テンプレートに固有ルール・スキルが配置され EJS が正常に展開されること", async () => {
@@ -410,6 +408,59 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
       expect(renderedGuide).toContain("(rules/sheet-db-architecture.md)");
       expect(renderedGuide).toContain("(skills/sheet-db-add-auth/SKILL.md)");
       expect(renderedGuide).toContain("スタンドアロン GAS");
+    });
+
+    it("common テンプレートに 2 環境用の .clasp-*.json と .env.* が配置され EJS が展開されること", async () => {
+      for (const env of ["dev", "prod"] as const) {
+        const claspEjs = await fs.readFile(
+          path.resolve(distTemplatesDir, "common", `.clasp-${env}.json.ejs`),
+          "utf-8",
+        );
+        const parsedClasp = JSON.parse(ejs.render(claspEjs, {}));
+        expect(parsedClasp).toHaveProperty("scriptId");
+        expect(parsedClasp).toHaveProperty("rootDir", "dist");
+
+        const envEjs = await fs.readFile(
+          path.resolve(distTemplatesDir, "common", `.env.${env}.ejs`),
+          "utf-8",
+        );
+        expect(ejs.render(envEjs, {})).toContain("GAS_DEPLOYMENT_ID=");
+      }
+    });
+
+    it("update-deployment.mjs が不正な環境名と未設定の GAS_DEPLOYMENT_ID を拒否すること", async () => {
+      const scriptPath = path.resolve(
+        ROOT_DIR,
+        "template-projects",
+        "common",
+        "scripts",
+        "update-deployment.mjs",
+      );
+      const tmpDir = await fs.mkdtemp(
+        path.join(os.tmpdir(), "gasbombe-update-deploy-test-"),
+      );
+      try {
+        await expect(
+          execAsync(`node "${scriptPath}" staging`, {
+            ...EXEC_OPTIONS,
+            cwd: tmpDir,
+          }),
+        ).rejects.toMatchObject({
+          stderr: expect.stringContaining('Invalid environment "staging"'),
+        });
+
+        await expect(
+          execAsync(`node "${scriptPath}" prod`, {
+            ...EXEC_OPTIONS,
+            cwd: tmpDir,
+            env: { ...process.env, GAS_DEPLOYMENT_ID: "" },
+          }),
+        ).rejects.toMatchObject({
+          stderr: expect.stringContaining(".env.prod"),
+        });
+      } finally {
+        await fs.rm(tmpDir, { recursive: true, force: true });
+      }
     });
 
     it("mergeAiFiles が dgs スキルの <% を <%% へエスケープして 6 テンプレートへ展開し、REQUIRE_DGS_SKILL 時に欠落を検知すること", async () => {

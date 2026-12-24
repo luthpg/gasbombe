@@ -12,7 +12,7 @@
 ## `cross-var` / `shell: true` による `core-js@2` 汚染と脆弱性リスク
 
 - **NG**: テンプレートの `package.json` で `cross-var` や `dotenv-cli` を導入する、または `execFileSync(..., { shell: true })` で環境変数をシェル経由に渡す。
-- **OK**: サブスクリプト呼び出しは `node --run` を用い、`update` スクリプトは `template-projects/common/scripts/update-deployment.mjs`（`process.loadEnvFile(".env")`・形式バリデーション・`process.execPath` による `@google/clasp` 直接起動）を使用する。
+- **OK**: サブスクリプト呼び出しは `node --run` を用い、`update` 系スクリプト（`update` / `update:dev` / `update:prod`）は `template-projects/common/scripts/update-deployment.mjs`（`.env.<env>` の `process.loadEnvFile()`・形式バリデーション・`process.execPath` による `@google/clasp -P .clasp-<env>.json` 直接起動）を使用する。
 - **理由**: `cross-var@1.1.0` は Babel 6 経由で EOL 済みの `core-js@2.6.12` を引き込み pnpm v10+/v12 でビルドスクリプト警告・エラーを起こすため。また `shell: true` はコマンドインジェクションおよび Node `DEP0190` 警告の原因になる。
 - **参照**: [`../invariants.md`](../invariants.md)
 

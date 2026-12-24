@@ -40,9 +40,9 @@ Configure the following keys in **Project Settings > Script Properties** as need
 ## Using Clasp authentication in CI/CD workflow with `@ciderjs/clasp-auth`
 
 1. Install dependencies with `pnpm install` and commit the generated `pnpm-lock.yaml`.
-2. Run `pnpm exec clasp login` and `gh auth login`. Ensure `.clasp.json` points to the intended Apps Script project and uses `dist` as its `rootDir`.
-3. Run `pnpm run auth repoOwner/repoName` from the project directory to upload `CLASPRC_JSON` and `CLASP_JSON` to GitHub Actions Secrets.
-4. For the initial Web App deployment, run `pnpm run build`, `pnpm run push`, and `pnpm run deploy`, then store the Deployment ID as `GAS_DEPLOYMENT_ID` so future updates keep the same Webhook URL via `pnpm run update`.
+2. Run `pnpm exec clasp login` and `gh auth login`. Ensure `.clasp-dev.json` and `.clasp-prod.json` point to the intended Apps Script projects and use `dist` as `rootDir`.
+3. Run `pnpm run auth:dev repoOwner/repoName` and `pnpm run auth:prod repoOwner/repoName` from the project directory to upload `CLASPRC_JSON`, `CLASP_JSON_DEV`, and `CLASP_JSON_PROD` to GitHub Actions Secrets.
+4. For the initial Web App deployment, run `pnpm run build`, `pnpm run push:dev` (or `push:prod`), and `pnpm run deploy:dev` (or `deploy:prod`), then store the Deployment ID as `GAS_DEPLOYMENT_ID` in `.env.dev` / `.env.prod` so future updates keep the same Webhook URL via `pnpm run update:dev` / `pnpm run update:prod`.
 
 ## Managing GAS External Libraries with `dgs` (Agent Skill)
 
@@ -98,9 +98,9 @@ This template bundles the **`dgs`** Agent Skill in `.agents/skills/dgs/` for man
 ### `@ciderjs/clasp-auth` を使った CI/CD ワークフローでの Clasp 認証
 
 1. `pnpm install` で依存関係をインストールし、生成された `pnpm-lock.yaml` をコミットします。
-2. `pnpm exec clasp login` と `gh auth login` を実行します。`.clasp.json` が対象の Apps Script プロジェクトを指しており、`rootDir` が `dist` になっていることを確認してください。
-3. プロジェクトディレクトリで `pnpm run auth repoOwner/repoName` を実行し、`CLASPRC_JSON` と `CLASP_JSON` を GitHub Actions Secrets へアップロードします。
-4. 初回の Web アプリ公開時は `pnpm run build`、`pnpm run push`、`pnpm run deploy` を順に実行し、発行された Deployment ID を `GAS_DEPLOYMENT_ID` として保存してください。以降は `pnpm run update` を使うことで同じ Webhook URL を維持したまま更新できます。
+2. `pnpm exec clasp login` と `gh auth login` を実行します。`.clasp-dev.json` / `.clasp-prod.json` が対象の Apps Script プロジェクトを指しており、`rootDir` が `dist` になっていることを確認してください。
+3. プロジェクトディレクトリで `pnpm run auth:dev repoOwner/repoName` および `pnpm run auth:prod repoOwner/repoName` を実行し、`CLASPRC_JSON`・`CLASP_JSON_DEV`・`CLASP_JSON_PROD` を GitHub Actions Secrets へアップロードします。
+4. 初回の Web アプリ公開時は `pnpm run build`、`pnpm run push:dev`（本番は `push:prod`）、`pnpm run deploy:dev`（本番は `deploy:prod`）を順に実行し、発行された Deployment ID を `.env.dev` / `.env.prod` の `GAS_DEPLOYMENT_ID` として保存してください。以降は `pnpm run update:dev` / `pnpm run update:prod` を使うことで同じ Webhook URL を維持したまま更新できます。
 
 ### GAS 外部ライブラリ管理（`dgs` Agent Skill）
 

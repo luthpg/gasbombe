@@ -48,14 +48,15 @@ pnpm run build
 ### Step 4: GAS への Push
 
 ```bash
-pnpm run push
+pnpm run push       # dev 環境へ反映（push:dev のエイリアス）
+pnpm run push:prod  # prod 環境へ反映
 ```
 
-- `.clasp.json` の設定に従い、`dist/` 配下のファイルが GAS プロジェクトへプッシュされます。
+- `push` / `push:dev` は `.clasp-dev.json`、`push:prod` は `.clasp-prod.json` の設定に従い、`dist/` 配下のファイルを GAS プロジェクトへプッシュします。
 
 #### Push エラー時のトラブルシューティング
 
 - **未ログインエラー**:
   `pnpm dlx @google/clasp login` を実行して、Google アカウントでログインを完了してください。
-- **.clasp.json が存在しない / scriptId が不正**:
-  `.clasp.json` 内の `scriptId` が対象の Apps Script プロジェクトの ID と一致しているか確認してください。
+- **`.clasp-dev.json` / `.clasp-prod.json` が存在しない / `scriptId` が不正**:
+  対象環境の `.clasp-<env>.json` 内の `scriptId` が対象の Apps Script プロジェクトの ID と一致しているか確認してください。

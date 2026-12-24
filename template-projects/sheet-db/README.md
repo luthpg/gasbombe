@@ -22,7 +22,7 @@
    pnpm run deploy
    ```
 
-   発行された Deployment ID を `.env` の `GAS_DEPLOYMENT_ID` に設定すると、次回以降は `pnpm run update` で URL を維持したまま更新できます。
+   発行された Deployment ID を `.env.dev`（本番は `.env.prod`）の `GAS_DEPLOYMENT_ID` に設定すると、次回以降は `pnpm run update:dev`（本番は `pnpm run update:prod`）で URL を維持したまま更新できます。
 2. デプロイした Web アプリを開き、上部メニューの **「設定・診断」**（または `?page=/settings`）へ移動します。
 3. 以下のいずれかでスプレッドシートを接続します:
    - 既存スプレッドシートの ID / URL を入力 → **「接続して初期シート構築」**
@@ -60,9 +60,10 @@ pnpm run dev     # ローカル開発サーバー（モックAPIで全画面動�
 pnpm run check   # Biome Lint / Format
 pnpm run test    # Vitest 単体テスト
 pnpm run build   # gasnuki + Vite + Rolldown ビルド
-pnpm run push    # clasp push
-pnpm run deploy  # 新規 Web アプリデプロイ作成
-pnpm run update  # 既存デプロイ更新 (.env の GAS_DEPLOYMENT_ID を使用)
+pnpm run push       # dev 環境へ clasp push（push:dev のエイリアス、本番は push:prod）
+pnpm run deploy     # dev 環境の新規 Web アプリデプロイ作成（本番は deploy:prod）
+pnpm run update     # dev 環境の既存デプロイ更新 (.env.dev 使用、本番は update:prod)
+pnpm run auth:dev   # dev 環境の clasp 認証情報・.clasp-dev.json を GitHub Secrets へ登録（本番は auth:prod）
 ```
 
 ## GAS 外部ライブラリ管理（`dgs` Agent Skill）

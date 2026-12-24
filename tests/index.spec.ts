@@ -309,12 +309,12 @@ describe('generateProject', () => {
         expect.stringContaining('It seems you are not logged in to clasp.'),
       );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(DEFAULT_CLASP_CONFIG, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Falling back to template .clasp.json'),
+        expect.stringContaining('Falling back to template .clasp-dev.json'),
       );
     });
 
@@ -342,12 +342,12 @@ describe('generateProject', () => {
         expect.objectContaining({ cwd: outputDir }),
       );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify({ scriptId }, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.success).toHaveBeenCalledWith(
-        expect.stringContaining('.clasp.json created successfully'),
+        expect.stringContaining('.clasp-dev.json created successfully'),
       );
     });
 
@@ -366,12 +366,12 @@ describe('generateProject', () => {
         expect.any(Error),
       );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(DEFAULT_CLASP_CONFIG, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Falling back to template .clasp.json'),
+        expect.stringContaining('Falling back to template .clasp-dev.json'),
       );
     });
 
@@ -393,12 +393,12 @@ describe('generateProject', () => {
         new Error('Could not parse scriptId from clasp output.'),
       );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(DEFAULT_CLASP_CONFIG, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Falling back to template .clasp.json'),
+        expect.stringContaining('Falling back to template .clasp-dev.json'),
       );
     });
 
@@ -428,7 +428,7 @@ describe('generateProject', () => {
       );
       expect(select).toHaveBeenCalled();
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify({ scriptId }, null, 2),
         { encoding: 'utf-8' },
       );
@@ -451,12 +451,12 @@ describe('generateProject', () => {
         'No existing Apps Script projects found. Please create one first.',
       );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(DEFAULT_CLASP_CONFIG, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Falling back to template .clasp.json'),
+        expect.stringContaining('Falling back to template .clasp-dev.json'),
       );
     });
 
@@ -475,23 +475,23 @@ describe('generateProject', () => {
         expect.any(Error),
       );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(DEFAULT_CLASP_CONFIG, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Falling back to template .clasp.json'),
+        expect.stringContaining('Falling back to template .clasp-dev.json'),
       );
     });
 
-    it('should preserve existing .clasp.json configuration on fallback', async () => {
+    it('should preserve existing .clasp-dev.json configuration on fallback', async () => {
       const existingClaspJson = {
         rootDir: 'dist',
         parentId: ['folder-id-123'],
       };
 
       vi.mocked(fs.readFile).mockImplementation(async (p) => {
-        if (typeof p === 'string' && p.endsWith('.clasp.json')) {
+        if (typeof p === 'string' && p.endsWith('.clasp-dev.json')) {
           return JSON.stringify(existingClaspJson);
         }
         if (typeof p === 'string' && p.endsWith('catalog.json')) {
@@ -511,7 +511,7 @@ describe('generateProject', () => {
       await generateProject({ ...projectOptions, clasp: 'create' });
 
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(
           {
             ...DEFAULT_CLASP_CONFIG,
@@ -530,18 +530,18 @@ describe('generateProject', () => {
       await generateProject({ ...projectOptions, clasp: 'input', claspProjectId });
 
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify({ scriptId: claspProjectId }, null, 2),
         { encoding: 'utf-8' },
       );
     });
 
-    it('should update an existing .clasp.json file', async () => {
+    it('should update an existing .clasp-dev.json file', async () => {
       const existingClaspJson = { scriptId: 'old-id', rootDir: './dist' };
       const newScriptId = 'new-id';
 
       vi.mocked(fs.readFile).mockImplementation(async (p) => {
-        if (typeof p === 'string' && p.endsWith('.clasp.json')) {
+        if (typeof p === 'string' && p.endsWith('.clasp-dev.json')) {
           return JSON.stringify(existingClaspJson);
         }
         if (typeof p === 'string' && p.endsWith('catalog.json')) {
@@ -558,12 +558,12 @@ describe('generateProject', () => {
 
       const expectedJson = { ...existingClaspJson, scriptId: newScriptId };
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(expectedJson, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.success).toHaveBeenCalledWith(
-        expect.stringContaining('.clasp.json updated successfully'),
+        expect.stringContaining('.clasp-dev.json updated successfully'),
       );
     });
   });

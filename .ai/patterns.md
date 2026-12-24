@@ -44,10 +44,10 @@
 
 ## 5. `clasp` セットアップのフォールバック設計
 
-[`src/index.ts`](../src/index.ts) の `handleClaspSetup` は、`clasp status`・`create`・`list` のいずれかが失敗してもプロジェクト生成全体をクラッシュさせず、`fallbackClaspJson()` で既存 `.clasp.json` の設定を保持したままプレースホルダーを書き出して完了させる。外部ツール（認証状態やネットワーク）に依存する処理はフォールバック＋明確な次アクション案内を返すのが基本パターン。
+[`src/index.ts`](../src/index.ts) の `handleClaspSetup` は、`clasp status`・`create`・`list` のいずれかが失敗してもプロジェクト生成全体をクラッシュさせず、`fallbackClaspJson()` で既存 `.clasp-dev.json` の設定を保持したままプレースホルダーを書き出して完了させる。外部ツール（認証状態やネットワーク）に依存する処理はフォールバック＋明確な次アクション案内を返すのが基本パターン。
 
 ## 6. クロスプラットフォームコマンド実行
 
 - 本体の [`runCommand`](../src/index.ts) は Windows のみ `shell: true` を付与する（`npm`/`pnpm`/`npx` が `.cmd` ラッパーのため）。
 - 検証スクリプト（`scripts/knowledge/*.ts`）では引数にユーザー入力や空白パスが入り得るため、シェルを介さず `execFileSync("git", [...args])` を使用する。
-- テンプレート内スクリプトでサブスクリプトを呼ぶ場合は `node --run` を使用し、`.env` の環境変数をコマンドへ渡す処理は `template-projects/common/scripts/update-deployment.mjs` のように `process.loadEnvFile()` + 入力検証 + `execFileSync(process.execPath, ...)` でシェルを介さず実行する。
+- テンプレート内スクリプトでサブスクリプトを呼ぶ場合は `node --run` を使用し、`.env.<env>` の環境変数をコマンドへ渡す処理は `template-projects/common/scripts/update-deployment.mjs` のように `process.loadEnvFile()` + 入力検証 + `execFileSync(process.execPath, ...)` でシェルを介さず実行する。

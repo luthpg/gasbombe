@@ -2,9 +2,20 @@ name: Publish to GoogleAppsScript
 
 on:
   push:
+    branches:
+      - main # Deploy to dev on push to main
     tags:
-      - 'v*'
-  workflow_dispatch:
+      - 'v*' # Deploy to prod on tags like v1.0.0, v0.1.2, etc.
+  workflow_dispatch: # Trigger manually
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'dev'
+        type: choice
+        options:
+          - dev
+          - prod
 
 jobs:
   build-and-publish:
@@ -13,6 +24,21 @@ jobs:
       contents: read
 
     steps:
+      - name: Determine target environment
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          INPUT_ENV: ${{ inputs.environment }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "env=$INPUT_ENV" >> "$GITHUB_OUTPUT"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            echo "env=prod" >> "$GITHUB_OUTPUT"
+          else
+            echo "env=dev" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -36,11 +62,26 @@ jobs:
       - name: Build package
         run: pnpm run build
 
-      - name: Restore clasp credentials
-        uses: ciderjs/setup-clasp-auth@v0.4.0
+      - name: Restore clasp credentials (dev)
+        if: steps.target.outputs.env == 'dev'
+        uses: ciderjs/setup-clasp-auth@v0.5.0
         with:
           clasprc_json: ${{ secrets.CLASPRC_JSON }}
-          clasp_json: ${{ secrets.CLASP_JSON }}
+          clasp_json: ${{ secrets.CLASP_JSON_DEV }}
+          clasp_json_path: .clasp-dev.json
 
-      - name: Publish to AppsScript
-        run: pnpm run push
+      - name: Restore clasp credentials (prod)
+        if: steps.target.outputs.env == 'prod'
+        uses: ciderjs/setup-clasp-auth@v0.5.0
+        with:
+          clasprc_json: ${{ secrets.CLASPRC_JSON }}
+          clasp_json: ${{ secrets.CLASP_JSON_PROD }}
+          clasp_json_path: .clasp-prod.json
+
+      - name: Publish to AppsScript (dev)
+        if: steps.target.outputs.env == 'dev'
+        run: pnpm run push:dev
+
+      - name: Publish to AppsScript (prod)
+        if: steps.target.outputs.env == 'prod'
+        run: pnpm run push:prod
