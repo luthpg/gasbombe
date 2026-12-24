@@ -123,6 +123,15 @@ const CIDERJS_TEMPLATES: ReadonlySet<TemplateType> = new Set([
   "vue-ciderjs",
 ]);
 
+const PRESERVE_IF_EXISTS: ReadonlySet<string> = new Set([
+  ".clasp-dev.json",
+  ".clasp-prod.json",
+  ".clasp.json",
+  ".env.dev",
+  ".env.prod",
+  ".env",
+]);
+
 export async function fallbackClaspJson(
   outputDir: string,
   existingClaspJson: { [key: string]: unknown } | null,
@@ -353,9 +362,11 @@ export async function generateProject({
   if (isCurrentDir) {
     try {
       const files = await fs.readdir(outputDir);
-      const relevantFiles = files.filter((file) => !file.startsWith("."));
 
-      if (relevantFiles.length > 0) {
+      if (files.length > 0) {
+        consola.warn(
+          "Current directory is not empty. Existing files may be overwritten (existing .clasp*.json and .env* files are preserved).",
+        );
         const proceed = await confirm({
           message: "Current directory is not empty. Proceed anyway?",
           default: false,
@@ -402,8 +413,19 @@ export async function generateProject({
 
     for (const file of files) {
       const relativePath = path.relative(dir, path.resolve(dir, file));
+      const relativeOutputPath = relativePath.replace(/\.ejs$/, "");
       const templatePath = path.join(dir, relativePath);
-      const outputPath = path.join(outputDir, relativePath.replace(".ejs", ""));
+      const outputPath = path.join(outputDir, relativeOutputPath);
+
+      if (PRESERVE_IF_EXISTS.has(relativeOutputPath)) {
+        try {
+          await fs.access(outputPath);
+          consola.info(`Preserving existing ${relativeOutputPath}.`);
+          continue;
+        } catch {
+          // File does not exist yet; proceed with template creation.
+        }
+      }
 
       await fs.mkdir(path.dirname(outputPath), { recursive: true });
 
@@ -435,21 +457,35 @@ export async function generateProject({
   }
 
   if (git) {
-    consola.start(`Initializing Git repository...`);
+    let hasExistingGitDir = false;
     try {
-      await runCommand("git", ["init"], outputDir);
-      await runCommand("git", ["add", "-A"], outputDir);
-      await runCommand(
-        "git",
-        ["commit", "-m", '"Initial commit from gasbombe"'],
-        outputDir,
+      await fs.access(path.join(outputDir, ".git"));
+      hasExistingGitDir = true;
+    } catch {
+      // No existing .git directory.
+    }
+
+    if (hasExistingGitDir) {
+      consola.info(
+        "Existing Git repository detected. Skipping Git initialization.",
       );
-      consola.success(`Git repository initialized successfully.`);
-    } catch (e) {
-      consola.fail(
-        "Failed to initialize Git repository. Please do it manually.",
-      );
-      consola.error(e);
+    } else {
+      consola.start(`Initializing Git repository...`);
+      try {
+        await runCommand("git", ["init"], outputDir);
+        await runCommand("git", ["add", "-A"], outputDir);
+        await runCommand(
+          "git",
+          ["commit", "-m", '"Initial commit from gasbombe"'],
+          outputDir,
+        );
+        consola.success(`Git repository initialized successfully.`);
+      } catch (e) {
+        consola.fail(
+          "Failed to initialize Git repository. Please do it manually.",
+        );
+        consola.error(e);
+      }
     }
   }
 

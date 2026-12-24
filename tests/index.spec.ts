@@ -146,6 +146,10 @@ describe('generateProject', () => {
 
     await generateProject({ ...projectOptions, projectName: '.' });
 
+    expect(consola.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Current directory is not empty.'),
+    );
+    expect(confirm).toHaveBeenCalled();
     expect(fs.mkdir).toHaveBeenCalledWith(process.cwd(), { recursive: true });
     expect(ejs.render).toHaveBeenCalledWith(
       expect.any(String),
@@ -155,6 +159,75 @@ describe('generateProject', () => {
     );
     expect(consola.info).toHaveBeenCalledWith(
       expect.stringContaining("Generating project files from template"),
+    );
+  });
+
+  it('should warn and confirm when "." contains only dotfiles such as .git', async () => {
+    vi.mocked(fs.readdir).mockResolvedValue(['.git'] as any);
+    vi.mocked(confirm).mockResolvedValue(true);
+
+    await generateProject({ ...projectOptions, projectName: '.' });
+
+    expect(consola.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Current directory is not empty.'),
+    );
+    expect(confirm).toHaveBeenCalled();
+  });
+
+  it('should preserve existing clasp and env config files without overwriting', async () => {
+    const existingFiles = [
+      '.clasp-dev.json',
+      '.clasp-prod.json',
+      '.clasp.json',
+      '.env.dev',
+      '.env.prod',
+      '.env',
+    ];
+    vi.mocked(fs.readdir).mockResolvedValue(existingFiles as any);
+    vi.mocked(confirm).mockResolvedValue(true);
+    vi.mocked(glob).mockResolvedValue([
+      ...existingFiles.map((name) => `${name}.ejs`),
+      'package.json.ejs',
+    ]);
+    vi.mocked(fs.access).mockImplementation(async (p) => {
+      if (
+        typeof p === 'string' &&
+        existingFiles.some((name) => p.endsWith(path.sep + name))
+      ) {
+        return undefined;
+      }
+      throw new Error('ENOENT');
+    });
+
+    await generateProject({ ...projectOptions, projectName: '.' });
+
+    const writtenPaths = vi
+      .mocked(fs.writeFile)
+      .mock.calls.map((call) => String(call[0]));
+    for (const name of existingFiles) {
+      expect(writtenPaths).not.toContain(path.join(process.cwd(), name));
+    }
+    expect(writtenPaths).toContain(path.join(process.cwd(), 'package.json'));
+  });
+
+  it('should skip git initialization when .git directory already exists', async () => {
+    vi.mocked(fs.readdir).mockResolvedValue(['.git'] as any);
+    vi.mocked(confirm).mockResolvedValue(true);
+    vi.mocked(fs.access).mockImplementation(async (p) => {
+      if (typeof p === 'string' && p.endsWith(`${path.sep}.git`)) {
+        return undefined;
+      }
+      throw new Error('ENOENT');
+    });
+
+    await generateProject({ ...projectOptions, projectName: '.', git: true });
+
+    const gitCalls = vi
+      .mocked(spawn)
+      .mock.calls.filter((call) => call[0] === 'git');
+    expect(gitCalls.length).toBe(0);
+    expect(consola.info).toHaveBeenCalledWith(
+      'Existing Git repository detected. Skipping Git initialization.',
     );
   });
 

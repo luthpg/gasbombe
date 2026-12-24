@@ -30,7 +30,7 @@
 - **クロスプラットフォーム変数展開・`update` 実行**: 全 11 テンプレートの `package.json` の `update` 系スクリプト（`update` / `update:dev` / `update:prod`）は `node scripts/update-deployment.mjs <dev|prod>` を呼び出し、`.env.<env>` からの `process.loadEnvFile()`（`ENOENT` のみ無視）・`GAS_DEPLOYMENT_ID` 検証・`process.execPath` 経由の `@google/clasp -P .clasp-<env>.json` 直接起動（`shell: true` なし）で統一する。サブスクリプト呼び出しは `node --run` を使用する（`cross-var` / `dotenv-cli` 再導入禁止）。
 - **`.agents/AGENTS.md` の相対リンク**: ユーザー生成物向け `template-projects/ai-files/base/.agents/AGENTS.md` 内のリンクは `.agents/` 起点の相対パス（`rules/...`, `skills/...`）で統一する。
 - **クリーンな `dist/templates/` 生成**: `template-projects/` 配下に一時生成物（`src/generated/`, `types/appsscript/client.ts` 等）が残存した状態で公開用ビルドを実行しない（`.ai/pitfalls/packaging-and-types.md` 参照）。
-- **テンプレート用プレースホルダー `.env`**: テンプレート配下のダミー `.env`（`GAS_DEPLOYMENT_ID=input your deployment id`）は意図的に追跡・配布しており、誤って削除・無視しない（逆に実運用シークレットを含む `.env` は絶対にコミット・閲覧しない）。
+- **テンプレート用プレースホルダー `.env.*`**: 共通テンプレート配下のダミー環境ファイル（`template-projects/common/common_.env.dev` / `common_.env.prod`、内容 `GAS_DEPLOYMENT_ID=`）は意図的に追跡・配布しており、`package.json` の `"files"` にも `dist/templates/common/.env.dev.ejs` / `.env.prod.ejs` を明示登録して pnpm パッキング互換を維持する（逆に実運用シークレットを含む `.env*` は絶対にコミット・閲覧しない）。
 
 ## 4. セキュリティ不変条件
 

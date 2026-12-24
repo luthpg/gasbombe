@@ -104,6 +104,15 @@ jobs:
           node-version: 24
           cache: "pnpm"
 
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check and Test
+        run: pnpm run check && pnpm test
+
+      - name: Build
+        run: pnpm run build
+
       - name: Setup clasp auth (dev)
         if: github.ref_type == 'branch'
         uses: ciderjs/setup-clasp-auth@v0.5.0
@@ -119,15 +128,6 @@ jobs:
           clasprc_json: ${{ secrets.CLASPRC_JSON }}
           clasp_json: ${{ secrets.CLASP_JSON_PROD }}
           clasp_json_path: .clasp-prod.json
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Check and Test
-        run: pnpm run check && pnpm test
-
-      - name: Build
-        run: pnpm run build
 
       - name: Push & Update (dev)
         if: github.ref_type == 'branch'
@@ -183,6 +183,15 @@ jobs:
           node-version: 24
           cache: "pnpm"
 
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check and Test
+        run: pnpm run check && pnpm test
+
+      - name: Build
+        run: pnpm run build
+
       - name: Setup clasp auth
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
@@ -195,15 +204,6 @@ jobs:
         env:
           CLASP_JSON_PROD: ${{ secrets.CLASP_JSON_PROD }}
         run: printf '%s' "$CLASP_JSON_PROD" > ".clasp-prod.json"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Check and Test
-        run: pnpm run check && pnpm test
-
-      - name: Build
-        run: pnpm run build
 
       - name: Push to GAS (prod)
         run: pnpm run push:prod
