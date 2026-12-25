@@ -35,3 +35,10 @@
 - **OK**: 終了契約を変更する場合は SemVer の破壊的変更として事前合意を取り、[`tests/index.spec.ts`](../../tests/index.spec.ts) と [`../api-contract.md`](../api-contract.md) を同時更新する。
 - **理由**: 既存単体テストおよび CLI ラッパーが `process.exit` 呼び出しを前提としているため。
 - **参照**: [`../../src/index.ts`](../../src/index.ts), [`../../tests/index.spec.ts`](../../tests/index.spec.ts)
+
+## バージョン更新時の `packages/create-gasbombe/package.json` 同期漏れ
+
+- **NG**: ルート [`package.json`](../../package.json) の `version` だけを更新し、[`packages/create-gasbombe/package.json`](../../packages/create-gasbombe/package.json) の `version` を旧バージョンのまま放置する。
+- **OK**: バージョンバンプ時は必ずルート [`package.json`](../../package.json) と [`packages/create-gasbombe/package.json`](../../packages/create-gasbombe/package.json) の両方を同じバージョンへ同期更新する（`dependencies["@ciderjs/gasbombe"]` は `"workspace:*"` のまま維持）。
+- **理由**: [`.github/workflows/publish.yml`](../../.github/workflows/publish.yml) は公開時に `version` を上書き同期するが、リポジトリ上の `packages/create-gasbombe/package.json` が古いまま残ると、リリース作業やレビュー時にバージョン不整合による混乱・確認漏れを招く。
+- **参照**: [`../../package.json`](../../package.json), [`../../packages/create-gasbombe/package.json`](../../packages/create-gasbombe/package.json), [`../../.github/workflows/publish.yml`](../../.github/workflows/publish.yml)

@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { confirm, select } from "@inquirer/prompts";
@@ -123,11 +124,20 @@ const CIDERJS_TEMPLATES: ReadonlySet<TemplateType> = new Set([
   "vue-ciderjs",
 ]);
 
+const PRESERVE_IF_EXISTS: ReadonlySet<string> = new Set([
+  ".clasp-dev.json",
+  ".clasp-prod.json",
+  ".clasp.json",
+  ".env.dev",
+  ".env.prod",
+  ".env",
+]);
+
 export async function fallbackClaspJson(
   outputDir: string,
   existingClaspJson: { [key: string]: unknown } | null,
 ): Promise<void> {
-  const claspJsonPath = path.join(outputDir, ".clasp.json");
+  const claspJsonPath = path.join(outputDir, ".clasp-dev.json");
   const fallbackJson = existingClaspJson
     ? {
         ...DEFAULT_CLASP_CONFIG,
@@ -141,7 +151,7 @@ export async function fallbackClaspJson(
   const content = JSON.stringify(fallbackJson, null, 2);
   await fs.writeFile(claspJsonPath, content, { encoding: "utf-8" });
   consola.warn(
-    "Falling back to template .clasp.json. Please set `scriptId` manually.",
+    "Falling back to template .clasp-dev.json. Please set `scriptId` manually.",
   );
 }
 
@@ -166,10 +176,10 @@ async function handleClaspSetup(
   const npxLikeCommand = [cmd, ...baseArgs].join(" ");
 
   consola.start(
-    `Setting up .clasp.json with \`${npxLikeCommand} @google/clasp\`...`,
+    `Setting up .clasp-dev.json with \`${npxLikeCommand} @google/clasp\`...`,
   );
 
-  const claspJsonPath = path.join(outputDir, ".clasp.json");
+  const claspJsonPath = path.join(outputDir, ".clasp-dev.json");
   let existingClaspJson: {
     scriptId: string;
     [key: string]: string | string[];
@@ -179,14 +189,14 @@ async function handleClaspSetup(
     const existingContent = await fs.readFile(claspJsonPath, "utf-8");
     existingClaspJson = JSON.parse(existingContent);
   } catch {
-    // No existing .clasp.json, which is fine.
+    // No existing .clasp-dev.json, which is fine.
   }
 
   if (claspOption === "create" || claspOption === "list") {
     try {
       await runCommand(
         cmd,
-        [...baseArgs, "@google/clasp", "status"],
+        [...baseArgs, "@google/clasp", "-P", ".clasp-dev.json", "status"],
         outputDir,
       );
     } catch {
@@ -201,14 +211,10 @@ async function handleClaspSetup(
   let scriptId: string | undefined;
 
   switch (claspOption) {
-    case "create":
+    case "create": {
+      let tempDir: string | null = null;
       try {
-        try {
-          await fs.unlink(claspJsonPath);
-        } catch {
-          // No existing .clasp.json, which is fine.
-        }
-
+        tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "gasbombe-clasp-"));
         const result = await runCommand(
           cmd,
           [
@@ -220,7 +226,7 @@ async function handleClaspSetup(
             "--type",
             "standalone",
           ],
-          outputDir,
+          tempDir,
           true,
         );
         const match = result.match(/Created new script: .+\/d\/(.+)\/edit/);
@@ -234,8 +240,17 @@ async function handleClaspSetup(
         consola.error("Failed to create new Apps Script project.", e);
         await fallbackClaspJson(outputDir, existingClaspJson);
         return;
+      } finally {
+        if (tempDir) {
+          try {
+            await fs.rm(tempDir, { recursive: true, force: true });
+          } catch {
+            // Best-effort cleanup of temporary clasp directory.
+          }
+        }
       }
       break;
+    }
 
     case "list":
       try {
@@ -294,17 +309,17 @@ async function handleClaspSetup(
     let claspJson: { scriptId: string; [key: string]: string | string[] } = {
       scriptId,
     };
-    let successMessage = `.clasp.json created successfully with scriptId: ${scriptId}`;
+    let successMessage = `.clasp-dev.json created successfully with scriptId: ${scriptId}`;
 
     if (existingClaspJson) {
       claspJson = { ...existingClaspJson, scriptId };
-      successMessage = `.clasp.json updated successfully with scriptId: ${scriptId}`;
+      successMessage = `.clasp-dev.json updated successfully with scriptId: ${scriptId}`;
     } else {
       try {
         const existingContent = await fs.readFile(claspJsonPath, "utf-8");
         const currentClaspJson = JSON.parse(existingContent);
         claspJson = { ...currentClaspJson, scriptId };
-        successMessage = `.clasp.json updated successfully with scriptId: ${scriptId}`;
+        successMessage = `.clasp-dev.json updated successfully with scriptId: ${scriptId}`;
       } catch {
         // If file doesn't exist or is invalid, we'll just create a new one.
       }
@@ -344,23 +359,26 @@ export async function generateProject({
   );
 
   if (isCurrentDir) {
+    let files: string[] = [];
     try {
-      const files = await fs.readdir(outputDir);
-      const relevantFiles = files.filter((file) => !file.startsWith("."));
-
-      if (relevantFiles.length > 0) {
-        const proceed = await confirm({
-          message: "Current directory is not empty. Proceed anyway?",
-          default: false,
-        });
-
-        if (!proceed) {
-          consola.warn("Operation cancelled.");
-          process.exit(0);
-        }
-      }
+      files = await fs.readdir(outputDir);
     } catch {
       // Directory does not exist, then mkdir will create it.
+    }
+
+    if (files.length > 0) {
+      consola.warn(
+        "Current directory is not empty. Existing files may be overwritten (existing .clasp*.json and .env* files are preserved).",
+      );
+      const proceed = await confirm({
+        message: "Current directory is not empty. Proceed anyway?",
+        default: false,
+      });
+
+      if (!proceed) {
+        consola.warn("Operation cancelled.");
+        process.exit(0);
+      }
     }
   } else {
     try {
@@ -395,8 +413,19 @@ export async function generateProject({
 
     for (const file of files) {
       const relativePath = path.relative(dir, path.resolve(dir, file));
+      const relativeOutputPath = relativePath.replace(/\.ejs$/, "");
       const templatePath = path.join(dir, relativePath);
-      const outputPath = path.join(outputDir, relativePath.replace(".ejs", ""));
+      const outputPath = path.join(outputDir, relativeOutputPath);
+
+      if (PRESERVE_IF_EXISTS.has(relativeOutputPath)) {
+        try {
+          await fs.access(outputPath);
+          consola.info(`Preserving existing ${relativeOutputPath}.`);
+          continue;
+        } catch {
+          // File does not exist yet; proceed with template creation.
+        }
+      }
 
       await fs.mkdir(path.dirname(outputPath), { recursive: true });
 
@@ -428,21 +457,35 @@ export async function generateProject({
   }
 
   if (git) {
-    consola.start(`Initializing Git repository...`);
+    let hasExistingGitDir = false;
     try {
-      await runCommand("git", ["init"], outputDir);
-      await runCommand("git", ["add", "-A"], outputDir);
-      await runCommand(
-        "git",
-        ["commit", "-m", '"Initial commit from gasbombe"'],
-        outputDir,
+      await fs.access(path.join(outputDir, ".git"));
+      hasExistingGitDir = true;
+    } catch {
+      // No existing .git directory.
+    }
+
+    if (hasExistingGitDir) {
+      consola.info(
+        "Existing Git repository detected. Skipping Git initialization.",
       );
-      consola.success(`Git repository initialized successfully.`);
-    } catch (e) {
-      consola.fail(
-        "Failed to initialize Git repository. Please do it manually.",
-      );
-      consola.error(e);
+    } else {
+      consola.start(`Initializing Git repository...`);
+      try {
+        await runCommand("git", ["init"], outputDir);
+        await runCommand("git", ["add", "-A"], outputDir);
+        await runCommand(
+          "git",
+          ["commit", "-m", '"Initial commit from gasbombe"'],
+          outputDir,
+        );
+        consola.success(`Git repository initialized successfully.`);
+      } catch (e) {
+        consola.fail(
+          "Failed to initialize Git repository. Please do it manually.",
+        );
+        consola.error(e);
+      }
     }
   }
 

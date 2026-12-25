@@ -9,8 +9,8 @@ allowBuilds:
 catalog:
   '@biomejs/biome': ^2.6.12
   '@ciderjs/city-gas': ^1.1.2
-  '@ciderjs/clasp-auth': ^0.4.1
-  '@ciderjs/gasnuki': ^0.5.10
+  '@ciderjs/clasp-auth': ^0.5.0
+  '@ciderjs/gasnuki': ^0.5.11
   '@ciderjs/vitest-plugin-gas-mock': ^0.4.1
   '@google/clasp': ^3.4.1
   '@testing-library/dom': ^10.4.2
@@ -20,7 +20,7 @@ catalog:
   '@types/node': ^26.6.12
   '@types/react': ^19.3.4
   '@types/react-dom': ^19.3.0
-  '@vitejs/plugin-react': ^6.3.1
+  '@vitejs/plugin-react': ^6.4.0
   '@vitejs/plugin-vue': ^6.1.2
   '@vitest/coverage-v8': ^5.1.2
   '@vue/test-utils': ^2.6.0
@@ -30,7 +30,7 @@ catalog:
   react: ^19.3.1
   react-dom: ^19.3.1
   rimraf: ^6.1.6
-  rolldown: 1.5.1
+  rolldown: 1.6.0
   rolldown-plugin-remove-export: ^0.1.5
   typescript: ^7.1.2
   vite: ^8.4.5

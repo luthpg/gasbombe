@@ -26,10 +26,10 @@ By default, `vite.config.ts` includes `gas()` from `vite-plugin-google-apps-scri
 
 You can upload your Clasp authentication json file to your GitHub repository, and use it in CI/CD cycle.
 
-0. Log in with @google/clasp, GitHub CLI
-1. `pnpm run auth repoOwner/repoName` * replace with repository name
-2. Push code, and set Version Tag in GitHub
-3. ...and your codes are pushed and deployed to Apps-Script!
+0. Log in with `@google/clasp` and GitHub CLI, and set the target Apps Script project `scriptId` in `.clasp-dev.json` and `.clasp-prod.json` (using existing or newly created projects)
+1. `pnpm run auth:dev repoOwner/repoName` and `pnpm run auth:prod repoOwner/repoName` (* replace with repository name; uploads `CLASPRC_JSON`, `CLASP_JSON_DEV`, and `CLASP_JSON_PROD`)
+2. Push to `main` (deploys to `dev`) or push a `v*` tag (deploys to `prod`)
+3. ...and your codes are pushed to Apps Script!
 
 ## Managing GAS External Libraries with `dgs` (Agent Skill)
 

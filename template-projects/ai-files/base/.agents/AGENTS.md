@@ -21,17 +21,17 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 
 ## 1. プロジェクト基本コマンド
 
-| コマンド                             | 説明                                                                                                      |
-| :----------------------------------- | :-------------------------------------------------------------------------------------------------------- |
-| `npm run check` / `pnpm run check`   | Biomeによるリント & フォーマット修正（コミット前に必ず実行）                                              |
-| `npm test` / `pnpm test`             | Vitestによる単体テスト実行<%= isCiderjs ? '（`@ciderjs/vitest-plugin-gas-mock` 内包）' : '' %>            |
-| `npm run build` / `pnpm run build`   | プロジェクトの完全ビルド（型チェック、バンドル処理）                                                      |
-| `npm run push` / `pnpm run push`     | `@google/clasp` による GAS へのスクリプト反映（`clasp push`）                                             |
-| `npm run deploy` / `pnpm run deploy` | 新規 GAS デプロイの作成（`clasp create-deployment`）                                                      |
-| `npm run update` / `pnpm run update` | 既存デプロイのバージョン更新（`.env` の `GAS_DEPLOYMENT_ID` を読み込んで `clasp update-deployment` 実行） |
+| コマンド                             | 説明                                                                                           |
+| :----------------------------------- | :--------------------------------------------------------------------------------------------- |
+| `npm run check` / `pnpm run check`   | Biomeによるリント & フォーマット修正（コミット前に必ず実行）                                   |
+| `npm test` / `pnpm test`             | Vitestによる単体テスト実行<%= isCiderjs ? '（`@ciderjs/vitest-plugin-gas-mock` 内包）' : '' %> |
+| `npm run build` / `pnpm run build`   | プロジェクトの完全ビルド（型チェック、バンドル処理）                                           |
+| `npm run push` / `pnpm run push`     | `dev` 環境への GAS スクリプト反映（`push:dev` のエイリアス、本番は `push:prod`）               |
+| `npm run deploy` / `pnpm run deploy` | `dev` 環境の新規 GAS デプロイ作成（`deploy:dev` のエイリアス、本番は `deploy:prod`）           |
+| `npm run update` / `pnpm run update` | `dev` 環境の既存デプロイ更新（`.env.dev` と `.clasp-dev.json` を使用、本番は `update:prod`）   |
 
 <% if (isCiderjs) { -%>
-| `pnpm run auth <owner/repo>` | `@ciderjs/clasp-auth` で clasp 認証情報・プロジェクト情報を GitHub Secrets に登録 |
+| `pnpm run auth <owner/repo>` | `dev` 環境用の認証情報・`.clasp-dev.json` を GitHub Secrets に登録（`auth:dev` 相当、本番は `auth:prod`） |
 <% } -%>
 
 ---
@@ -87,7 +87,7 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 2. **ビルド & Push**: [skills/gas-build-and-push/SKILL.md](skills/gas-build-and-push/SKILL.md)
    - `check` → `test` → `build` → `clasp push` の検証・トラブルシュート。
 3. **デプロイ & CI/CD**: [skills/gas-deploy/SKILL.md](skills/gas-deploy/SKILL.md)
-   <%= isCiderjs ? ' - `@ciderjs/clasp-auth` による GitHub Actions 連携。' : ' - GitHub Actions での `CLASPRC_JSON` / `.clasp.json` シークレットを使った CI/CD 連携。' %>
+   <%= isCiderjs ? ' - `@ciderjs/clasp-auth` による 2 環境（`dev` / `prod`）GitHub Actions 連携。' : ' - GitHub Actions での `CLASPRC_JSON` / `.clasp-dev.json` / `.clasp-prod.json` シークレットを使った CI/CD 連携。' %>
    <% if (isCiderjs) { -%>
 4. **GAS 外部ライブラリ & 型定義管理 (`dgs`)**: [skills/dgs/SKILL.md](skills/dgs/SKILL.md)
    - `appsscript.json` への GAS 外部ライブラリ追加と、サーバー側 TypeScript グローバル型定義（`.d.ts`）の配置・同期（`@google/clasp` ログイン前提）。汎用 JS ライブラリは Rolldown バンドル（`npm` / `pnpm`）を優先。

@@ -103,6 +103,8 @@ describe('generateProject', () => {
     // Default mocks for a successful run
     vi.mocked(fs.access).mockRejectedValue(new Error('ENOENT')); // File doesn't exist
     vi.mocked(fs.mkdir).mockResolvedValue(undefined);
+    vi.mocked(fs.mkdtemp).mockResolvedValue('/tmp/gasbombe-clasp-mock');
+    vi.mocked(fs.rm).mockResolvedValue(undefined);
     vi.mocked(fs.readFile).mockImplementation(async (filePath) => {
       if (typeof filePath === 'string' && filePath.endsWith('catalog.json')) {
         return JSON.stringify({ '@biomejs/biome': '^2.3.6' });
@@ -146,6 +148,10 @@ describe('generateProject', () => {
 
     await generateProject({ ...projectOptions, projectName: '.' });
 
+    expect(consola.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Current directory is not empty.'),
+    );
+    expect(confirm).toHaveBeenCalled();
     expect(fs.mkdir).toHaveBeenCalledWith(process.cwd(), { recursive: true });
     expect(ejs.render).toHaveBeenCalledWith(
       expect.any(String),
@@ -155,6 +161,89 @@ describe('generateProject', () => {
     );
     expect(consola.info).toHaveBeenCalledWith(
       expect.stringContaining("Generating project files from template"),
+    );
+  });
+
+  it('should warn and confirm when "." contains only dotfiles such as .git', async () => {
+    vi.mocked(fs.readdir).mockResolvedValue(['.git'] as any);
+    vi.mocked(confirm).mockResolvedValue(true);
+
+    await generateProject({ ...projectOptions, projectName: '.' });
+
+    expect(consola.warn).toHaveBeenCalledWith(
+      expect.stringContaining('Current directory is not empty.'),
+    );
+    expect(confirm).toHaveBeenCalled();
+  });
+
+  it('should abort without writing files when confirmation prompt is interrupted', async () => {
+    vi.mocked(fs.readdir).mockResolvedValue(['.gitignore'] as any);
+    vi.mocked(confirm).mockRejectedValue(
+      new Error('User force closed the prompt'),
+    );
+
+    await expect(
+      generateProject({ ...projectOptions, projectName: '.' }),
+    ).rejects.toThrow('User force closed the prompt');
+
+    expect(fs.mkdir).not.toHaveBeenCalled();
+    expect(fs.writeFile).not.toHaveBeenCalled();
+  });
+
+  it('should preserve existing clasp and env config files without overwriting', async () => {
+    const existingFiles = [
+      '.clasp-dev.json',
+      '.clasp-prod.json',
+      '.clasp.json',
+      '.env.dev',
+      '.env.prod',
+      '.env',
+    ];
+    vi.mocked(fs.readdir).mockResolvedValue(existingFiles as any);
+    vi.mocked(confirm).mockResolvedValue(true);
+    vi.mocked(glob).mockResolvedValue([
+      ...existingFiles.map((name) => `${name}.ejs`),
+      'package.json.ejs',
+    ]);
+    vi.mocked(fs.access).mockImplementation(async (p) => {
+      if (
+        typeof p === 'string' &&
+        existingFiles.some((name) => p.endsWith(path.sep + name))
+      ) {
+        return undefined;
+      }
+      throw new Error('ENOENT');
+    });
+
+    await generateProject({ ...projectOptions, projectName: '.' });
+
+    const writtenPaths = vi
+      .mocked(fs.writeFile)
+      .mock.calls.map((call) => String(call[0]));
+    for (const name of existingFiles) {
+      expect(writtenPaths).not.toContain(path.join(process.cwd(), name));
+    }
+    expect(writtenPaths).toContain(path.join(process.cwd(), 'package.json'));
+  });
+
+  it('should skip git initialization when .git directory already exists', async () => {
+    vi.mocked(fs.readdir).mockResolvedValue(['.git'] as any);
+    vi.mocked(confirm).mockResolvedValue(true);
+    vi.mocked(fs.access).mockImplementation(async (p) => {
+      if (typeof p === 'string' && p.endsWith(`${path.sep}.git`)) {
+        return undefined;
+      }
+      throw new Error('ENOENT');
+    });
+
+    await generateProject({ ...projectOptions, projectName: '.', git: true });
+
+    const gitCalls = vi
+      .mocked(spawn)
+      .mock.calls.filter((call) => call[0] === 'git');
+    expect(gitCalls.length).toBe(0);
+    expect(consola.info).toHaveBeenCalledWith(
+      'Existing Git repository detected. Skipping Git initialization.',
     );
   });
 
@@ -309,12 +398,12 @@ describe('generateProject', () => {
         expect.stringContaining('It seems you are not logged in to clasp.'),
       );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(DEFAULT_CLASP_CONFIG, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Falling back to template .clasp.json'),
+        expect.stringContaining('Falling back to template .clasp-dev.json'),
       );
     });
 
@@ -339,15 +428,54 @@ describe('generateProject', () => {
       expect(spawn).toHaveBeenCalledWith(
         'pnpm',
         expect.arrayContaining(['dlx', '@google/clasp', 'create']),
-        expect.objectContaining({ cwd: outputDir }),
+        expect.objectContaining({ cwd: '/tmp/gasbombe-clasp-mock' }),
       );
+      expect(fs.rm).toHaveBeenCalledWith('/tmp/gasbombe-clasp-mock', {
+        recursive: true,
+        force: true,
+      });
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify({ scriptId }, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.success).toHaveBeenCalledWith(
-        expect.stringContaining('.clasp.json created successfully'),
+        expect.stringContaining('.clasp-dev.json created successfully'),
+      );
+    });
+
+    it('should run clasp create in a temporary directory without touching existing .clasp.json', async () => {
+      const newScriptId = 'new-script-id-123';
+      vi.mocked(spawn).mockImplementation((_cmd, args) => {
+        const mockProcess = createMockProcess();
+        process.nextTick(() => {
+          if (args?.includes('create')) {
+            mockProcess.stdout.emit(
+              'data',
+              `Created new script: https://script.google.com/d/${newScriptId}/edit`,
+            );
+          }
+          mockProcess.emit('close', 0);
+        });
+        return mockProcess;
+      });
+
+      await generateProject({ ...projectOptions, clasp: 'create' });
+
+      expect(fs.unlink).not.toHaveBeenCalled();
+      expect(fs.writeFile).not.toHaveBeenCalledWith(
+        path.join(outputDir, '.clasp.json'),
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(fs.rm).toHaveBeenCalledWith('/tmp/gasbombe-clasp-mock', {
+        recursive: true,
+        force: true,
+      });
+      expect(fs.writeFile).toHaveBeenCalledWith(
+        path.join(outputDir, '.clasp-dev.json'),
+        JSON.stringify({ scriptId: newScriptId }, null, 2),
+        { encoding: 'utf-8' },
       );
     });
 
@@ -366,12 +494,12 @@ describe('generateProject', () => {
         expect.any(Error),
       );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(DEFAULT_CLASP_CONFIG, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Falling back to template .clasp.json'),
+        expect.stringContaining('Falling back to template .clasp-dev.json'),
       );
     });
 
@@ -393,12 +521,12 @@ describe('generateProject', () => {
         new Error('Could not parse scriptId from clasp output.'),
       );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(DEFAULT_CLASP_CONFIG, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Falling back to template .clasp.json'),
+        expect.stringContaining('Falling back to template .clasp-dev.json'),
       );
     });
 
@@ -428,7 +556,7 @@ describe('generateProject', () => {
       );
       expect(select).toHaveBeenCalled();
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify({ scriptId }, null, 2),
         { encoding: 'utf-8' },
       );
@@ -451,12 +579,12 @@ describe('generateProject', () => {
         'No existing Apps Script projects found. Please create one first.',
       );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(DEFAULT_CLASP_CONFIG, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Falling back to template .clasp.json'),
+        expect.stringContaining('Falling back to template .clasp-dev.json'),
       );
     });
 
@@ -475,23 +603,23 @@ describe('generateProject', () => {
         expect.any(Error),
       );
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(DEFAULT_CLASP_CONFIG, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Falling back to template .clasp.json'),
+        expect.stringContaining('Falling back to template .clasp-dev.json'),
       );
     });
 
-    it('should preserve existing .clasp.json configuration on fallback', async () => {
+    it('should preserve existing .clasp-dev.json configuration on fallback', async () => {
       const existingClaspJson = {
         rootDir: 'dist',
         parentId: ['folder-id-123'],
       };
 
       vi.mocked(fs.readFile).mockImplementation(async (p) => {
-        if (typeof p === 'string' && p.endsWith('.clasp.json')) {
+        if (typeof p === 'string' && p.endsWith('.clasp-dev.json')) {
           return JSON.stringify(existingClaspJson);
         }
         if (typeof p === 'string' && p.endsWith('catalog.json')) {
@@ -511,7 +639,7 @@ describe('generateProject', () => {
       await generateProject({ ...projectOptions, clasp: 'create' });
 
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(
           {
             ...DEFAULT_CLASP_CONFIG,
@@ -530,18 +658,18 @@ describe('generateProject', () => {
       await generateProject({ ...projectOptions, clasp: 'input', claspProjectId });
 
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify({ scriptId: claspProjectId }, null, 2),
         { encoding: 'utf-8' },
       );
     });
 
-    it('should update an existing .clasp.json file', async () => {
+    it('should update an existing .clasp-dev.json file', async () => {
       const existingClaspJson = { scriptId: 'old-id', rootDir: './dist' };
       const newScriptId = 'new-id';
 
       vi.mocked(fs.readFile).mockImplementation(async (p) => {
-        if (typeof p === 'string' && p.endsWith('.clasp.json')) {
+        if (typeof p === 'string' && p.endsWith('.clasp-dev.json')) {
           return JSON.stringify(existingClaspJson);
         }
         if (typeof p === 'string' && p.endsWith('catalog.json')) {
@@ -558,12 +686,12 @@ describe('generateProject', () => {
 
       const expectedJson = { ...existingClaspJson, scriptId: newScriptId };
       expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(outputDir, '.clasp.json'),
+        path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify(expectedJson, null, 2),
         { encoding: 'utf-8' },
       );
       expect(consola.success).toHaveBeenCalledWith(
-        expect.stringContaining('.clasp.json updated successfully'),
+        expect.stringContaining('.clasp-dev.json updated successfully'),
       );
     });
   });

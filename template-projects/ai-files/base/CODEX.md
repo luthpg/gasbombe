@@ -24,8 +24,8 @@ Codex および ChatGPT は、以下の英語制約ブロックおよび日本�
 - **リント & フォーマット**: `pnpm run check` (Biome)
 - **テスト実行**: `pnpm test` (Vitest + GAS Mock)
 - **ビルド**: `pnpm run build`
-- **GAS 反映**: `pnpm run push` (`clasp push`)
-- **デプロイ**: `pnpm run deploy` (`clasp create-deployment`)
+- **GAS 反映**: `pnpm run push` / `pnpm run push:dev` / `pnpm run push:prod`（無印は `:dev` エイリアス）
+- **デプロイ**: `pnpm run deploy` / `pnpm run deploy:dev` / `pnpm run deploy:prod`（既存更新は `update` / `update:dev` / `update:prod`）
 
 ---
 
