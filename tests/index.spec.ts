@@ -174,6 +174,20 @@ describe('generateProject', () => {
     expect(confirm).toHaveBeenCalled();
   });
 
+  it('should abort without writing files when confirmation prompt is interrupted', async () => {
+    vi.mocked(fs.readdir).mockResolvedValue(['.gitignore'] as any);
+    vi.mocked(confirm).mockRejectedValue(
+      new Error('User force closed the prompt'),
+    );
+
+    await expect(
+      generateProject({ ...projectOptions, projectName: '.' }),
+    ).rejects.toThrow('User force closed the prompt');
+
+    expect(fs.mkdir).not.toHaveBeenCalled();
+    expect(fs.writeFile).not.toHaveBeenCalled();
+  });
+
   it('should preserve existing clasp and env config files without overwriting', async () => {
     const existingFiles = [
       '.clasp-dev.json',
@@ -421,6 +435,52 @@ describe('generateProject', () => {
       );
       expect(consola.success).toHaveBeenCalledWith(
         expect.stringContaining('.clasp-dev.json created successfully'),
+      );
+    });
+
+    it('should preserve and restore existing .clasp.json when clasp create runs', async () => {
+      const legacyContent = JSON.stringify({ scriptId: 'legacy-script-id' });
+      const newScriptId = 'new-script-id-123';
+      vi.mocked(fs.access).mockImplementation(async (p) => {
+        if (typeof p === 'string' && p.endsWith(`${path.sep}.clasp.json`)) {
+          return undefined;
+        }
+        throw new Error('ENOENT');
+      });
+      vi.mocked(fs.readFile).mockImplementation(async (p) => {
+        if (typeof p === 'string' && p.endsWith(`${path.sep}.clasp.json`)) {
+          return legacyContent;
+        }
+        if (typeof p === 'string' && p.endsWith('catalog.json')) {
+          return JSON.stringify({ '@biomejs/biome': '^2.0.0' });
+        }
+        return 'template content';
+      });
+      vi.mocked(spawn).mockImplementation((_cmd, args) => {
+        const mockProcess = createMockProcess();
+        process.nextTick(() => {
+          if (args?.includes('create')) {
+            mockProcess.stdout.emit(
+              'data',
+              `Created new script: https://script.google.com/d/${newScriptId}/edit`,
+            );
+          }
+          mockProcess.emit('close', 0);
+        });
+        return mockProcess;
+      });
+
+      await generateProject({ ...projectOptions, clasp: 'create' });
+
+      expect(fs.writeFile).toHaveBeenCalledWith(
+        path.join(outputDir, '.clasp.json'),
+        legacyContent,
+        { encoding: 'utf-8' },
+      );
+      expect(fs.writeFile).toHaveBeenCalledWith(
+        path.join(outputDir, '.clasp-dev.json'),
+        JSON.stringify({ scriptId: newScriptId }, null, 2),
+        { encoding: 'utf-8' },
       );
     });
 

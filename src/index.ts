@@ -210,13 +210,19 @@ async function handleClaspSetup(
   let scriptId: string | undefined;
 
   switch (claspOption) {
-    case "create":
+    case "create": {
+      const tempClaspJsonPath = path.join(outputDir, ".clasp.json");
+      let legacyClaspJsonContent: string | null = null;
       try {
-        const tempClaspJsonPath = path.join(outputDir, ".clasp.json");
-        try {
+        await fs.access(tempClaspJsonPath);
+        legacyClaspJsonContent = await fs.readFile(tempClaspJsonPath, "utf-8");
+      } catch {
+        // No existing .clasp.json, which is fine.
+      }
+
+      try {
+        if (legacyClaspJsonContent !== null) {
           await fs.unlink(tempClaspJsonPath);
-        } catch {
-          // No existing .clasp.json, which is fine.
         }
 
         const result = await runCommand(
@@ -246,12 +252,18 @@ async function handleClaspSetup(
         return;
       } finally {
         try {
-          await fs.unlink(path.join(outputDir, ".clasp.json"));
+          await fs.unlink(tempClaspJsonPath);
         } catch {
           // No temporary .clasp.json to clean up.
         }
+        if (legacyClaspJsonContent !== null) {
+          await fs.writeFile(tempClaspJsonPath, legacyClaspJsonContent, {
+            encoding: "utf-8",
+          });
+        }
       }
       break;
+    }
 
     case "list":
       try {
@@ -360,25 +372,26 @@ export async function generateProject({
   );
 
   if (isCurrentDir) {
+    let files: string[] = [];
     try {
-      const files = await fs.readdir(outputDir);
-
-      if (files.length > 0) {
-        consola.warn(
-          "Current directory is not empty. Existing files may be overwritten (existing .clasp*.json and .env* files are preserved).",
-        );
-        const proceed = await confirm({
-          message: "Current directory is not empty. Proceed anyway?",
-          default: false,
-        });
-
-        if (!proceed) {
-          consola.warn("Operation cancelled.");
-          process.exit(0);
-        }
-      }
+      files = await fs.readdir(outputDir);
     } catch {
       // Directory does not exist, then mkdir will create it.
+    }
+
+    if (files.length > 0) {
+      consola.warn(
+        "Current directory is not empty. Existing files may be overwritten (existing .clasp*.json and .env* files are preserved).",
+      );
+      const proceed = await confirm({
+        message: "Current directory is not empty. Proceed anyway?",
+        default: false,
+      });
+
+      if (!proceed) {
+        consola.warn("Operation cancelled.");
+        process.exit(0);
+      }
     }
   } else {
     try {
