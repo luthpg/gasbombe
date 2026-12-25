@@ -103,6 +103,8 @@ describe('generateProject', () => {
     // Default mocks for a successful run
     vi.mocked(fs.access).mockRejectedValue(new Error('ENOENT')); // File doesn't exist
     vi.mocked(fs.mkdir).mockResolvedValue(undefined);
+    vi.mocked(fs.mkdtemp).mockResolvedValue('/tmp/gasbombe-clasp-mock');
+    vi.mocked(fs.rm).mockResolvedValue(undefined);
     vi.mocked(fs.readFile).mockImplementation(async (filePath) => {
       if (typeof filePath === 'string' && filePath.endsWith('catalog.json')) {
         return JSON.stringify({ '@biomejs/biome': '^2.3.6' });
@@ -426,8 +428,12 @@ describe('generateProject', () => {
       expect(spawn).toHaveBeenCalledWith(
         'pnpm',
         expect.arrayContaining(['dlx', '@google/clasp', 'create']),
-        expect.objectContaining({ cwd: outputDir }),
+        expect.objectContaining({ cwd: '/tmp/gasbombe-clasp-mock' }),
       );
+      expect(fs.rm).toHaveBeenCalledWith('/tmp/gasbombe-clasp-mock', {
+        recursive: true,
+        force: true,
+      });
       expect(fs.writeFile).toHaveBeenCalledWith(
         path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify({ scriptId }, null, 2),
@@ -438,24 +444,8 @@ describe('generateProject', () => {
       );
     });
 
-    it('should preserve and restore existing .clasp.json when clasp create runs', async () => {
-      const legacyContent = JSON.stringify({ scriptId: 'legacy-script-id' });
+    it('should run clasp create in a temporary directory without touching existing .clasp.json', async () => {
       const newScriptId = 'new-script-id-123';
-      vi.mocked(fs.access).mockImplementation(async (p) => {
-        if (typeof p === 'string' && p.endsWith(`${path.sep}.clasp.json`)) {
-          return undefined;
-        }
-        throw new Error('ENOENT');
-      });
-      vi.mocked(fs.readFile).mockImplementation(async (p) => {
-        if (typeof p === 'string' && p.endsWith(`${path.sep}.clasp.json`)) {
-          return legacyContent;
-        }
-        if (typeof p === 'string' && p.endsWith('catalog.json')) {
-          return JSON.stringify({ '@biomejs/biome': '^2.0.0' });
-        }
-        return 'template content';
-      });
       vi.mocked(spawn).mockImplementation((_cmd, args) => {
         const mockProcess = createMockProcess();
         process.nextTick(() => {
@@ -472,11 +462,16 @@ describe('generateProject', () => {
 
       await generateProject({ ...projectOptions, clasp: 'create' });
 
-      expect(fs.writeFile).toHaveBeenCalledWith(
+      expect(fs.unlink).not.toHaveBeenCalled();
+      expect(fs.writeFile).not.toHaveBeenCalledWith(
         path.join(outputDir, '.clasp.json'),
-        legacyContent,
-        { encoding: 'utf-8' },
+        expect.anything(),
+        expect.anything(),
       );
+      expect(fs.rm).toHaveBeenCalledWith('/tmp/gasbombe-clasp-mock', {
+        recursive: true,
+        force: true,
+      });
       expect(fs.writeFile).toHaveBeenCalledWith(
         path.join(outputDir, '.clasp-dev.json'),
         JSON.stringify({ scriptId: newScriptId }, null, 2),

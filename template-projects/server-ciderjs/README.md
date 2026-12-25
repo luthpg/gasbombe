@@ -17,7 +17,10 @@ Create the workflow below in the generated project's repository; pushing a Versi
    - `CLASPRC_JSON`: Base64-encoded contents of `~/.clasprc.json` (Clasp credentials).
    - `CLASP_JSON_DEV`: Base64-encoded contents of `.clasp-dev.json` (dev project configuration).
    - `CLASP_JSON_PROD`: Base64-encoded contents of `.clasp-prod.json` (prod project configuration).
-4. Add `.github/workflows/deploy.yml` using `ciderjs/setup-clasp-auth@v0.5.0` and commit it with your code:
+4. For the initial Web App / API deployment, run `pnpm run build && pnpm run push:dev && pnpm run deploy:dev` (and `:prod` for production) once locally, then register the issued Deployment IDs as repository Actions Secrets (`GAS_DEPLOYMENT_ID_DEV` and `GAS_DEPLOYMENT_ID_PROD`) so CI updates the existing deployments without changing URLs:
+   - `gh secret set GAS_DEPLOYMENT_ID_DEV --repo repoOwner/repoName`
+   - `gh secret set GAS_DEPLOYMENT_ID_PROD --repo repoOwner/repoName`
+5. Add `.github/workflows/deploy.yml` using `ciderjs/setup-clasp-auth@v0.5.0` and commit it with your code:
 
 ```yaml
 name: Deploy Apps Script
@@ -55,21 +58,21 @@ jobs:
           clasprc_json: ${{ secrets.CLASPRC_JSON }}
           clasp_json: ${{ secrets.CLASP_JSON_PROD }}
           clasp_json_path: .clasp-prod.json
-      - if: github.ref_type == 'branch'
-        run: pnpm run push:dev && pnpm run deploy:dev
-      - if: github.ref_type == 'tag'
-        run: pnpm run push:prod && pnpm run deploy:prod
+      - name: Push & Update (dev)
+        if: github.ref_type == 'branch'
+        env:
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID_DEV }}
+        run: pnpm run push:dev && pnpm run update:dev
+      - name: Push & Update (prod)
+        if: github.ref_type == 'tag'
+        env:
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID_PROD }}
+        run: pnpm run push:prod && pnpm run update:prod
 ```
 
-1. Push to `main` (dev) or push a matching tag such as `v0.1.0` (prod). The workflow builds the project, pushes it to Apps Script, and creates a deployment.
+1. Push to `main` (dev) or push a matching tag such as `v0.1.0` (prod). The workflow builds the project, pushes it to Apps Script, and updates the existing deployment while keeping the same URL.
 
-To update an existing deployment, replace `deploy:dev` / `deploy:prod` with `update:dev` / `update:prod` and add repository Actions Secrets named `GAS_DEPLOYMENT_ID_DEV` / `GAS_DEPLOYMENT_ID_PROD`:
-
-```yaml
-- run: pnpm run update:prod
-  env:
-    GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID_PROD }}
-```
+> If your script does not use a versioned deployment (for example, time-driven triggers only), you can omit `&& pnpm run update:*` and run `pnpm run push:dev` / `pnpm run push:prod` only.
 
 ## Managing GAS External Libraries with `dgs` (Agent Skill)
 

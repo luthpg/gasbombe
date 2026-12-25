@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { confirm, select } from "@inquirer/prompts";
@@ -211,20 +212,9 @@ async function handleClaspSetup(
 
   switch (claspOption) {
     case "create": {
-      const tempClaspJsonPath = path.join(outputDir, ".clasp.json");
-      let legacyClaspJsonContent: string | null = null;
+      let tempDir: string | null = null;
       try {
-        await fs.access(tempClaspJsonPath);
-        legacyClaspJsonContent = await fs.readFile(tempClaspJsonPath, "utf-8");
-      } catch {
-        // No existing .clasp.json, which is fine.
-      }
-
-      try {
-        if (legacyClaspJsonContent !== null) {
-          await fs.unlink(tempClaspJsonPath);
-        }
-
+        tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "gasbombe-clasp-"));
         const result = await runCommand(
           cmd,
           [
@@ -236,7 +226,7 @@ async function handleClaspSetup(
             "--type",
             "standalone",
           ],
-          outputDir,
+          tempDir,
           true,
         );
         const match = result.match(/Created new script: .+\/d\/(.+)\/edit/);
@@ -251,15 +241,12 @@ async function handleClaspSetup(
         await fallbackClaspJson(outputDir, existingClaspJson);
         return;
       } finally {
-        try {
-          await fs.unlink(tempClaspJsonPath);
-        } catch {
-          // No temporary .clasp.json to clean up.
-        }
-        if (legacyClaspJsonContent !== null) {
-          await fs.writeFile(tempClaspJsonPath, legacyClaspJsonContent, {
-            encoding: "utf-8",
-          });
+        if (tempDir) {
+          try {
+            await fs.rm(tempDir, { recursive: true, force: true });
+          } catch {
+            // Best-effort cleanup of temporary clasp directory.
+          }
         }
       }
       break;
