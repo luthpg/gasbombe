@@ -17,7 +17,7 @@ Create the workflow below in the generated project's repository; pushing a Versi
    - `CLASPRC_JSON`: Base64-encoded contents of `~/.clasprc.json` (Clasp credentials).
    - `CLASP_JSON_DEV`: Base64-encoded contents of `.clasp-dev.json` (dev project configuration).
    - `CLASP_JSON_PROD`: Base64-encoded contents of `.clasp-prod.json` (prod project configuration).
-4. For the initial Web App / API deployment, run `pnpm run build && pnpm run push:dev && pnpm run deploy:dev` (and `:prod` for production) once locally, then register the issued Deployment IDs as repository Actions Secrets (`GAS_DEPLOYMENT_ID_DEV` and `GAS_DEPLOYMENT_ID_PROD`) so CI updates the existing deployments without changing URLs:
+4. _(Optional — Web App / API deployments only)_ Once you configure `webapp` or `executionApi` in `src/appsscript.json` (with an entry point such as `doGet`/`doPost`), run `pnpm run build && pnpm run push:dev && pnpm run deploy:dev` (and `:prod` for production) once locally, then register the issued Deployment IDs as repository Actions Secrets (`GAS_DEPLOYMENT_ID_DEV` and `GAS_DEPLOYMENT_ID_PROD`) so CI updates the existing deployments without changing URLs (for trigger-only scripts, skip this step and omit `&& pnpm run update:*` below):
    - `gh secret set GAS_DEPLOYMENT_ID_DEV --repo repoOwner/repoName`
    - `gh secret set GAS_DEPLOYMENT_ID_PROD --repo repoOwner/repoName`
 5. Add `.github/workflows/deploy.yml` using `ciderjs/setup-clasp-auth@v0.5.0` and commit it with your code:
@@ -30,6 +30,9 @@ on:
     tags: ["v*"]
 permissions:
   contents: read
+concurrency:
+  group: deploy-${{ github.ref_type == 'tag' && 'prod' || 'dev' }}
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -43,6 +46,7 @@ jobs:
           node-version: "24"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm run check && pnpm run test
       - run: pnpm run build
       - name: Restore Clasp configuration (dev)
         if: github.ref_type == 'branch'
