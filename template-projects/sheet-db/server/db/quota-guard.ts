@@ -88,15 +88,27 @@ function getManagedTrimmableSheets(
 
   for (const role of SHEET_ROLES) {
     if (!TRIMMABLE_ROLES.has(role)) continue;
+    const expectedMarker = makeSheetRoleMarker(role);
     const savedId = idMap[role];
     const sheet = savedId != null ? ss.getSheetById(savedId) : null;
+    let matched = false;
     if (sheet != null) {
-      if (!resolvedIds.has(sheet.getSheetId())) {
-        resolvedIds.add(sheet.getSheetId());
-        resolved.push(sheet);
+      try {
+        // biome-ignore lint/plugin/@ciderjs/gasalarm/no-api-in-loop: 保存済みsheetIdのシートが別ロール/ビューへ差し替わっていないかA1マーカーを検証するため（最大4ロール）
+        const a1 = String(sheet.getRange(1, 1).getValue() ?? "").trim();
+        if (a1 === expectedMarker) {
+          if (!resolvedIds.has(sheet.getSheetId())) {
+            resolvedIds.add(sheet.getSheetId());
+            resolved.push(sheet);
+          }
+          matched = true;
+        }
+      } catch {
+        // 読み取り失敗時はフォールバック走査へ回す
       }
-    } else {
-      unresolvedMarkers.add(makeSheetRoleMarker(role));
+    }
+    if (!matched) {
+      unresolvedMarkers.add(expectedMarker);
     }
   }
 

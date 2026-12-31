@@ -303,6 +303,60 @@ describe("transaction / validation / audit-log / rollback / standalone", () => {
     expect(mst.sheet.getLastRow()).toBe(3);
   });
 
+  it("setupSheets 修復が View_Assets の利用者追加列の3行目数式・値を上書き消去しないこと", () => {
+    const fake = createFakeSpreadsheet();
+    fake.addSheet(
+      "Records",
+      [
+        [
+          makeSheetRoleMarker("records"),
+          "Col_id",
+          "Col_assetName",
+          "Col_version",
+        ],
+        [ROW_HEADER_ANCHOR, "ID", "品名", "Ver"],
+        ["", "AST-2026-0001", "ThinkPad", "1"],
+      ],
+      101,
+    );
+    fake.addSheet(
+      "Masters",
+      [
+        [
+          makeSheetRoleMarker("masters"),
+          "Col_masterType",
+          "Col_code",
+          "Col_label",
+        ],
+        [ROW_HEADER_ANCHOR, "種別", "コード", "名称"],
+        ["", "category", "PC", "PC本体"],
+      ],
+      102,
+    );
+    const view = fake.addSheet(
+      "View_Assets",
+      [
+        [
+          makeSheetRoleMarker("view_assets"),
+          "Col_id",
+          "Col_customNote",
+          "Col_assetName",
+        ],
+        [ROW_HEADER_ANCHOR, "ID", "カスタムメモ", "品名"],
+        ["", "", "=42", ""],
+      ],
+      103,
+    );
+    view.sheet.getRange(3, 3).setFormula("=42");
+
+    setupSheets(fake.spreadsheet);
+
+    expect(view.sheet.getRange(3, 3).getValue()).toBe("=42");
+    expect(view.formulas.get("3:3")).toBe("=42");
+    expect(view.formulas.get("3:2")).toContain("'Records'!B3:B");
+    expect(view.formulas.get("3:4")).toContain("'Records'!C3:C");
+  });
+
   it("validateOperations: バッチ内重複 recordId・状態遷移・restore シリアル重複・空マスタを検出すること", () => {
     const existingById = new Map([
       [

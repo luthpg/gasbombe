@@ -310,16 +310,26 @@ function setupViewAssetsFormula(
   }
 
   if (row3FormulaByColIdx.size > 0) {
-    const colIndices = [...row3FormulaByColIdx.keys()];
-    const minIdx = Math.min(...colIndices);
-    const maxIdx = Math.max(...colIndices);
-    const row3Formulas = Array.from(
-      { length: maxIdx - minIdx + 1 },
-      (_, offset) => row3FormulaByColIdx.get(minIdx + offset) ?? "",
-    );
-    viewSheet
-      .getRange(3, minIdx + 1, 1, row3Formulas.length)
-      .setFormulas([row3Formulas]);
+    const sortedIndices = [...row3FormulaByColIdx.keys()].sort((a, b) => a - b);
+    const runs: Array<{ startColIdx: number; formulas: string[] }> = [];
+    for (const colIdx of sortedIndices) {
+      const formula = row3FormulaByColIdx.get(colIdx);
+      if (formula == null) continue;
+      const lastRun = runs[runs.length - 1];
+      if (
+        lastRun != null &&
+        lastRun.startColIdx + lastRun.formulas.length === colIdx
+      ) {
+        lastRun.formulas.push(formula);
+      } else {
+        runs.push({ startColIdx: colIdx, formulas: [formula] });
+      }
+    }
+    for (const run of runs) {
+      viewSheet
+        .getRange(3, run.startColIdx + 1, 1, run.formulas.length)
+        .setFormulas([run.formulas]);
+    }
   }
 }
 
