@@ -238,6 +238,8 @@ function setupViewAssetsFormula(
   const recIdIdx = recordsKeyToIndex.get("Col_id");
   const recIdLetter = recIdIdx != null ? columnToLetter(recIdIdx + 1) : null;
 
+  const row3FormulaByColIdx = new Map<number, string>();
+
   // 1. Records の各 Col_* を View_Assets 側の対応列へ動的にミラーする（列入れ替え・26列超対応）
   // 空行・任意空欄が ARRAYFORMULA で数値 0 に評価されないよう空セルガードを付与する
   for (const col of ASSET_COLUMNS) {
@@ -251,7 +253,7 @@ function setupViewAssetsFormula(
           ? `=ARRAYFORMULA(IF('${recName}'!${recIdLetter}3:${recIdLetter}="","",'${recName}'!${recColLetter}3:${recColLetter}))`
           : `=ARRAYFORMULA(IF(('${recName}'!${recIdLetter}3:${recIdLetter}="")+('${recName}'!${recColLetter}3:${recColLetter}=""),"",'${recName}'!${recColLetter}3:${recColLetter}))`
         : `=ARRAYFORMULA('${recName}'!${recColLetter}3:${recColLetter})`;
-    viewSheet.getRange(3, viewIdx + 1).setFormula(formula);
+    row3FormulaByColIdx.set(viewIdx, formula);
   }
 
   // 2. Masters の Col_masterType / Col_code / Col_label を動的解決して VLOOKUP 結合式を構築
@@ -260,53 +262,64 @@ function setupViewAssetsFormula(
   const mstCodeIdx = mastersKeyToIndex.get("Col_code");
   const mstLabelIdx = mastersKeyToIndex.get("Col_label");
   if (
-    viewIdIdx == null ||
-    mstTypeIdx == null ||
-    mstCodeIdx == null ||
-    mstLabelIdx == null
+    viewIdIdx != null &&
+    mstTypeIdx != null &&
+    mstCodeIdx != null &&
+    mstLabelIdx != null
   ) {
-    return;
+    const idLetter = columnToLetter(viewIdIdx + 1);
+    const mstTypeLetter = columnToLetter(mstTypeIdx + 1);
+    const mstCodeLetter = columnToLetter(mstCodeIdx + 1);
+    const mstLabelLetter = columnToLetter(mstLabelIdx + 1);
+
+    const lookupSpecs: {
+      sourceColKey: string;
+      labelColKey: string;
+      masterType: string;
+    }[] = [
+      {
+        sourceColKey: "Col_category",
+        labelColKey: "Col_categoryLabel",
+        masterType: "category",
+      },
+      {
+        sourceColKey: "Col_subCategory",
+        labelColKey: "Col_subCategoryLabel",
+        masterType: "sub_category",
+      },
+      {
+        sourceColKey: "Col_status",
+        labelColKey: "Col_statusLabel",
+        masterType: "status",
+      },
+      {
+        sourceColKey: "Col_location",
+        labelColKey: "Col_locationLabel",
+        masterType: "location",
+      },
+    ];
+
+    for (const spec of lookupSpecs) {
+      const srcViewIdx = viewKeyToIndex.get(spec.sourceColKey);
+      const lblViewIdx = viewKeyToIndex.get(spec.labelColKey);
+      if (srcViewIdx == null || lblViewIdx == null) continue;
+      const srcLetter = columnToLetter(srcViewIdx + 1);
+      const formula = `=ARRAYFORMULA(IF(${idLetter}3:${idLetter}="","",IFERROR(VLOOKUP("${spec.masterType}:"&${srcLetter}3:${srcLetter},{'${mstName}'!${mstTypeLetter}3:${mstTypeLetter}&":"&'${mstName}'!${mstCodeLetter}3:${mstCodeLetter},'${mstName}'!${mstLabelLetter}3:${mstLabelLetter}},2,FALSE),${srcLetter}3:${srcLetter})))`;
+      row3FormulaByColIdx.set(lblViewIdx, formula);
+    }
   }
 
-  const idLetter = columnToLetter(viewIdIdx + 1);
-  const mstTypeLetter = columnToLetter(mstTypeIdx + 1);
-  const mstCodeLetter = columnToLetter(mstCodeIdx + 1);
-  const mstLabelLetter = columnToLetter(mstLabelIdx + 1);
-
-  const lookupSpecs: {
-    sourceColKey: string;
-    labelColKey: string;
-    masterType: string;
-  }[] = [
-    {
-      sourceColKey: "Col_category",
-      labelColKey: "Col_categoryLabel",
-      masterType: "category",
-    },
-    {
-      sourceColKey: "Col_subCategory",
-      labelColKey: "Col_subCategoryLabel",
-      masterType: "sub_category",
-    },
-    {
-      sourceColKey: "Col_status",
-      labelColKey: "Col_statusLabel",
-      masterType: "status",
-    },
-    {
-      sourceColKey: "Col_location",
-      labelColKey: "Col_locationLabel",
-      masterType: "location",
-    },
-  ];
-
-  for (const spec of lookupSpecs) {
-    const srcViewIdx = viewKeyToIndex.get(spec.sourceColKey);
-    const lblViewIdx = viewKeyToIndex.get(spec.labelColKey);
-    if (srcViewIdx == null || lblViewIdx == null) continue;
-    const srcLetter = columnToLetter(srcViewIdx + 1);
-    const formula = `=ARRAYFORMULA(IF(${idLetter}3:${idLetter}="","",IFERROR(VLOOKUP("${spec.masterType}:"&${srcLetter}3:${srcLetter},{'${mstName}'!${mstTypeLetter}3:${mstTypeLetter}&":"&'${mstName}'!${mstCodeLetter}3:${mstCodeLetter},'${mstName}'!${mstLabelLetter}3:${mstLabelLetter}},2,FALSE),${srcLetter}3:${srcLetter})))`;
-    viewSheet.getRange(3, lblViewIdx + 1).setFormula(formula);
+  if (row3FormulaByColIdx.size > 0) {
+    const colIndices = [...row3FormulaByColIdx.keys()];
+    const minIdx = Math.min(...colIndices);
+    const maxIdx = Math.max(...colIndices);
+    const row3Formulas = Array.from(
+      { length: maxIdx - minIdx + 1 },
+      (_, offset) => row3FormulaByColIdx.get(minIdx + offset) ?? "",
+    );
+    viewSheet
+      .getRange(3, minIdx + 1, 1, row3Formulas.length)
+      .setFormulas([row3Formulas]);
   }
 }
 
@@ -460,6 +473,7 @@ export function syncDataValidationsUnlocked(
         .requireValueInList(codes, true)
         .setAllowInvalid(false)
         .build();
+      // biome-ignore lint/plugin/@ciderjs/gasalarm/no-api-in-loop: 非連続4列のマスター入力規則のみ更新（全列一括更新は他列のユーザー入力規則を上書きする恐れがあるため）
       recordsSheet.getRange(3, c + 1, targetRows, 1).setDataValidation(rule);
       syncedColumns.push(colKey);
     } catch {
