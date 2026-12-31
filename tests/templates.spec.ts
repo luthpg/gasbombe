@@ -435,6 +435,63 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
       expect(renderedGuide).toContain("スタンドアロン GAS");
     });
 
+    it("gasnuki-types.md は CiderJS SPA テンプレートのみに配布され、server-only / 非 CiderJS テンプレートには含まれないこと", async () => {
+      const gasnukiTemplates = ["react-ciderjs", "vue-ciderjs", "sheet-db"];
+      const nonGasnukiTemplates = [
+        "server-ciderjs",
+        "webhook",
+        "automation",
+        "server-ts",
+        "server-js",
+        "react",
+        "vue",
+        "html-js",
+      ];
+
+      for (const name of gasnukiTemplates) {
+        const rulePath = path.resolve(
+          distTemplatesDir,
+          name,
+          ".agents",
+          "rules",
+          "gasnuki-types.md.ejs",
+        );
+        const content = await fs.readFile(rulePath, "utf-8");
+        expect(content).toContain("pnpm exec gasnuki --check --strict");
+      }
+
+      for (const name of nonGasnukiTemplates) {
+        const rulePath = path.resolve(
+          distTemplatesDir,
+          name,
+          ".agents",
+          "rules",
+          "gasnuki-types.md.ejs",
+        );
+        await expect(fs.access(rulePath)).rejects.toThrow();
+      }
+    });
+
+    it("gas-constraints.md の EJS 展開で空の見出し（##）が残らないこと", async () => {
+      const gasConstraintsEjs = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "common",
+          ".agents",
+          "rules",
+          "gas-constraints.md.ejs",
+        ),
+        "utf-8",
+      );
+      for (const isCiderjs of [false, true]) {
+        const rendered = ejs.render(gasConstraintsEjs, {
+          isCiderjs,
+          isServerOnly: false,
+        });
+        expect(rendered).not.toMatch(/^##\s*$/m);
+      }
+    });
+
     it("common テンプレートに 2 環境用の .clasp-*.json と .env.* が配置され EJS が展開されること", async () => {
       for (const env of ["dev", "prod"] as const) {
         const claspEjs = await fs.readFile(

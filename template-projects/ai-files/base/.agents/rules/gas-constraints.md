@@ -62,7 +62,7 @@ if (!apiKey) {
 }
 ```
 
-## <% if (isCiderjs) { -%>
+<% if (isCiderjs) { -%>
 
 ## 5. `@ciderjs/gasalarm` による静的検証
 

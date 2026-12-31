@@ -166,12 +166,12 @@ export const TEMPLATE_AI_MAPPING: Record<string, string[]> = {
   "server-ciderjs": ["server", "ciderjs"],
   webhook: ["server", "webhook", "dgs"],
   automation: ["server", "automation", "dgs"],
-  "sheet-db": ["spa", "ciderjs", "sheet-db"],
+  "sheet-db": ["spa", "ciderjs", "ciderjs-spa", "sheet-db"],
   react: ["spa"],
   vue: ["spa"],
   "html-js": ["spa"],
-  "react-ciderjs": ["spa", "ciderjs"],
-  "vue-ciderjs": ["spa", "ciderjs"],
+  "react-ciderjs": ["spa", "ciderjs", "ciderjs-spa"],
+  "vue-ciderjs": ["spa", "ciderjs", "ciderjs-spa"],
 };
 
 /**
