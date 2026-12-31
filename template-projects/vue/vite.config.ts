@@ -19,6 +19,6 @@ export default defineConfig({
     },
   },
   // Note: `gas()` is only required when using GAS scriptlets (`HtmlService.createTemplateFromFile()`).
-  // If using `createHtmlOutputFromFile()`, you can remove `gas()` to skip Terser (`ascii_only` / comment stripping) and scriptlet quote escaping.
+  // If using `createHtmlOutputFromFile()`, you can remove `gas()` to skip Terser (`ascii_only` / comment stripping) and scriptlet quote replacement.
   plugins: [vue(), gas(), viteSingleFile()],
 });

@@ -21,7 +21,7 @@ By default, `vite.config.ts` includes `gas()` from `vite-plugin-google-apps-scri
 - **When you do NOT use scriptlets**: If you use `HtmlService.createHtmlOutputFromFile("index")` instead of `createTemplateFromFile()`, **you do not need `gas()`**. You can remove `gas()` from `vite.config.ts` to skip Terser minification and scriptlet sanitization.
 - **Behavior when keeping `gas()` enabled**:
   1. **Terser defaults (`format.ascii_only: true`, `format.comments: false`)**: Escapes non-ASCII / special Unicode characters (such as `U+2028`) and strips comments safely for `HtmlTemplate.evaluate()`. You can merge custom options via `gas({ minify: { terserOptions: { ... } } })`.
-  2. **Scriptlet quote protection**: Escapes unescaped single quotes around GAS scriptlets (`<?!= ... ?>`). Customize or disable via `gas({ replace: { useDefault: false, replaceRules: [...] } })`.
+  2. **Scriptlet quote replacement**: Replaces double quotes wrapping GAS scriptlets (`"<?!= ... ?>"` → `'<?!= ... ?>'`). If a scriptlet body contains quotes or backslashes, replacement is skipped with a warning. Customize or disable via `gas({ replace: { useDefault: false, replaceRules: [...] } })`.
   3. **Plugin order**: Always place `gas()` **before** `viteSingleFile()` in `vite.config.ts`.
 
 ## Using Clasp authentication in CI/CD workflow with @ciderjs/clasp-auth
