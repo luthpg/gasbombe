@@ -144,10 +144,16 @@ async function copyAndRenameFilesRecursively(
         const processed = processPackageJson(parsed, catalog);
         fs.writeFileSync(`${destPath}.ejs`, JSON.stringify(processed, null, 2));
       } else if (item.startsWith("common_")) {
-        const newDestPath = `${path.join(destDir, item.replace("common_", ""))}.ejs`;
+        const renamed = path.join(destDir, item.replace("common_", ""));
+        const newDestPath = renamed.endsWith(".ejs")
+          ? renamed
+          : `${renamed}.ejs`;
         fs.copyFileSync(sourcePath, newDestPath);
       } else {
-        fs.copyFileSync(sourcePath, `${destPath}.ejs`);
+        const newDestPath = destPath.endsWith(".ejs")
+          ? destPath
+          : `${destPath}.ejs`;
+        fs.copyFileSync(sourcePath, newDestPath);
       }
     }
   }

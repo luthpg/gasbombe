@@ -9,13 +9,23 @@
     "ignoreUnknown": false,
     "includes": [
       "src/**/*",
+<% if (!isServerOnly) { -%>
       "server/**/*",
+      "shared/**/*",
+<% } -%>
       "tests/**/*",
+<% if (!isServerOnly && templateType !== "html-js") { -%>
       "types/**/*",
+<% } -%>
       "./*.ts",
+      "./*.js",
+      "./*.mjs",
       "./*.json",
+      "./*.md"<% if (!isServerOnly) { %>,
+<% if (isCiderjs) { -%>
       "!src/generated/**/*",
-      "!types/appsscript/client.ts"
+<% } -%>
+      "!types/appsscript/client.ts"<% } %>
     ]
   },
   "formatter": {
@@ -29,6 +39,25 @@
       "preset": "recommended"
     }
   },
+<% if (isCiderjs) { -%>
+  "plugins": [
+<% if (isServerOnly) { -%>
+    {
+      "path": "@ciderjs/gasalarm/presets/recommended",
+      "includes": ["src/**"]
+    }
+<% } else { -%>
+    {
+      "path": "@ciderjs/gasalarm/presets/recommended",
+      "includes": ["server/**", "shared/**"]
+    },
+    {
+      "path": "@ciderjs/gasalarm/presets/client",
+      "includes": ["src/**"]
+    }
+<% } -%>
+  ],
+<% } -%>
   "javascript": {
     "formatter": {
       "quoteStyle": "double"
@@ -44,7 +73,7 @@
   },
   "overrides": [
     {
-      "includes": ["server/**/*"],
+      "includes": ["<%= isServerOnly ? 'src/**/*' : 'server/**/*' %>"],
       "linter": {
         "rules": {
           "correctness": {

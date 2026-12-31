@@ -45,6 +45,31 @@
       "preset": "recommended"
     }
   },
+  "plugins": [
+    {
+      "path": "@ciderjs/gasalarm/presets/recommended",
+      "includes": [
+        "template-projects/*/server/**",
+        "template-projects/*/shared/**",
+        "template-projects/automation/src/**",
+        "template-projects/server-ciderjs/src/**",
+        "template-projects/server-js/src/**",
+        "template-projects/server-ts/src/**",
+        "template-projects/webhook/src/**"
+      ]
+    },
+    {
+      "path": "@ciderjs/gasalarm/presets/client",
+      "includes": [
+        "template-projects/html-js/src/**",
+        "template-projects/react/src/**",
+        "template-projects/react-ciderjs/src/**",
+        "template-projects/sheet-db/src/**",
+        "template-projects/vue/src/**",
+        "template-projects/vue-ciderjs/src/**"
+      ]
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "double"
