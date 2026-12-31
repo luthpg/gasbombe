@@ -13,7 +13,7 @@
 
 ## 2. `common` + 固有テンプレートの 2 段階オーバーレイと `common_` 接頭辞
 
-- [`scripts/copyTemplates.ts`](../scripts/copyTemplates.ts) は `template-projects/common/common_*` をコピーする際に `common_` 接頭辞を剥がして `.ejs` を付与する（例: `common_biome.json` → `dist/templates/common/biome.json.ejs`）。
+- [`scripts/copyTemplates.ts`](../scripts/copyTemplates.ts) は `template-projects/common/common_*` をコピーする際に `common_` 接頭辞を剥がし、末尾が `.ejs` でない場合のみ `.ejs` を付与する（例: `common_biome.json.ejs` → `dist/templates/common/biome.json.ejs`）。
   - 理由: `template-projects/common/` に置いた設定ファイルがリポジトリ自身のツール（Biome / Git）に誤認識されるのを防ぐため。
 - 実行時、`generateProject()` は `dist/templates/common` → `dist/templates/<templateType>` の順に書き出すため、個別テンプレート側で同名ファイルを置けば自然に上書きできる。
 

@@ -45,5 +45,5 @@
 - GitHub Actions の外部アクション参照は `gh actions-lock`（[`.github/workflows/actions.lock`](../.github/workflows/actions.lock)）でコミット SHA にピン留めする。
 - ワークフロー変更時は `actionlint` を通過させる。
 - ルート `package.json` の `devEngines.packageManager` は Turborepo の単一メジャー制約と CI の `pnpm/action-setup` の両立を意識して維持する（`.ai/pitfalls/workflow-ci.md` 参照）。
-- テンプレートの GitHub Actions（`template-projects/*/.github/workflows/appsscript.yml` と `gas-deploy` スキル）が参照する clasp 認証アクションは `ciderjs/setup-clasp-auth`（v0.5.0）で統一し、`pnpm-workspace.yaml` の catalog `@ciderjs/clasp-auth` のメジャー・マイナーと揃える。
+- テンプレートの GitHub Actions（`template-projects/*/.github/workflows/appsscript.yml` と `gas-deploy` スキル）が参照する clasp 認証アクションは `ciderjs/setup-clasp-auth`（`v1`）で統一し、`pnpm-workspace.yaml` の catalog `@ciderjs/clasp-auth` のメジャーバージョンと揃える。
 - リリースでバージョンを更新するときは、ルート [`package.json`](../package.json) と [`packages/create-gasbombe/package.json`](../packages/create-gasbombe/package.json) の `version` を常に同期する（`dependencies["@ciderjs/gasbombe"]` は `"workspace:*"` を維持）。

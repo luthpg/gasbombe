@@ -88,8 +88,9 @@ console.log(profile.createdAt instanceof Date); // true (自動的に Date に�
 
 ---
 
-## 3. 型定義の自動生成と tsconfig
+## 3. 型定義の自動生成・境界診断と tsconfig
 
-- サーバー関数を追加・変更した際は、必ず **`pnpm run generate`**（`gasnuki` コマンド）を実行してください。
-- `types/appsscript/client.ts` に最新の `ServerScripts` 型が生成されます。
+- サーバー関数を追加・変更した際は、必ず **`pnpm run generate`**（`gasnuki` コマンド）を実行してください（`vite build` 実行時にも `@ciderjs/gasnuki/vite` が自動同期します）。
+- `types/appsscript/client.ts` に最新の `ServerScripts` 型が生成されます（`@ciderjs/gasnuki` v1.0.0 以降は `strictRunTypes: true` が既定で有効になり、未定義のサーバー関数呼び出しを型エラーとして検出します）。
+- CI やコミット前確認では `pnpm exec gasnuki --check` で生成型との差分や静的 RPC 境界診断（GAS でシリアライズできない引数・戻り値型）を検証できます。
 - `tsconfig.app.json` の `include` に `"types"` が含まれているため、プロジェクト全体で型が即座に同期されます。

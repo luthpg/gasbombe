@@ -18,8 +18,14 @@
 
 ## 1. Biome 規約の遵守
 
+<% if (isCiderjs) { -%>
+
+- コードのフォーマットおよび静的解析には **Biome** と GAS 向けプラグイン **`@ciderjs/gasalarm`** を使用します（<%= isServerOnly ? '`src/**` に `@ciderjs/gasalarm/presets/recommended`' : '`server/**`, `shared/**` に `@ciderjs/gasalarm/presets/recommended`、`src/**` に `@ciderjs/gasalarm/presets/client`' %> を適用済み）。
+- コミットやプルリクエストの前に必ず `pnpm run check` を実行し、フォーマットおよびリントエラー（`gasalarm` の GAS 制約診断を含む）を自動修正・解決してください。
+  <% } else { -%>
 - コードのフォーマットおよび静的解析には **Biome** を使用します。
 - コミットやプルリクエストの前に必ず `pnpm run check` を実行し、フォーマットおよびリントエラーを自動修正・解決してください。
+  <% } -%>
 - 警告やエラーを無効化する `biome-ignore` の安易な追加は禁止します。
 
 ---

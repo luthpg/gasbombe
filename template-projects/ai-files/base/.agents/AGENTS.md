@@ -21,14 +21,14 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 
 ## 1. プロジェクト基本コマンド
 
-| コマンド                             | 説明                                                                                           |
-| :----------------------------------- | :--------------------------------------------------------------------------------------------- |
-| `npm run check` / `pnpm run check`   | Biomeによるリント & フォーマット修正（コミット前に必ず実行）                                   |
-| `npm test` / `pnpm test`             | Vitestによる単体テスト実行<%= isCiderjs ? '（`@ciderjs/vitest-plugin-gas-mock` 内包）' : '' %> |
-| `npm run build` / `pnpm run build`   | プロジェクトの完全ビルド（型チェック、バンドル処理）                                           |
-| `npm run push` / `pnpm run push`     | `dev` 環境への GAS スクリプト反映（`push:dev` のエイリアス、本番は `push:prod`）               |
-| `npm run deploy` / `pnpm run deploy` | `dev` 環境の新規 GAS デプロイ作成（`deploy:dev` のエイリアス、本番は `deploy:prod`）           |
-| `npm run update` / `pnpm run update` | `dev` 環境の既存デプロイ更新（`.env.dev` と `.clasp-dev.json` を使用、本番は `update:prod`）   |
+| コマンド                             | 説明                                                                                                                                     |
+| :----------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check` / `pnpm run check`   | Biomeによるリント & フォーマット修正<%= isCiderjs ? '（`@ciderjs/gasalarm` 内包・コミット前に必ず実行）' : '（コミット前に必ず実行）' %> |
+| `npm test` / `pnpm test`             | Vitestによる単体テスト実行<%= isCiderjs ? '（`@ciderjs/vitest-plugin-gas-mock` 内包）' : '' %>                                           |
+| `npm run build` / `pnpm run build`   | プロジェクトの完全ビルド（型チェック、バンドル処理）                                                                                     |
+| `npm run push` / `pnpm run push`     | `dev` 環境への GAS スクリプト反映（`push:dev` のエイリアス、本番は `push:prod`）                                                         |
+| `npm run deploy` / `pnpm run deploy` | `dev` 環境の新規 GAS デプロイ作成（`deploy:dev` のエイリアス、本番は `deploy:prod`）                                                     |
+| `npm run update` / `pnpm run update` | `dev` 環境の既存デプロイ更新（`.env.dev` と `.clasp-dev.json` を使用、本番は `update:prod`）                                             |
 
 <% if (isCiderjs) { -%>
 | `pnpm run auth <owner/repo>` | `dev` 環境用の認証情報・`.clasp-dev.json` を GitHub Secrets に登録（`auth:dev` 相当、本番は `auth:prod`） |
@@ -49,7 +49,7 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 
 ### (2) コーディング規約 (Biome & TypeScript)
 
-- リント・フォーマットは Biome のルールに従います。
+- リント・フォーマットは Biome<%= isCiderjs ? '（GAS 向け静的検査プラグイン `@ciderjs/gasalarm` 組み込み済み）' : '' %>のルールに従います。
 - 常に厳格等価演算子（`===` / `!==`）を使用してください（nullish 比較 `== null` / `!= null` のみ例外）。
 - TypeScript 5.8+ の `verbatimModuleSyntax: true` を採用しているため、型のみのインポートには必ず `import type { ... }` を使用してください。
 - 詳細は [rules/coding-style.md](rules/coding-style.md) を参照してください。

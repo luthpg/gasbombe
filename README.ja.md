@@ -45,7 +45,8 @@ npm create gasbombe
 - [`@ciderjs/gasnuki`](https://github.com/luthpg/gasnuki) — GAS サーバー関数からクライアント向け TypeScript 型定義を自動生成
 - [`@ciderjs/city-gas`](https://github.com/luthpg/city-gas) — `HtmlService` 向けの型安全な SPA ルーター
 - [`@ciderjs/vitest-plugin-gas-mock`](https://github.com/luthpg/vitest-plugin-gas-mock) — Vitest 向けの型安全な GAS グローバルモック
-- [`@ciderjs/clasp-auth`](https://github.com/ciderjs/clasp-auth) — `clasp` を使った GitHub Actions CI/CD デプロイ
+- [`@ciderjs/gasalarm`](https://github.com/luthpg/gasalarm) — GAS V8 ランタイム非互換コードを静的検出する Biome プラグイン
+- [`@ciderjs/clasp-auth`](https://github.com/ciderjs/setup-clasp-auth) — `clasp` を使った GitHub Actions CI/CD デプロイ
 
 ## 標準で AI エージェント対応（`.agents/`）
 
