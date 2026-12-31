@@ -1,13 +1,11 @@
 import { defineConfig } from "rolldown";
 import { removeExportPlugin } from "rolldown-plugin-remove-export";
 
-const outputFile = "app.js";
-
 export default defineConfig({
   input: "src/app.ts",
   output: {
     format: "esm",
-    file: `dist/${outputFile}`,
+    file: "dist/app.js",
   },
-  plugins: [removeExportPlugin(outputFile)],
+  plugins: [removeExportPlugin()],
 });

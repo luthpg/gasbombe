@@ -12,6 +12,16 @@ import {
 import { executeDailySummaryJob } from "@/jobs/dailySummary";
 import { BatchLockError } from "@/lib/batch";
 
+let nextTriggerId = 1;
+
+function createFakeTrigger(handlerName: string) {
+  const id = `trigger-${nextTriggerId++}`;
+  return {
+    getHandlerFunction: () => handlerName,
+    getUniqueId: () => id,
+  } as unknown as GoogleAppsScript.Script.Trigger;
+}
+
 describe("automation app entrypoints", () => {
   let backingStore: Map<string, string>;
   let registeredTriggers: GoogleAppsScript.Script.Trigger[];
@@ -51,7 +61,9 @@ describe("automation app entrypoints", () => {
     mockChain<"ScriptApp.deleteTrigger", typeof ScriptApp.deleteTrigger>(
       "ScriptApp.deleteTrigger",
       (target: GoogleAppsScript.Script.Trigger) => {
-        registeredTriggers = registeredTriggers.filter((t) => t !== target);
+        registeredTriggers = registeredTriggers.filter(
+          (t) => t.getUniqueId() !== target.getUniqueId(),
+        );
       },
     );
     mockChain<"ScriptApp.newTrigger", typeof ScriptApp.newTrigger>(
@@ -64,9 +76,7 @@ describe("automation app entrypoints", () => {
           after: vi.fn().mockImplementation(() => clockBuilder),
           at: vi.fn().mockImplementation(() => clockBuilder),
           create: () => {
-            const trigger = {
-              getHandlerFunction: () => handlerName,
-            } as unknown as GoogleAppsScript.Script.Trigger;
+            const trigger = createFakeTrigger(handlerName);
             registeredTriggers.push(trigger);
             return trigger;
           },
@@ -174,9 +184,7 @@ describe("automation app entrypoints", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     // カーソルがない（他実行がすでに完走済み）場合はワンショットトリガー掃除のみで 0 件終了する
-    registeredTriggers.push({
-      getHandlerFunction: () => "continueDailyBatch",
-    } as unknown as GoogleAppsScript.Script.Trigger);
+    registeredTriggers.push(createFakeTrigger("continueDailyBatch"));
     const skipped = continueDailyBatch();
     expect(skipped?.processedCount).toBe(0);
     expect(
@@ -187,9 +195,7 @@ describe("automation app entrypoints", () => {
 
     // カーソルが残っている正常継続時はワンショットトリガーを掃除して残件を実行完了する
     backingStore.set("DAILY_BATCH_CURSOR", "0");
-    registeredTriggers.push({
-      getHandlerFunction: () => "continueDailyBatch",
-    } as unknown as GoogleAppsScript.Script.Trigger);
+    registeredTriggers.push(createFakeTrigger("continueDailyBatch"));
     const normal = continueDailyBatch();
     expect(normal?.processedCount).toBe(1);
     expect(backingStore.has("DAILY_BATCH_CURSOR")).toBe(false);
@@ -201,9 +207,7 @@ describe("automation app entrypoints", () => {
 
     // ロック取得失敗時にカーソルが残っていれば継続用トリガーを 1 件だけ再予約して再スローする
     backingStore.set("DAILY_BATCH_CURSOR", "2");
-    registeredTriggers.push({
-      getHandlerFunction: () => "continueDailyBatch",
-    } as unknown as GoogleAppsScript.Script.Trigger);
+    registeredTriggers.push(createFakeTrigger("continueDailyBatch"));
     tryLock.mockReturnValueOnce(false);
 
     expect(() => continueDailyBatch()).toThrow(BatchLockError);

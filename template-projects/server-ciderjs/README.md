@@ -20,7 +20,7 @@ Create the workflow below in the generated project's repository; pushing a Versi
 4. _(Optional — Web App / API deployments only)_ Once you configure `webapp` or `executionApi` in `src/appsscript.json` (with an entry point such as `doGet`/`doPost`), run `pnpm run build && pnpm run push:dev && pnpm run deploy:dev` (and `:prod` for production) once locally, then register the issued Deployment IDs as repository Actions Secrets (`GAS_DEPLOYMENT_ID_DEV` and `GAS_DEPLOYMENT_ID_PROD`) so CI updates the existing deployments without changing URLs (for trigger-only scripts, skip this step and omit `&& pnpm run update:*` below):
    - `gh secret set GAS_DEPLOYMENT_ID_DEV --repo repoOwner/repoName`
    - `gh secret set GAS_DEPLOYMENT_ID_PROD --repo repoOwner/repoName`
-5. Add `.github/workflows/deploy.yml` using `ciderjs/setup-clasp-auth@v0.5.0` and commit it with your code:
+5. Add `.github/workflows/deploy.yml` using `ciderjs/setup-clasp-auth@v1` and commit it with your code:
 
 ```yaml
 name: Deploy Apps Script
@@ -50,14 +50,14 @@ jobs:
       - run: pnpm run build
       - name: Restore Clasp configuration (dev)
         if: github.ref_type == 'branch'
-        uses: ciderjs/setup-clasp-auth@v0.5.0
+        uses: ciderjs/setup-clasp-auth@v1
         with:
           clasprc_json: ${{ secrets.CLASPRC_JSON }}
           clasp_json: ${{ secrets.CLASP_JSON_DEV }}
           clasp_json_path: .clasp-dev.json
       - name: Restore Clasp configuration (prod)
         if: github.ref_type == 'tag'
-        uses: ciderjs/setup-clasp-auth@v0.5.0
+        uses: ciderjs/setup-clasp-auth@v1
         with:
           clasprc_json: ${{ secrets.CLASPRC_JSON }}
           clasp_json: ${{ secrets.CLASP_JSON_PROD }}

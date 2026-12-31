@@ -7,6 +7,6 @@ export default defineConfig({
     outDir: "dist",
   },
   // Note: `gas()` is only required when using GAS scriptlets (`HtmlService.createTemplateFromFile()`).
-  // If using `createHtmlOutputFromFile()`, remove `gas()` to avoid URL stripping in template literals and JSDoc removal.
+  // If using `createHtmlOutputFromFile()`, you can remove `gas()` to skip Terser (`ascii_only` / comment stripping) and scriptlet quote escaping.
   plugins: [gas(), viteSingleFile()],
 });
