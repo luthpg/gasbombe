@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -14,18 +13,104 @@ import type {
   TemplateType,
 } from "../types";
 import { resolveDlxCommand } from "./utils/packageManager";
+import {
+  fallbackClaspJson,
+  isValidProjectName,
+  runCommand,
+} from "./utils/runtime";
 
 export type { ClaspOption, PackageManager, ProjectOptions, TemplateType };
+
+/**
+ * Thrown when the user cancels an interactive operation inside `generateProject`.
+ */
+export class OperationCancelledError extends Error {
+  constructor(message = "Operation cancelled.") {
+    super(message);
+    this.name = "OperationCancelledError";
+  }
+}
+
+/**
+ * Thrown when the target project directory already exists.
+ */
+export class ProjectExistsError extends Error {
+  readonly projectName: string;
+
+  constructor(projectName: string) {
+    super(`Directory ${projectName} already exists.`);
+    this.name = "ProjectExistsError";
+    this.projectName = projectName;
+  }
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-/**
- * Check if current OS is Windows
- */
-export function isWindows(): boolean {
-  return process.platform === "win32";
-}
+const VALID_TEMPLATE_TYPES: ReadonlySet<string> = new Set<TemplateType>([
+  "server-ts",
+  "server-js",
+  "server-ciderjs",
+  "webhook",
+  "automation",
+  "sheet-db",
+  "react",
+  "react-ciderjs",
+  "vue",
+  "vue-ciderjs",
+  "html-js",
+]);
+
+const VALID_PACKAGE_MANAGERS: ReadonlySet<string> = new Set<PackageManager>([
+  "npm",
+  "pnpm",
+  "yarn",
+]);
+
+const VALID_CLASP_OPTIONS: ReadonlySet<string> = new Set<ClaspOption>([
+  "create",
+  "list",
+  "input",
+  "skip",
+]);
+
+const SERVER_ONLY_TEMPLATES: ReadonlySet<TemplateType> = new Set([
+  "server-ts",
+  "server-js",
+  "server-ciderjs",
+  "webhook",
+  "automation",
+]);
+
+const CIDERJS_TEMPLATES: ReadonlySet<TemplateType> = new Set([
+  "server-ciderjs",
+  "webhook",
+  "automation",
+  "sheet-db",
+  "react-ciderjs",
+  "vue-ciderjs",
+]);
+
+const PRESERVE_IF_EXISTS: ReadonlySet<string> = new Set([
+  ".clasp-dev.json",
+  ".clasp-prod.json",
+  ".clasp.json",
+  ".env.dev",
+  ".env.prod",
+  ".env",
+]);
+
+const DGS_SKILL_ARGS = [
+  "skills",
+  "add",
+  "ciderjs/dgs",
+  "--skill",
+  "dgs",
+  "--agent",
+  "codex",
+  "--copy",
+  "-y",
+] as const;
 
 function trimEdgeHyphens(value: string): string {
   let start = 0;
@@ -55,105 +140,50 @@ function toValidPackageName(dirName: string): string {
   return trimmed || "gas-project";
 }
 
-/**
- * Execute child process command
- */
-export async function runCommand(
-  command: string,
-  args: string[],
-  cwd: string,
-  capture = false,
-): Promise<string> {
-  const parts = command.split(" ");
-  const actualCommand = parts[0] as string;
-  const actualArgs = [...parts.slice(1), ...args];
-
-  return new Promise((resolve, reject) => {
-    const child = spawn(actualCommand, actualArgs, {
-      cwd,
-      stdio: capture ? "pipe" : "inherit",
-      shell: isWindows(),
-    });
-
-    let stdout = "";
-    let stderr = "";
-
-    if (capture) {
-      child.stdout?.on("data", (data) => {
-        stdout += data.toString();
-      });
-      child.stderr?.on("data", (data) => {
-        stderr += data.toString();
-      });
-    }
-
-    child.on("close", (code) => {
-      if (code === 0) {
-        resolve(stdout.trim());
-      } else {
-        const errorMsg = `Command failed with exit code ${code}${stderr ? `:\n${stderr}` : ""}`;
-        reject(new Error(errorMsg));
-      }
-    });
-
-    child.on("error", (err) => {
-      reject(err);
-    });
-  });
+function validateProjectOptions(options: ProjectOptions): void {
+  if (
+    typeof options.projectName !== "string" ||
+    !isValidProjectName(options.projectName)
+  ) {
+    throw new Error("Invalid project name");
+  }
+  if (!VALID_TEMPLATE_TYPES.has(options.templateType)) {
+    throw new Error(
+      `Invalid project template: ${String(options.templateType)}`,
+    );
+  }
+  if (!VALID_PACKAGE_MANAGERS.has(options.packageManager)) {
+    throw new Error(
+      `Invalid package manager: ${String(options.packageManager)}`,
+    );
+  }
+  if (!VALID_CLASP_OPTIONS.has(options.clasp)) {
+    throw new Error(`Invalid clasp option: ${String(options.clasp)}`);
+  }
 }
 
-export const DEFAULT_CLASP_CONFIG = {
-  $schema: "https://json.schemastore.org/clasp.json",
-  scriptId: "{{ input your script id of apps-script }}",
-  rootDir: "dist",
-};
-
-const SERVER_ONLY_TEMPLATES: ReadonlySet<TemplateType> = new Set([
-  "server-ts",
-  "server-js",
-  "server-ciderjs",
-  "webhook",
-  "automation",
-]);
-
-const CIDERJS_TEMPLATES: ReadonlySet<TemplateType> = new Set([
-  "server-ciderjs",
-  "webhook",
-  "automation",
-  "sheet-db",
-  "react-ciderjs",
-  "vue-ciderjs",
-]);
-
-const PRESERVE_IF_EXISTS: ReadonlySet<string> = new Set([
-  ".clasp-dev.json",
-  ".clasp-prod.json",
-  ".clasp.json",
-  ".env.dev",
-  ".env.prod",
-  ".env",
-]);
-
-export async function fallbackClaspJson(
+async function installDgsSkill(
+  dlxCommand: string,
   outputDir: string,
-  existingClaspJson: { [key: string]: unknown } | null,
-): Promise<void> {
-  const claspJsonPath = path.join(outputDir, ".clasp-dev.json");
-  const fallbackJson = existingClaspJson
-    ? {
-        ...DEFAULT_CLASP_CONFIG,
-        ...existingClaspJson,
-        scriptId:
-          (existingClaspJson.scriptId as string) ||
-          "{{ input your script id of apps-script }}",
-      }
-    : DEFAULT_CLASP_CONFIG;
-
-  const content = JSON.stringify(fallbackJson, null, 2);
-  await fs.writeFile(claspJsonPath, content, { encoding: "utf-8" });
-  consola.warn(
-    "Falling back to template .clasp-dev.json. Please set `scriptId` manually.",
-  );
+): Promise<boolean> {
+  const [dlxBin, ...dlxBaseArgs] = dlxCommand.split(" ");
+  const manualCommand = `${dlxCommand} ${DGS_SKILL_ARGS.join(" ")}`;
+  consola.start("Installing ciderjs/dgs Agent Skill...");
+  try {
+    await runCommand(
+      dlxBin as string,
+      [...dlxBaseArgs, ...DGS_SKILL_ARGS],
+      outputDir,
+    );
+    consola.success("ciderjs/dgs Agent Skill installed successfully.");
+    return true;
+  } catch (e) {
+    consola.warn(
+      `Failed to install ciderjs/dgs Agent Skill. Continuing without it. You can add it later with:\n  ${manualCommand}`,
+    );
+    consola.debug(e);
+    return false;
+  }
 }
 
 async function handleClaspSetup(
@@ -223,7 +253,7 @@ async function handleClaspSetup(
             "@google/clasp",
             "create",
             "--title",
-            `"${projectName}"`,
+            projectName,
             "--type",
             "standalone",
           ],
@@ -335,15 +365,20 @@ async function handleClaspSetup(
 /**
  * Generate a new Google Apps Script project from template
  */
-export async function generateProject({
-  projectName,
-  packageManager,
-  templateType,
-  clasp,
-  claspProjectId,
-  install,
-  git = true,
-}: ProjectOptions): Promise<void> {
+export async function generateProject(options: ProjectOptions): Promise<void> {
+  validateProjectOptions(options);
+
+  const {
+    projectName,
+    packageManager,
+    templateType,
+    clasp,
+    claspProjectId,
+    install,
+    git = true,
+    withDgs = false,
+  } = options;
+
   const outputDir = path.resolve(process.cwd(), projectName);
   const isCurrentDir = outputDir === process.cwd();
   const packageName = toValidPackageName(path.basename(outputDir));
@@ -378,25 +413,35 @@ export async function generateProject({
 
       if (!proceed) {
         consola.warn("Operation cancelled.");
-        process.exit(0);
+        throw new OperationCancelledError();
       }
     }
   } else {
+    let dirExists = false;
     try {
       await fs.access(outputDir);
-      consola.error(`Directory ${projectName} already exists.`);
-      process.exit(1);
+      dirExists = true;
     } catch {
       // Directory does not exist, which is what we want.
+    }
+    if (dirExists) {
+      throw new ProjectExistsError(projectName);
     }
   }
 
   await fs.mkdir(outputDir, { recursive: true });
-  consola.info(`Generating project files from template '${templateType}'...`);
 
   const isServerOnly = SERVER_ONLY_TEMPLATES.has(templateType);
   const isCiderjs = CIDERJS_TEMPLATES.has(templateType);
   const dlxCommand = resolveDlxCommand(packageManager);
+
+  let hasDgsSkill = false;
+  if (isCiderjs && withDgs) {
+    hasDgsSkill = await installDgsSkill(dlxCommand, outputDir);
+  }
+
+  consola.info(`Generating project files from template '${templateType}'...`);
+
   const ejsData = {
     projectName: packageName,
     templateType,
@@ -405,6 +450,7 @@ export async function generateProject({
     biomeVersion: catalog["@biomejs/biome"]?.replace("^", "") || "2.0.0",
     isServerOnly,
     isCiderjs,
+    hasDgsSkill,
   };
   const templateDirs = [commonTemplateDir, specificTemplateDir];
   for (const dir of templateDirs) {
@@ -416,7 +462,10 @@ export async function generateProject({
 
     for (const file of files) {
       const relativePath = path.relative(dir, path.resolve(dir, file));
-      const relativeOutputPath = relativePath.replace(/\.ejs$/, "");
+      const isEjsTemplate = relativePath.endsWith(".ejs");
+      const relativeOutputPath = isEjsTemplate
+        ? relativePath.replace(/\.ejs$/, "")
+        : relativePath;
       const templatePath = path.join(dir, relativePath);
       const outputPath = path.join(outputDir, relativeOutputPath);
 
@@ -432,11 +481,15 @@ export async function generateProject({
 
       await fs.mkdir(path.dirname(outputPath), { recursive: true });
 
-      const templateContent = await fs.readFile(templatePath, {
-        encoding: "utf-8",
-      });
-      const renderedContent = ejs.render(templateContent, ejsData);
-      await fs.writeFile(outputPath, renderedContent, { encoding: "utf-8" });
+      if (isEjsTemplate) {
+        const templateContent = await fs.readFile(templatePath, {
+          encoding: "utf-8",
+        });
+        const renderedContent = ejs.render(templateContent, ejsData);
+        await fs.writeFile(outputPath, renderedContent, { encoding: "utf-8" });
+      } else {
+        await fs.copyFile(templatePath, outputPath);
+      }
     }
   }
 
@@ -479,7 +532,7 @@ export async function generateProject({
         await runCommand("git", ["add", "-A"], outputDir);
         await runCommand(
           "git",
-          ["commit", "-m", '"Initial commit from gasbombe"'],
+          ["commit", "-m", "Initial commit from gasbombe"],
           outputDir,
         );
         consola.success(`Git repository initialized successfully.`);

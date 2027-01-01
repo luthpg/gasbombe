@@ -54,7 +54,7 @@ AI coding assistants frequently hallucinate Node.js/DOM APIs (`fetch`, `fs`) or 
 
 - **Master guide:** `.agents/AGENTS.md`
 - **Rules (`.agents/rules/`):** GAS sandbox constraints, anti-patterns, Biome style, template architecture, `gasnuki` type workflow
-- **Skills (`.agents/skills/`):** Step-by-step workflows for adding server functions/endpoints/UI components, running Vitest, building, pushing with `clasp`, deploying, and managing GAS external libraries & TypeScript global `.d.ts` definitions with **`dgs`** (bundled in `server-ciderjs`, `react-ciderjs`, `vue-ciderjs`, `sheet-db`, `webhook`, and `automation`)
+- **Skills (`.agents/skills/`):** Step-by-step workflows for adding server functions/endpoints/UI components, running Vitest, building, pushing with `clasp`, deploying, and optional on-demand **`dgs`** installation (`--with-dgs`) for managing GAS external libraries & TypeScript global `.d.ts` definitions on CiderJS templates (`server-ciderjs`, `react-ciderjs`, `vue-ciderjs`, `sheet-db`, `webhook`, and `automation`)
 - **Entrypoints:** Pre-wired `CLAUDE.md`, `GEMINI.md`, `CODEX.md`, `.cursor/rules/gasbombe.mdc`, and `.github/copilot-instructions.md`
 
 ## Non-Interactive CLI & Programmatic API

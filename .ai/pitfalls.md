@@ -19,7 +19,7 @@
 | :---------------------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
 | CodeRabbit / CodeQL / 外部レビュー / 過剰設計                                             | [`pitfalls/review-and-guardrails.md`](./pitfalls/review-and-guardrails.md) |
 | `file:///` / Markdownlint / MD029 / MD024                                                 | [`pitfalls/review-and-guardrails.md`](./pitfalls/review-and-guardrails.md) |
-| `pnpm pack --dry-run` / tarball / `files` / `.npmignore`                                  | [`pitfalls/packaging-and-types.md`](./pitfalls/packaging-and-types.md)     |
+| `pnpm pack --dry-run` / tarball / `files` ホワイトリスト                                  | [`pitfalls/packaging-and-types.md`](./pitfalls/packaging-and-types.md)     |
 | `src/generated` / `client.ts` / `.env.ejs` / `peerDependencies`                           | [`pitfalls/packaging-and-types.md`](./pitfalls/packaging-and-types.md)     |
 | `exports` / `tsdown` / `scripts/knowledge` の `dist/` 混入                                | [`pitfalls/packaging-and-types.md`](./pitfalls/packaging-and-types.md)     |
 | `TemplateType` 追加 / `ejsData` / `CLI` オプション互換 / `create-gasbombe` バージョン同期 | [`pitfalls/public-api-semver.md`](./pitfalls/public-api-semver.md)         |

@@ -20,5 +20,6 @@ export interface ProjectOptions {
   clasp: ClaspOption;
   claspProjectId?: string | undefined;
   install: boolean;
-  git?: boolean;
+  git?: boolean | undefined;
+  withDgs?: boolean | undefined;
 }

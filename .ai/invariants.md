@@ -5,8 +5,8 @@
 ## 1. Public API & SemVer 契約
 
 - `package.json` の `exports["."]`（ESM / CJS + 型定義）と `bin.gasbombe` の公開経路を維持する。
-- [`src/index.ts`](../src/index.ts) の公開関数（`generateProject`, `runCommand`, `fallbackClaspJson`, `isWindows`）・定数（`DEFAULT_CLASP_CONFIG`）・公開型（`ProjectOptions`, `TemplateType`, `PackageManager`, `ClaspOption`）の既存シグネチャを後方非互換に変更しない。
-- [`src/cli.ts`](../src/cli.ts) の既存 CLI フラグ（`-n/--name`, `-p/--pkg`, `-t/--template`, `-c/--clasp`, `--skipInstall`, `-g/--git`, `--skipGit`, `-v/--version`）の意味と既定動作を破壊しない。
+- [`src/index.ts`](../src/index.ts) の公開関数（`generateProject`）・公開エラークラス（`ProjectExistsError`, `OperationCancelledError`）・公開型（`ProjectOptions`, `TemplateType`, `PackageManager`, `ClaspOption`）の既存シグネチャを後方非互換に変更しない。
+- [`src/cli.ts`](../src/cli.ts) の既存 CLI フラグ（`-n/--name`, `-p/--pkg`, `-t/--template`, `-c/--clasp`, `--skip-install`, `-g/--git`, `--no-git`, `--with-dgs`, `--no-dgs`, `-v/--version`）およびサブコマンド（`env`, `deploy`, `update`）の意味と既定動作を破壊しない。
 - 新しい `TemplateType` を追加するときは以下を同期更新する:
   - [`types/index.ts`](../types/index.ts) の `TemplateType`
   - [`src/cli.ts`](../src/cli.ts) の `-t` ヘルプ・`select` 選択肢・`templateTypes` 検証配列
@@ -17,11 +17,11 @@
 
 ## 2. パッケージング・型整合性・Tarball クリーン性
 
-- `package.json` の `"files": ["dist", "LICENSE", "README.md", "README.ja.md"]` を公開物の SSoT とする。`.npmignore` にも開発専用ディレクトリ（`AGENTS.md`, `.ai/`, `.agents/`, `scripts/`, `tests/`, `template-projects/`）を明示して二重保護する。
+- `package.json` の `"files"` ホワイトリスト（`["dist", "dist/templates/common/.env.dev.ejs", "dist/templates/common/.env.prod.ejs", "LICENSE", "README.md", "README.ja.md"]`）を公開物の唯一の SSoT とする（npmignore ファイルは置かず、`ci.yml` の tarball 衛生チェックで保護する）。
 - `exports["."]` の条件は必ず `"types"` を `"default"` より先頭に置く（`import.types` → `import.default`、`require.types` → `require.default`）。
 - 公開ソース（`src/`, `types/`）では相対パスインポートのみを使用し、非標準パスエイリアス（`@/*` 等）を導入しない。
 - `scripts/knowledge/*.ts` は `tsconfig.json` で型チェック対象としつつ、`tsdown.config.ts` の `entry` には絶対に含めない（`dist/` 汚染禁止）。
-- `devDependencies` のうち `tsdown.config.ts` の `deps.neverBundle` に列挙されたパッケージ（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）のメジャーバージョンを更新したら、必ず `package.json` の `peerDependencies` レンジも拡張する。
+- CLI ランタイム必須 5 依存（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）はルート `package.json` の `dependencies` に宣言し、`tsdown.config.ts` の `deps.neverBundle` と同期を維持する。
 - `package.json` の `"types"` は実在する `"dist/index.d.mts"` を指し、`tsdown.config.ts` では `publint: true`・`sourcemap: false`・`dts: { sourcemap: false }` を維持してパッケージ整合性検証とリンク切れ `.map` 混入防止を行う。
 
 ## 3. テンプレート生成パイプライン不変条件
@@ -40,8 +40,8 @@
 
 ## 5. CI / リリース整合性
 
-- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) は Node.js 24.x / 26.x マトリクスで実行し、`actions/checkout` は `fetch-depth: 0` を維持して PR ベースブランチとの diff 検証（`check:doc-sync`）を動作させる。
-- [`.github/workflows/publish.yml`](../.github/workflows/publish.yml) は Node.js 24.x・OIDC Trusted Publisher（`contents: read`, `id-token: write`, `--provenance --access public --ignore-scripts`）で公開する。
+- [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) は Node.js 22.x / 24.x / 26.x マトリクスで実行し、`actions/checkout` は `fetch-depth: 0` を維持して PR ベースブランチとの diff 検証（`check:doc-sync`）を動作させる。
+- [`.github/workflows/publish.yml`](../.github/workflows/publish.yml) は公開前に `pnpm run ci` を実行し、`workflow_dispatch` の `dry_run` 既定値を `true` に保ちつつ、Node.js 24.x・OIDC Trusted Publisher（`contents: read`, `id-token: write`, `--provenance --access public --ignore-scripts`）で公開する。
 - GitHub Actions の外部アクション参照は `gh actions-lock`（[`.github/workflows/actions.lock`](../.github/workflows/actions.lock)）でコミット SHA にピン留めする。
 - ワークフロー変更時は `actionlint` を通過させる。
 - ルート `package.json` の `devEngines.packageManager` は Turborepo の単一メジャー制約と CI の `pnpm/action-setup` の両立を意識して維持する（`.ai/pitfalls/workflow-ci.md` 参照）。

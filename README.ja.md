@@ -54,7 +54,7 @@ AI コーディングアシスタントは、GAS 環境で Node.js / DOM API（`
 
 - **総合ガイド:** `.agents/AGENTS.md`
 - **ルール集（`.agents/rules/`）:** GAS サンドボックス制約、アンチパターン、Biome スタイル、テンプレート設計、`gasnuki` 型ワークフロー
-- **スキル集（`.agents/skills/`）:** サーバー関数・エンドポイント・UI コンポーネントの追加、Vitest 実行、ビルド、`clasp` での push・デプロイ手順、および GAS 外部ライブラリと TypeScript グローバル型定義（`.d.ts`）を管理する **`dgs`** スキル（`server-ciderjs`・`react-ciderjs`・`vue-ciderjs`・`sheet-db`・`webhook`・`automation` に同梱）
+- **スキル集（`.agents/skills/`）:** サーバー関数・エンドポイント・UI コンポーネントの追加、Vitest 実行、ビルド、`clasp` での push・デプロイ手順、および CiderJS テンプレート（`server-ciderjs`・`react-ciderjs`・`vue-ciderjs`・`sheet-db`・`webhook`・`automation`）向けの GAS 外部ライブラリ・TypeScript グローバル型定義管理 **`dgs`** スキル（`--with-dgs` でオンデマンド導入可能）
 - **エントリーポイント:** `CLAUDE.md`、`GEMINI.md`、`CODEX.md`、`.cursor/rules/gasbombe.mdc`、`.github/copilot-instructions.md` を初期配置
 
 ## 非対話 CLI & Programmatic API
