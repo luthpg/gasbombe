@@ -14,7 +14,9 @@ Gemini および Google Antigravity は、以下の英語制約ブロックお�
 - NEVER access Spreadsheet cells in loops (ALWAYS use getValues() / setValues() for batching).
 - ALWAYS use strict equality (=== and !==), excluding nullish checks (== null and != null).
 - ALWAYS use `import type` for type-only imports (verbatimModuleSyntax: true).
-- ALWAYS place code inside directories included in tsconfig (src, tests, server, types).
+<% if (templateType !== 'server-js') { -%>
+- ALWAYS place code inside directories included in tsconfig (<%= isServerOnly ? 'src, tests, types' : 'src, server, tests, types' %>).
+<% } -%>
 ```
 
 ---
@@ -40,12 +42,13 @@ Gemini および Google Antigravity は、以下の英語制約ブロックお�
    - 型インポートは `import type { ... }` を使用してください。
    - 詳細: [.agents/rules/coding-style.md](.agents/rules/coding-style.md)
 
-3. **型定義 & tsconfig**:
+3. **アンチパターン防止**:
+   - スプレッドシートのループ内アクセス禁止など、[.agents/rules/antipatterns.md](.agents/rules/antipatterns.md) を確認してください。
+     <% if (templateType !== 'server-js') { -%>
+4. **型定義 & tsconfig**:
    - GAS グローバル型は `@types/google-apps-script` で提供されます。
    - 詳細: [.agents/rules/tsconfig-and-types.md](.agents/rules/tsconfig-and-types.md)
-
-4. **アンチパターン防止**:
-   - スプレッドシートのループ内アクセス禁止など、[.agents/rules/antipatterns.md](.agents/rules/antipatterns.md) を確認してください。
+     <% } -%>
 
 ---
 

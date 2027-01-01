@@ -7,16 +7,32 @@
 ## 🚨 Critical Constraints (エージェント遵守事項)
 
 ```text
+<% if (templateType === 'html-js') { -%>
+- ALWAYS keep `tsconfig.json` configured with `"allowJs": true` and `"types": ["node", "google-apps-script"]` for JS editor hints and GAS globals.
+- ALWAYS place source code within directories listed in `tsconfig.json` `"include"` (`src`, `server`, `tests`, `types`).
+<% } else { -%>
 - ALWAYS keep GAS server code in `tsconfig.gas.json` scope (`lib: ["ES2022"]`, `types: ["google-apps-script"]`, no DOM/Node globals).
-- ALWAYS place source code within directories listed in each tsconfig's `"include"` (`src`, `server`, `tests`, `types`).
+- ALWAYS place source code within directories listed in each tsconfig's `"include"` (<%= isServerOnly ? '`src`, `tests`, `types`' : '`src`, `server`, `tests`, `types`' %>).
+<% } -%>
 - ALWAYS use path aliases (`@/*` -> `./src/*`, `~/*` -> `./*`) instead of deeply nested relative imports.
 ```
 
 ---
 
-## 1. Project References による実行環境別の `tsconfig` 分離
+## 1. `tsconfig` の構成と型解決方針
 
-本プロジェクトでは、GAS サーバー・フロントエンド（DOM）・ビルド設定（Node.js）の型定義が混在しないよう、`tsconfig.json` の Project References で設定を分離しています。
+<% if (templateType === 'html-js') { -%>
+本プロジェクト（JavaScript テンプレート）では、エディタ補完と GAS グローバル型解決のために単一の `tsconfig.json` を使用しています（Project References による分離はありません）。
+
+- **`tsconfig.json`**（対象: `src/`, `server/`, `tests/`, `types/`, `./*.*js`）: `allowJs: true`、`checkJs: false`、`types: ["node", "google-apps-script"]`
+
+> [!WARNING]
+> **TypeScript の探索仕様上の注意**
+> `compilerOptions.types` を明示指定すると、`node_modules/@types` 配下にある他の型定義の自動ロードが無効化されます。新規に型定義パッケージを追加・参照する際は、`tsconfig.json` の `types` 配列または `include` を確認してください。
+
+<% } else { -%>
+
+本プロジェクトでは、GAS サーバー・<%= isServerOnly ? 'ビルド設定（Node.js）' : 'フロントエンド（DOM）・ビルド設定（Node.js）' %>の型定義が混在しないよう、`tsconfig.json` の Project References で設定を分離しています。
 
 - **`tsconfig.gas.json`**（GAS サーバーコード: <%= isServerOnly ? '`src/`, `tests/`, `types/`' : '`server/`, `tests/server/`, `types/`' %>）: `lib: ["ES2022"]`（DOM 除外）、`types: ["google-apps-script"]`
 - **`tsconfig.node.json`**（ビルド・ツール設定: `rolldown.config.ts`, `vite.config.ts`, `vitest.config.ts` 等）: `lib: ["ES2023"]`、`types: ["node"]`
@@ -27,6 +43,8 @@
 > [!WARNING]
 > **TypeScript の探索仕様上の注意**
 > `compilerOptions.types` を明示指定すると、`node_modules/@types` 配下にある他の型定義の自動ロードが無効化されます。これにより `tsconfig.gas.json` 側へ DOM / Node の型が混入するのを防いでいます。新規に型定義パッケージを追加・参照する際は、対象の `tsconfig.*.json` の `types` 配列または `include` を確認してください。
+
+<% } -%>
 
 ---
 

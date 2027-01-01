@@ -548,6 +548,141 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
       }
     });
 
+    it("tsconfig-and-types.md は server-js を除くテンプレートのみに配布され、AGENTS.md と合わせてテンプレート別に出し分けられること", async () => {
+      const tsconfigTemplates = TEMPLATES.filter((t) => t !== "server-js");
+
+      // common と server-js には tsconfig-and-types.md を配布しない
+      for (const excluded of ["common", "server-js"]) {
+        const excludedPath = path.resolve(
+          distTemplatesDir,
+          excluded,
+          ".agents",
+          "rules",
+          "tsconfig-and-types.md.ejs",
+        );
+        await expect(fs.access(excludedPath)).rejects.toThrow();
+      }
+
+      // tsconfig を持つ 10 テンプレートには配布される
+      for (const name of tsconfigTemplates) {
+        const rulePath = path.resolve(
+          distTemplatesDir,
+          name,
+          ".agents",
+          "rules",
+          "tsconfig-and-types.md.ejs",
+        );
+        await expect(fs.access(rulePath)).resolves.toBeUndefined();
+      }
+
+      const agentsEjs = await fs.readFile(
+        path.resolve(distTemplatesDir, "common", ".agents", "AGENTS.md.ejs"),
+        "utf-8",
+      );
+      const claudeEjs = await fs.readFile(
+        path.resolve(distTemplatesDir, "common", "CLAUDE.md.ejs"),
+        "utf-8",
+      );
+      const codexEjs = await fs.readFile(
+        path.resolve(distTemplatesDir, "common", "CODEX.md.ejs"),
+        "utf-8",
+      );
+      const geminiEjs = await fs.readFile(
+        path.resolve(distTemplatesDir, "common", "GEMINI.md.ejs"),
+        "utf-8",
+      );
+
+      // server-js: tsconfig.gas.json も tsconfig-and-types.md リンクも出力しない
+      const serverJsData = {
+        projectName: "my-server-js",
+        templateType: "server-js",
+        isServerOnly: true,
+        isCiderjs: false,
+      };
+      for (const tpl of [agentsEjs, claudeEjs, codexEjs, geminiEjs]) {
+        const rendered = ejs.render(tpl, serverJsData);
+        expect(rendered).not.toContain("tsconfig.gas.json");
+        expect(rendered).not.toContain("tsconfig-and-types.md");
+      }
+
+      // html-js: 単一 tsconfig.json を案内し tsconfig.gas.json は出力しない
+      const htmlJsData = {
+        projectName: "my-html-js",
+        templateType: "html-js",
+        isServerOnly: false,
+        isCiderjs: false,
+      };
+      const htmlJsRule = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "html-js",
+          ".agents",
+          "rules",
+          "tsconfig-and-types.md.ejs",
+        ),
+        "utf-8",
+      );
+      for (const rendered of [
+        ejs.render(agentsEjs, htmlJsData),
+        ejs.render(htmlJsRule, htmlJsData),
+      ]) {
+        expect(rendered).toContain("tsconfig.json");
+        expect(rendered).not.toContain("tsconfig.gas.json");
+      }
+
+      // サーバー専用 TS: tsconfig.gas.json / tsconfig.node.json のみ案内し tsconfig.app.json は出力しない
+      const serverTsData = {
+        projectName: "my-server-ts",
+        templateType: "server-ts",
+        isServerOnly: true,
+        isCiderjs: false,
+      };
+      const serverTsRule = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "server-ts",
+          ".agents",
+          "rules",
+          "tsconfig-and-types.md.ejs",
+        ),
+        "utf-8",
+      );
+      for (const rendered of [
+        ejs.render(agentsEjs, serverTsData),
+        ejs.render(serverTsRule, serverTsData),
+      ]) {
+        expect(rendered).toContain("tsconfig.gas.json");
+        expect(rendered).toContain("tsconfig.node.json");
+        expect(rendered).not.toContain("tsconfig.app.json");
+      }
+
+      // フルスタック TS: 3 設定すべてを案内する
+      const reactCiderData = {
+        projectName: "my-react-ciderjs",
+        templateType: "react-ciderjs",
+        isServerOnly: false,
+        isCiderjs: true,
+      };
+      const reactCiderRule = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "react-ciderjs",
+          ".agents",
+          "rules",
+          "tsconfig-and-types.md.ejs",
+        ),
+        "utf-8",
+      );
+      for (const rendered of [
+        ejs.render(agentsEjs, reactCiderData),
+        ejs.render(reactCiderRule, reactCiderData),
+      ]) {
+        expect(rendered).toContain("tsconfig.gas.json");
+        expect(rendered).toContain("tsconfig.app.json");
+        expect(rendered).toContain("tsconfig.node.json");
+      }
+    });
+
     it("common テンプレートに 2 環境用の .clasp-*.json と .env.* が配置され EJS が展開されること", async () => {
       for (const env of ["dev", "prod"] as const) {
         const claspEjs = await fs.readFile(

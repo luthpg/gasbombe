@@ -14,7 +14,9 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 - NEVER access Spreadsheet cells in loops (ALWAYS use getValues() / setValues() for batching).
 - ALWAYS use strict equality (=== and !==), excluding nullish checks (== null and != null).
 - ALWAYS use `import type` for type-only imports (verbatimModuleSyntax: true).
-- ALWAYS place code inside directories included in tsconfig (src, tests, server, types).
+<% if (templateType !== 'server-js') { -%>
+- ALWAYS place code inside directories included in tsconfig (<%= isServerOnly ? 'src, tests, types' : 'src, server, tests, types' %>).
+<% } -%>
 ```
 
 ---
@@ -54,11 +56,20 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 - TypeScript 5.8+ の `verbatimModuleSyntax: true` を採用しているため、型のみのインポートには必ず `import type { ... }` を使用してください。
 - 詳細は [rules/coding-style.md](rules/coding-style.md) を参照してください。
 
+<% if (templateType !== 'server-js') { -%>
+
 ### (3) tsconfig と型解決ルール
 
-- `tsconfig.gas.json`（GAS サーバー向け）では `"lib": ["ES2022"]`（DOM 除外）・`"types": ["google-apps-script"]` を指定し、フロントエンド（`tsconfig.app.json`）やビルド設定（`tsconfig.node.json`）と分離しています。
-- 新規ファイルを作成する際は、必ず `include` に含まれるディレクトリ（`src`, `tests`, `server`, `types` 等）に配置してください。
+<% if (templateType === 'html-js') { -%>
+
+- 単一の `tsconfig.json`（`"allowJs": true`・`"types": ["node", "google-apps-script"]`）でエディタ補完と GAS グローバル型解決を行っています。
+- 新規ファイルを作成する際は、必ず `include` に含まれるディレクトリ（`src`, `server`, `tests`, `types`）に配置してください。
+  <% } else { -%>
+- `tsconfig.gas.json`（GAS サーバー向け）では `"lib": ["ES2022"]`（DOM 除外）・`"types": ["google-apps-script"]` を指定し、<%= isServerOnly ? 'ビルド設定（`tsconfig.node.json`）' : 'フロントエンド（`tsconfig.app.json`）やビルド設定（`tsconfig.node.json`）' %>と分離しています。
+- 新規ファイルを作成する際は、必ず各 `tsconfig` の `include` に含まれるディレクトリ（<%= isServerOnly ? '`src`, `tests`, `types`' : '`src`, `server`, `tests`, `types`' %>）に配置してください。
+  <% } -%>
 - 詳細は [rules/tsconfig-and-types.md](rules/tsconfig-and-types.md) を参照してください。
+  <% } -%>
   <% if (templateType === 'webhook') { -%>
 
 ### (4) Webhook Bot 固有アーキテクチャ規約
