@@ -34,11 +34,45 @@ export function getClaspJsonPath(cwd: string, env: GasEnv): string {
   return path.join(cwd, `.clasp-${env}.json`);
 }
 
+type QuoteChar = '"' | "'" | "`";
+
 interface ParsedEnvLine {
   prefix: string;
   key: string;
   value: string;
   inlineComment: string;
+  unclosedQuote: QuoteChar | null;
+}
+
+interface EnvEntry {
+  startIndex: number;
+  endIndex: number;
+  prefix: string;
+  key: string;
+  value: string;
+  inlineComment: string;
+}
+
+function isQuoteChar(ch: string | undefined): ch is QuoteChar {
+  return ch === '"' || ch === "'" || ch === "`";
+}
+
+function findClosingQuoteIndex(
+  text: string,
+  quote: QuoteChar,
+  startIndex = 0,
+): number {
+  for (let i = startIndex; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\\" && quote === '"' && i + 1 < text.length) {
+      i++;
+      continue;
+    }
+    if (ch === quote) {
+      return i;
+    }
+  }
+  return -1;
 }
 
 function parseEnvLine(line: string): ParsedEnvLine | null {
@@ -67,26 +101,28 @@ function parseEnvLine(line: string): ParsedEnvLine | null {
   const rawRight = line.slice(eqIndex + 1);
   const rhsLeadingTrimmed = rawRight.trimStart();
 
-  if (rhsLeadingTrimmed.startsWith('"') || rhsLeadingTrimmed.startsWith("'")) {
-    const quote = rhsLeadingTrimmed[0] as string;
-    let closeIndex = -1;
-    for (let i = 1; i < rhsLeadingTrimmed.length; i++) {
-      const ch = rhsLeadingTrimmed[i];
-      if (ch === "\\" && quote === '"' && i + 1 < rhsLeadingTrimmed.length) {
-        i++;
-        continue;
-      }
-      if (ch === quote) {
-        closeIndex = i;
-        break;
-      }
-    }
+  if (isQuoteChar(rhsLeadingTrimmed[0])) {
+    const quote = rhsLeadingTrimmed[0];
+    const closeIndex = findClosingQuoteIndex(rhsLeadingTrimmed, quote, 1);
     if (closeIndex !== -1) {
       const value = rhsLeadingTrimmed.slice(1, closeIndex).trim();
       const rest = rhsLeadingTrimmed.slice(closeIndex + 1);
       const inlineComment = rest.trimStart().startsWith("#") ? rest : "";
-      return { prefix, key: keyCandidate, value, inlineComment };
+      return {
+        prefix,
+        key: keyCandidate,
+        value,
+        inlineComment,
+        unclosedQuote: null,
+      };
     }
+    return {
+      prefix,
+      key: keyCandidate,
+      value: rhsLeadingTrimmed.slice(1),
+      inlineComment: "",
+      unclosedQuote: quote,
+    };
   }
 
   const hashIndex = rawRight.indexOf("#");
@@ -101,7 +137,13 @@ function parseEnvLine(line: string): ParsedEnvLine | null {
       wsStart--;
     }
     const inlineComment = `${beforeHash.slice(wsStart)}${rawRight.slice(hashIndex)}`;
-    return { prefix, key: keyCandidate, value, inlineComment };
+    return {
+      prefix,
+      key: keyCandidate,
+      value,
+      inlineComment,
+      unclosedQuote: null,
+    };
   }
 
   return {
@@ -109,21 +151,70 @@ function parseEnvLine(line: string): ParsedEnvLine | null {
     key: keyCandidate,
     value: rawRight.trim(),
     inlineComment: "",
+    unclosedQuote: null,
   };
+}
+
+function scanEnvEntries(lines: string[]): EnvEntry[] {
+  const entries: EnvEntry[] = [];
+  let activeQuote: QuoteChar | null = null;
+  let activeEntry: EnvEntry | null = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] as string;
+    if (activeQuote !== null && activeEntry !== null) {
+      const closeIndex = findClosingQuoteIndex(line, activeQuote, 0);
+      if (closeIndex !== -1) {
+        activeEntry.value = `${activeEntry.value}\n${line.slice(0, closeIndex)}`;
+        activeEntry.endIndex = i;
+        const rest = line.slice(closeIndex + 1);
+        activeEntry.inlineComment = rest.trimStart().startsWith("#")
+          ? rest
+          : "";
+        activeQuote = null;
+        activeEntry = null;
+      } else {
+        activeEntry.value = `${activeEntry.value}\n${line}`;
+        activeEntry.endIndex = i;
+      }
+      continue;
+    }
+
+    const parsed = parseEnvLine(line);
+    if (!parsed) {
+      continue;
+    }
+    const entry: EnvEntry = {
+      startIndex: i,
+      endIndex: i,
+      prefix: parsed.prefix,
+      key: parsed.key,
+      value: parsed.value,
+      inlineComment: parsed.inlineComment,
+    };
+    entries.push(entry);
+    if (parsed.unclosedQuote !== null) {
+      activeQuote = parsed.unclosedQuote;
+      activeEntry = entry;
+    }
+  }
+
+  return entries;
 }
 
 /**
  * Read a key's value from .env file content without modifying comments or unrelated keys.
  * Matches Node's process.loadEnvFile() semantics: supports optional `export ` prefix,
- * strips unquoted inline `#` comments, and uses last-wins for duplicate keys.
+ * skips lines inside multi-line quoted values, strips unquoted inline `#` comments,
+ * and uses last-wins for duplicate keys.
  */
 export function readEnvValue(content: string, key: string): string | undefined {
   const lines = content.split(/\r?\n/);
   let found: string | undefined;
-  for (const line of lines) {
-    const parsed = parseEnvLine(line);
-    if (parsed && parsed.key === key) {
-      found = parsed.value === "" ? undefined : parsed.value;
+  for (const entry of scanEnvEntries(lines)) {
+    if (entry.key === key) {
+      const trimmed = entry.value.trim();
+      found = trimmed === "" ? undefined : trimmed;
     }
   }
   return found;
@@ -131,8 +222,9 @@ export function readEnvValue(content: string, key: string): string | undefined {
 
 /**
  * Insert or update a key in .env content while preserving comments, blank lines,
- * line endings, optional `export ` prefix, inline comments, and all unrelated keys.
- * When duplicate keys exist, updates the last matching line (last-wins).
+ * line endings, optional `export ` prefix, inline comments, multi-line quoted values,
+ * and all unrelated keys.
+ * When duplicate keys exist, updates the last matching top-level entry (last-wins).
  */
 export function upsertEnvValue(
   content: string,
@@ -150,20 +242,20 @@ export function upsertEnvValue(
     rawLines.pop();
   }
 
-  let lastMatchIndex = -1;
-  let lastParsed: ParsedEnvLine | null = null;
-  for (let i = 0; i < rawLines.length; i++) {
-    const parsed = parseEnvLine(rawLines[i] as string);
-    if (parsed && parsed.key === key) {
-      lastMatchIndex = i;
-      lastParsed = parsed;
+  let lastEntry: EnvEntry | null = null;
+  for (const entry of scanEnvEntries(rawLines)) {
+    if (entry.key === key) {
+      lastEntry = entry;
     }
   }
 
   const nextLines = [...rawLines];
-  if (lastMatchIndex !== -1 && lastParsed) {
-    nextLines[lastMatchIndex] =
-      `${lastParsed.prefix}${value}${lastParsed.inlineComment}`;
+  if (lastEntry !== null) {
+    nextLines.splice(
+      lastEntry.startIndex,
+      lastEntry.endIndex - lastEntry.startIndex + 1,
+      `${lastEntry.prefix}${value}${lastEntry.inlineComment}`,
+    );
   } else {
     nextLines.push(`${key}=${value}`);
   }

@@ -118,6 +118,30 @@ describe("envFile utils", () => {
     );
     expect(readEnvValue(updated, "GAS_DEPLOYMENT_ID")).toBe("AKfycb_next");
   });
+
+  it("複数行クォート値の内部行をキー定義として誤認・更新しないこと", () => {
+    const content = [
+      "GAS_DEPLOYMENT_ID=AKfycb_real",
+      'BANNER="example:',
+      "GAS_DEPLOYMENT_ID=AKfycb_example",
+      '"',
+      "",
+    ].join("\n");
+
+    expect(readEnvValue(content, "GAS_DEPLOYMENT_ID")).toBe("AKfycb_real");
+
+    const updated = upsertEnvValue(content, "GAS_DEPLOYMENT_ID", "AKfycb_next");
+    expect(updated).toBe(
+      [
+        "GAS_DEPLOYMENT_ID=AKfycb_next",
+        'BANNER="example:',
+        "GAS_DEPLOYMENT_ID=AKfycb_example",
+        '"',
+        "",
+      ].join("\n"),
+    );
+    expect(readEnvValue(updated, "GAS_DEPLOYMENT_ID")).toBe("AKfycb_next");
+  });
 });
 
 describe("clasp utils", () => {
