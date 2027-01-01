@@ -38,6 +38,20 @@ export async function setGhSecret(
   }
 
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const settleResolve = () => {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
+    };
+    const settleReject = (err: Error) => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    };
+
     const child = spawn("gh", args, {
       cwd: options.cwd,
       stdio: ["pipe", "inherit", "pipe"],
@@ -49,14 +63,21 @@ export async function setGhSecret(
     });
 
     child.on("error", (err) => {
-      reject(err);
+      settleReject(err);
+    });
+
+    child.stdin?.on("error", (err: NodeJS.ErrnoException) => {
+      if (err.code === "EPIPE" || err.code === "ERR_STREAM_DESTROYED") {
+        return;
+      }
+      settleReject(err);
     });
 
     child.on("close", (code) => {
       if (code === 0) {
-        resolve();
+        settleResolve();
       } else {
-        reject(
+        settleReject(
           new Error(
             `gh secret set ${name} failed with exit code ${code}${stderr ? `: ${stderr.trim()}` : ""}`,
           ),

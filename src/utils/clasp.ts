@@ -10,6 +10,19 @@ export interface ClaspExecResult {
   exitCode: number;
 }
 
+function resolveClaspBinInDir(dir: string): string | null {
+  const pkgDir = path.join(dir, "node_modules", "@google", "clasp");
+  const pkgPath = path.join(pkgDir, "package.json");
+  if (!fsSync.existsSync(pkgPath)) {
+    return null;
+  }
+  const pkg = JSON.parse(fsSync.readFileSync(pkgPath, "utf-8")) as {
+    bin?: string | Record<string, string>;
+  };
+  const binEntry = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.clasp;
+  return binEntry ? path.resolve(pkgDir, binEntry) : null;
+}
+
 /**
  * Resolve local node_modules/@google/clasp binary walking upward from cwd.
  * Returns null if not installed locally.
@@ -17,16 +30,9 @@ export interface ClaspExecResult {
 export function resolveClaspBin(cwd: string): string | null {
   let dir = path.resolve(cwd);
   while (true) {
-    const pkgDir = path.join(dir, "node_modules", "@google", "clasp");
-    const pkgPath = path.join(pkgDir, "package.json");
-    if (fsSync.existsSync(pkgPath)) {
-      const pkg = JSON.parse(fsSync.readFileSync(pkgPath, "utf-8")) as {
-        bin?: string | Record<string, string>;
-      };
-      const binEntry = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.clasp;
-      if (binEntry) {
-        return path.resolve(pkgDir, binEntry);
-      }
+    const resolved = resolveClaspBinInDir(dir);
+    if (resolved) {
+      return resolved;
     }
     const parent = path.dirname(dir);
     if (parent === dir) {
@@ -37,24 +43,120 @@ export function resolveClaspBin(cwd: string): string | null {
   return null;
 }
 
+function resolveCmdShimJsTarget(cmdFilePath: string): string | null {
+  let content: string;
+  try {
+    content = fsSync.readFileSync(cmdFilePath, "utf-8");
+  } catch {
+    return null;
+  }
+  const cmdDir = path.dirname(cmdFilePath);
+  for (const line of content.split(/\r?\n/)) {
+    let cursor = 0;
+    while (cursor < line.length) {
+      const openQuote = line.indexOf('"', cursor);
+      if (openQuote === -1) {
+        break;
+      }
+      const closeQuote = line.indexOf('"', openQuote + 1);
+      if (closeQuote === -1) {
+        break;
+      }
+      const token = line.slice(openQuote + 1, closeQuote);
+      cursor = closeQuote + 1;
+      const lower = token.toLowerCase();
+      if (
+        !(
+          lower.endsWith(".js") ||
+          lower.endsWith(".mjs") ||
+          lower.endsWith(".cjs")
+        )
+      ) {
+        continue;
+      }
+      let relative: string | null = null;
+      if (lower.startsWith("%dp0%\\") || lower.startsWith("%dp0%/")) {
+        relative = token.slice(6);
+      } else if (lower.startsWith("%~dp0\\") || lower.startsWith("%~dp0/")) {
+        relative = token.slice(6);
+      } else if (lower.startsWith("%~dp0")) {
+        relative = token.slice(5);
+      }
+      if (relative) {
+        const candidate = path.resolve(cmdDir, relative);
+        if (fsSync.existsSync(candidate)) {
+          return candidate;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 /**
- * Execute @google/clasp using local node_modules binary (without shell)
- * or falling back to `clasp` on PATH.
+ * Resolve the clasp command & prefix args without ever requiring `shell: true`.
+ * On Windows PATH fallback, resolves clasp.exe or unwraps clasp.cmd to its Node.js entry point
+ * so arguments containing spaces (e.g. `-d "release 1"`) are never split by cmd.exe.
+ */
+export function resolveClaspCommand(
+  cwd: string,
+  options: { isWin?: boolean; pathEnv?: string | undefined } = {},
+): { command: string; prefixArgs: string[] } {
+  const localBin = resolveClaspBin(cwd);
+  if (localBin) {
+    return { command: process.execPath, prefixArgs: [localBin] };
+  }
+
+  const win = options.isWin ?? isWindows();
+  if (!win) {
+    return { command: "clasp", prefixArgs: [] };
+  }
+
+  const pathEnv = options.pathEnv ?? process.env.PATH ?? "";
+  for (const rawDir of pathEnv.split(path.delimiter)) {
+    const dir = rawDir.trim().replace(/^"|"$/g, "");
+    if (!dir) {
+      continue;
+    }
+    const exeCandidate = path.join(dir, "clasp.exe");
+    if (fsSync.existsSync(exeCandidate)) {
+      return { command: exeCandidate, prefixArgs: [] };
+    }
+    const cmdCandidate = path.join(dir, "clasp.cmd");
+    if (fsSync.existsSync(cmdCandidate)) {
+      const siblingBin = resolveClaspBinInDir(dir);
+      if (siblingBin) {
+        return { command: process.execPath, prefixArgs: [siblingBin] };
+      }
+      const shimTarget = resolveCmdShimJsTarget(cmdCandidate);
+      if (shimTarget) {
+        return { command: process.execPath, prefixArgs: [shimTarget] };
+      }
+      throw new Error(
+        `Found ${cmdCandidate} on PATH, but could not resolve its Node.js entry point without invoking a shell. Install @google/clasp as a local devDependency.`,
+      );
+    }
+  }
+
+  return { command: "clasp", prefixArgs: [] };
+}
+
+/**
+ * Execute @google/clasp using local node_modules binary (or resolved PATH executable)
+ * strictly without `shell: true`.
  */
 export async function execClasp(
   args: string[],
   options: { cwd: string; capture?: boolean },
 ): Promise<ClaspExecResult> {
-  const claspBin = resolveClaspBin(options.cwd);
-  const command = claspBin ? process.execPath : "clasp";
-  const finalArgs = claspBin ? [claspBin, ...args] : args;
-  const useShell = !claspBin && isWindows();
+  const { command, prefixArgs } = resolveClaspCommand(options.cwd);
+  const finalArgs = [...prefixArgs, ...args];
 
   return new Promise((resolve, reject) => {
     const child = spawn(command, finalArgs, {
       cwd: options.cwd,
       stdio: options.capture ? ["inherit", "pipe", "pipe"] : "inherit",
-      shell: useShell,
+      shell: false,
     });
 
     let stdout = "";

@@ -127,12 +127,12 @@ export async function runEnvCommand(
 
   // 1. Script ID (.clasp-<env>.json)
   let nextScriptId = options.scriptId?.trim();
+  let shouldWriteScriptId = false;
   if (nextScriptId !== undefined && nextScriptId !== "") {
     if (!isValidScriptId(nextScriptId)) {
       throw new Error("Invalid scriptId format.");
     }
-    await writeClaspJson(claspJsonPath, nextScriptId);
-    consola.success(`Updated ${claspJsonFile} with scriptId: ${nextScriptId}`);
+    shouldWriteScriptId = true;
   } else if (interactive) {
     const entered = (
       await askInput({
@@ -144,9 +144,8 @@ export async function runEnvCommand(
       if (!isValidScriptId(entered)) {
         throw new Error("Invalid scriptId format.");
       }
-      await writeClaspJson(claspJsonPath, entered);
-      consola.success(`Updated ${claspJsonFile} with scriptId: ${entered}`);
       nextScriptId = entered;
+      shouldWriteScriptId = true;
     } else {
       nextScriptId = currentScriptId;
     }
@@ -156,6 +155,7 @@ export async function runEnvCommand(
 
   // 2. Deployment ID (.env.<env>)
   let nextDeploymentId = options.deploymentId?.trim();
+  let shouldWriteDeploymentId = false;
   if (nextDeploymentId !== undefined && nextDeploymentId !== "") {
     if (!isValidDeploymentId(nextDeploymentId)) {
       throw new Error("GAS_DEPLOYMENT_ID contains invalid characters.");
@@ -178,12 +178,10 @@ export async function runEnvCommand(
         consola.info(`Kept existing GAS_DEPLOYMENT_ID in ${envFileName}.`);
         nextDeploymentId = currentDeploymentId;
       } else {
-        await writeEnvValue(envFilePath, "GAS_DEPLOYMENT_ID", nextDeploymentId);
-        consola.success(`Updated GAS_DEPLOYMENT_ID in ${envFileName}.`);
+        shouldWriteDeploymentId = true;
       }
     } else {
-      await writeEnvValue(envFilePath, "GAS_DEPLOYMENT_ID", nextDeploymentId);
-      consola.success(`Updated GAS_DEPLOYMENT_ID in ${envFileName}.`);
+      shouldWriteDeploymentId = true;
     }
   } else if (interactive) {
     const entered = (
@@ -196,14 +194,23 @@ export async function runEnvCommand(
       if (!isValidDeploymentId(entered)) {
         throw new Error("GAS_DEPLOYMENT_ID contains invalid characters.");
       }
-      await writeEnvValue(envFilePath, "GAS_DEPLOYMENT_ID", entered);
-      consola.success(`Updated GAS_DEPLOYMENT_ID in ${envFileName}.`);
       nextDeploymentId = entered;
+      shouldWriteDeploymentId = true;
     } else {
       nextDeploymentId = currentDeploymentId;
     }
   } else {
     nextDeploymentId = currentDeploymentId;
+  }
+
+  // Persist validated configuration only after all guards and prompts pass
+  if (shouldWriteScriptId && nextScriptId) {
+    await writeClaspJson(claspJsonPath, nextScriptId);
+    consola.success(`Updated ${claspJsonFile} with scriptId: ${nextScriptId}`);
+  }
+  if (shouldWriteDeploymentId && nextDeploymentId) {
+    await writeEnvValue(envFilePath, "GAS_DEPLOYMENT_ID", nextDeploymentId);
+    consola.success(`Updated GAS_DEPLOYMENT_ID in ${envFileName}.`);
   }
 
   // 3. Optional GitHub Secrets registration
@@ -271,17 +278,20 @@ export async function runEnvCommand(
       if (uploadClasprc) {
         const clasprcPath =
           options.clasprcPath ?? path.join(os.homedir(), ".clasprc.json");
+        let clasprcContent: string | null = null;
         try {
-          const clasprcContent = await fs.readFile(clasprcPath, "utf-8");
+          clasprcContent = await fs.readFile(clasprcPath, "utf-8");
+        } catch {
+          consola.warn(
+            `Could not read ${clasprcPath}. Run \`clasp login\` first and register CLASPRC_JSON manually.`,
+          );
+        }
+        if (clasprcContent !== null) {
           await setSecret("CLASPRC_JSON", clasprcContent, {
             cwd,
             repo: options.repo,
           });
           consola.success("Registered GitHub Secret: CLASPRC_JSON");
-        } catch {
-          consola.warn(
-            `Could not read ${clasprcPath}. Run \`clasp login\` first and register CLASPRC_JSON manually.`,
-          );
         }
       }
     }

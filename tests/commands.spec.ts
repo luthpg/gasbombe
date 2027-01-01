@@ -9,6 +9,7 @@ import {
   isPlaceholderScriptId,
   parseDeploymentId,
   readClaspJson,
+  resolveClaspCommand,
   writeClaspJson,
 } from "../src/utils/clasp";
 import {
@@ -47,6 +48,16 @@ describe("packageManager utils", () => {
     expect(resolveDlxCommand("yarn", "yarn/1.22.22 npm/? node/v22.0.0")).toBe(
       "npx --yes",
     );
+    // npx 経由で --pkg yarn を選んだ場合はインストール済み yarn バージョンを判定する
+    expect(
+      resolveDlxCommand("yarn", "npm/11.0.0 node/v24.0.0", () => "1.22.22"),
+    ).toBe("npx --yes");
+    expect(
+      resolveDlxCommand("yarn", "npm/11.0.0 node/v24.0.0", () => "4.6.0"),
+    ).toBe("yarn dlx");
+    expect(
+      resolveDlxCommand("yarn", "npm/11.0.0 node/v24.0.0", () => null),
+    ).toBe("npx --yes");
   });
 });
 
@@ -84,6 +95,29 @@ describe("envFile utils", () => {
     expect(isValidDeploymentId("bad id; rm -rf")).toBe(false);
     expect(isValidDeploymentId("")).toBe(false);
   });
+
+  it("export プレフィックス・インラインコメント・重複キー（後勝ち）を process.loadEnvFile() 互換で扱えること", () => {
+    const content = [
+      "GAS_DEPLOYMENT_ID=AKfycb_first # old",
+      "export GAS_DEPLOYMENT_ID=AKfycb_second # production",
+      'QUOTED_KEY="val_quoted" # comment',
+      "",
+    ].join("\n");
+
+    expect(readEnvValue(content, "GAS_DEPLOYMENT_ID")).toBe("AKfycb_second");
+    expect(readEnvValue(content, "QUOTED_KEY")).toBe("val_quoted");
+
+    const updated = upsertEnvValue(content, "GAS_DEPLOYMENT_ID", "AKfycb_next");
+    expect(updated).toBe(
+      [
+        "GAS_DEPLOYMENT_ID=AKfycb_first # old",
+        "export GAS_DEPLOYMENT_ID=AKfycb_next # production",
+        'QUOTED_KEY="val_quoted" # comment',
+        "",
+      ].join("\n"),
+    );
+    expect(readEnvValue(updated, "GAS_DEPLOYMENT_ID")).toBe("AKfycb_next");
+  });
 });
 
 describe("clasp utils", () => {
@@ -104,6 +138,33 @@ describe("clasp utils", () => {
     expect(isPlaceholderScriptId("")).toBe(true);
     expect(isPlaceholderScriptId(undefined)).toBe(true);
     expect(isPlaceholderScriptId("1AbCdEfGhIjKlMnOpQrStUvWxYz")).toBe(false);
+  });
+
+  it("Windows PATH 上の clasp.cmd シムから Node.js エントリポイントを直接解決できること", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "gasbombe-clasp-win-"));
+    try {
+      const binDir = path.join(dir, "global-bin");
+      const jsDir = path.join(binDir, "node_modules", "@google", "clasp", "build");
+      await fs.mkdir(jsDir, { recursive: true });
+      const jsEntry = path.join(jsDir, "index.js");
+      await fs.writeFile(jsEntry, "// fake clasp entry\n", "utf-8");
+      await fs.writeFile(
+        path.join(binDir, "clasp.cmd"),
+        '@ECHO off\r\n"%_prog%" "%dp0%\\node_modules\\@google\\clasp\\build\\index.js" %*\r\n',
+        "utf-8",
+      );
+
+      const resolved = resolveClaspCommand(dir, {
+        isWin: true,
+        pathEnv: binDir,
+      });
+      expect(resolved).toEqual({
+        command: process.execPath,
+        prefixArgs: [jsEntry],
+      });
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -278,15 +339,44 @@ describe("CLI subcommands (update / deploy / env)", () => {
       { cwd: dir, repo: "owner/repo" },
     );
 
-    // 既存 deploymentId を --force なしで上書きしようとするとエラー
+    // 既存 deploymentId を --force なしで上書きしようとするとエラーになり、同時に指定した scriptId も書き込まれないこと
     await expect(
       runEnvCommand("prod", {
         cwd: dir,
+        scriptId: "1ShouldNotBeWritten",
         deploymentId: "AKfycb_prod_002",
         githubSecrets: false,
         yes: true,
         isTTY: false,
       }),
     ).rejects.toThrow("Pass --force to overwrite");
+
+    const unchangedClasp = await readClaspJson(
+      path.join(dir, ".clasp-prod.json"),
+    );
+    expect(unchangedClasp?.scriptId).toBe("1ProdScriptId999");
+  });
+
+  it("env: CLASPRC_JSON の Secret 登録失敗をファイル読み込み警告として握りつぶさないこと", async () => {
+    const dir = await makeTempDir();
+    const clasprcPath = path.join(dir, ".clasprc.json");
+    await fs.writeFile(clasprcPath, '{"tokens":{}}\n', "utf-8");
+
+    const failingSetSecret = vi
+      .fn()
+      .mockRejectedValue(new Error("gh secret set CLASPRC_JSON failed"));
+
+    await expect(
+      runEnvCommand("dev", {
+        cwd: dir,
+        githubSecrets: true,
+        includeClasprc: true,
+        clasprcPath,
+        yes: true,
+        isTTY: false,
+        checkGhAuthFn: async () => ({ available: true, authenticated: true }),
+        setGhSecretFn: failingSetSecret,
+      }),
+    ).rejects.toThrow("gh secret set CLASPRC_JSON failed");
   });
 });
