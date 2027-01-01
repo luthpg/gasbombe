@@ -6,7 +6,7 @@
   "main": "./dist/app.js",
   "scripts": {
     "check": "biome check --write",
-    "build": "tsc && rolldown -c && cpy src/*.json dist/",
+    "build": "tsc -b && rolldown -c && cpy src/*.json dist/",
     "test": "vitest run --coverage",
     "push": "node --run push:dev --",
     "push:dev": "clasp -P .clasp-dev.json push",

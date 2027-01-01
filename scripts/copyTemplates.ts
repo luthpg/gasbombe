@@ -161,17 +161,17 @@ async function copyAndRenameFilesRecursively(
 
 export const TEMPLATE_AI_MAPPING: Record<string, string[]> = {
   common: ["base"],
-  "server-ts": ["server"],
+  "server-ts": ["server", "tsconfig"],
   "server-js": ["server"],
-  "server-ciderjs": ["server", "ciderjs"],
-  webhook: ["server", "webhook", "dgs"],
-  automation: ["server", "automation", "dgs"],
-  "sheet-db": ["spa", "ciderjs", "ciderjs-spa", "sheet-db"],
-  react: ["spa"],
-  vue: ["spa"],
-  "html-js": ["spa"],
-  "react-ciderjs": ["spa", "ciderjs", "ciderjs-spa"],
-  "vue-ciderjs": ["spa", "ciderjs", "ciderjs-spa"],
+  "server-ciderjs": ["server", "tsconfig", "ciderjs"],
+  webhook: ["server", "tsconfig", "webhook", "dgs"],
+  automation: ["server", "tsconfig", "automation", "dgs"],
+  "sheet-db": ["spa", "tsconfig", "ciderjs", "ciderjs-spa", "sheet-db"],
+  react: ["spa", "tsconfig"],
+  vue: ["spa", "tsconfig"],
+  "html-js": ["spa", "tsconfig"],
+  "react-ciderjs": ["spa", "tsconfig", "ciderjs", "ciderjs-spa"],
+  "vue-ciderjs": ["spa", "tsconfig", "ciderjs", "ciderjs-spa"],
 };
 
 /**

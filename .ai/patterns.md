@@ -24,13 +24,14 @@
 | 対象テンプレート               | マージするモジュール                                                                              |
 | :----------------------------- | :------------------------------------------------------------------------------------------------ |
 | `common`                       | `base`（全テンプレート共通の `.agents/AGENTS.md`, 共通 rules/skills, 各エージェント入口ファイル） |
-| `server-ts`, `server-js`       | `server`                                                                                          |
-| `server-ciderjs`               | `server`, `ciderjs`                                                                               |
-| `webhook`                      | `server`, `webhook`, `dgs`                                                                        |
-| `automation`                   | `server`, `automation`, `dgs`                                                                     |
-| `react`, `vue`, `html-js`      | `spa`                                                                                             |
-| `react-ciderjs`, `vue-ciderjs` | `spa`, `ciderjs`                                                                                  |
-| `sheet-db`                     | `spa`, `ciderjs`, `sheet-db`                                                                      |
+| `server-js`                    | `server`                                                                                          |
+| `server-ts`                    | `server`, `tsconfig`                                                                              |
+| `server-ciderjs`               | `server`, `tsconfig`, `ciderjs`                                                                   |
+| `webhook`                      | `server`, `tsconfig`, `webhook`, `dgs`                                                            |
+| `automation`                   | `server`, `tsconfig`, `automation`, `dgs`                                                         |
+| `react`, `vue`, `html-js`      | `spa`, `tsconfig`                                                                                 |
+| `react-ciderjs`, `vue-ciderjs` | `spa`, `tsconfig`, `ciderjs`, `ciderjs-spa`                                                       |
+| `sheet-db`                     | `spa`, `tsconfig`, `ciderjs`, `ciderjs-spa`, `sheet-db`                                           |
 
 - `copyAiFilesRecursively` はすでに `.ejs` で終わるファイルには二重付与しない。
 - `dgs` スキル配下は `.github/workflows/publish.yml` でビルド前に動的取得し、`copyTemplates.ts` が `<%` → `<%%` へエスケープしてコピーする（`REQUIRE_DGS_SKILL=true` 時は不在なら即エラー）。
