@@ -111,6 +111,6 @@ export interface ProjectOptions {
 1. **事前に `clasp login` が必須**
    CLI や API の `clasp` オプションで `'create'` や `'list'` を指定する場合、実行環境において事前に `npx @google/clasp login` などで Google アカウントの認証を済ませておく必要があります。ログイン状態がないと、claspコマンドが失敗し、認証エラーにより作成プロセスが中断します。
 2. **既存ディレクトリの衝突**
-   `projectName` に指定したディレクトリが既に存在する場合（`'.'` を除く）、上書きによるコード喪失を防ぐために `ProjectExistsError` が送出されます（`process.exit(1)` は呼び出しません）。API 経由で自動化して呼び出す際は、事前に出力先が未作成であることを担保するか、`try / catch` で `ProjectExistsError` をハンドリングしてください。
+   `projectName` に指定したディレクトリが既に存在する場合（`'.'` を除く）、上書きによるコード喪失を防ぐために処理が中断されます。CLI から実行した場合はエラーを表示して終了コード `1`（`process.exit(1)`）で終了し、Programmatic API（`generateProject`）から呼び出した場合は `process.exit(1)` を呼ばずに `ProjectExistsError` を送出します。スクリプトや自動化ツールから API を呼び出す際は、事前に出力先が未作成であることを担保するか、`try / catch` で `ProjectExistsError` をハンドリングしてください。
 3. **カレントディレクトリ (`.`) 指定時の対話的ブロック**
    `projectName: '.'` を指定した際、対象ディレクトリ内に隠しファイル（`.`で始まるファイル）以外の既存ファイルが存在すると、内部の `@inquirer/prompts` により継続確認の対話的なプロンプトが表示されます。API経由で非対話的に CI などを実行している場合、このプロンプトによってプロセスがブロックされてしまう可能性があるため、対象ディレクトリは極力空の状態にしておくことを推奨します。
