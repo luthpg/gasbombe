@@ -5,7 +5,7 @@
     "useDefineForClassFields": false,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
-    "types": ["google-apps-script"],
+    "types": ["vite/client"],
     "skipLibCheck": true,
 
     /* Bundler mode */
@@ -28,5 +28,5 @@
       "~/*": ["./*"]
     }
   },
-  "include": ["src", "tests", "server", "types"]
+  "include": ["src", "tests/src", "tests/vitest.setup.ts", "types"]
 }
