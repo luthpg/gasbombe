@@ -68,6 +68,6 @@ pnpm run auth:dev   # dev 環境の clasp 認証情報・.clasp-dev.json を Git
 
 ## GAS 外部ライブラリ管理（`dgs` Agent Skill）
 
-公開パッケージには `.agents/skills/dgs/` に **`dgs`** スキルが同梱されます。`server/appsscript.json` への GAS 外部ライブラリ追加と、TypeScript グローバル型定義（`server/types/dgs/*.d.ts` および `globals.d.ts`）の配置・同期を自動化できます（`tsconfig.app.json` スコープ内）。
+公開パッケージには `.agents/skills/dgs/` に **`dgs`** スキルが同梱されます。`server/appsscript.json` への GAS 外部ライブラリ追加と、TypeScript グローバル型定義（`server/types/dgs/*.d.ts` および `globals.d.ts`）の配置・同期を自動化できます（`tsconfig.gas.json` スコープ内）。
 
 - **前提**: バージョン一覧取得には `@google/clasp` でのログイン（`pnpm exec clasp login`）が必要です。AI エージェントに「`dgs` で OAuth2 ライブラリを追加して」と依頼するか、`node .agents/skills/dgs/scripts/dgs-helper.mjs inspect` を実行してください。

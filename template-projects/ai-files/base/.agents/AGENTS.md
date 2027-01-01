@@ -56,7 +56,7 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 
 ### (3) tsconfig と型解決ルール
 
-- `tsconfig.json`（または `tsconfig.app.json`）では `"types": ["google-apps-script"]` を指定しています。
+- `tsconfig.gas.json`（GAS サーバー向け）では `"lib": ["ES2022"]`（DOM 除外）・`"types": ["google-apps-script"]` を指定し、フロントエンド（`tsconfig.app.json`）やビルド設定（`tsconfig.node.json`）と分離しています。
 - 新規ファイルを作成する際は、必ず `include` に含まれるディレクトリ（`src`, `tests`, `server`, `types` 等）に配置してください。
 - 詳細は [rules/tsconfig-and-types.md](rules/tsconfig-and-types.md) を参照してください。
   <% if (templateType === 'webhook') { -%>

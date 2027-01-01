@@ -53,10 +53,10 @@ const TYPECHECK_COMMANDS: Partial<Record<TemplateName, string>> = {
   "react-ciderjs": "pnpm -C template-projects/react-ciderjs exec tsc -b",
   vue: "pnpm -C template-projects/vue exec vue-tsc -b",
   "vue-ciderjs": "pnpm -C template-projects/vue-ciderjs exec vue-tsc -b",
-  "server-ts": "pnpm -C template-projects/server-ts exec tsc",
-  "server-ciderjs": "pnpm -C template-projects/server-ciderjs exec tsc",
-  webhook: "pnpm -C template-projects/webhook exec tsc",
-  automation: "pnpm -C template-projects/automation exec tsc",
+  "server-ts": "pnpm -C template-projects/server-ts exec tsc -b",
+  "server-ciderjs": "pnpm -C template-projects/server-ciderjs exec tsc -b",
+  webhook: "pnpm -C template-projects/webhook exec tsc -b",
+  automation: "pnpm -C template-projects/automation exec tsc -b",
   "sheet-db": "pnpm -C template-projects/sheet-db exec tsc -b",
 };
 
@@ -489,6 +489,62 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
           isServerOnly: false,
         });
         expect(rendered).not.toMatch(/^##\s*$/m);
+      }
+    });
+
+    it("全 TypeScript テンプレートで tsconfig.gas.json が分離され DOM と GAS 型定義が混在しないこと", async () => {
+      const fullStackTsTemplates = [
+        "react",
+        "react-ciderjs",
+        "vue",
+        "vue-ciderjs",
+        "sheet-db",
+      ];
+      const serverTsTemplates = [
+        "server-ts",
+        "server-ciderjs",
+        "automation",
+        "webhook",
+      ];
+
+      for (const name of [...fullStackTsTemplates, ...serverTsTemplates]) {
+        const rootConfig = JSON.parse(
+          await fs.readFile(
+            path.resolve(TEMPLATES_DIR, name, "tsconfig.json"),
+            "utf-8",
+          ),
+        );
+        const refPaths = (
+          rootConfig.references as Array<{ path: string }>
+        ).map((r) => r.path);
+        expect(refPaths).toContain("./tsconfig.gas.json");
+        expect(refPaths).toContain("./tsconfig.node.json");
+
+        const gasConfigRaw = await fs.readFile(
+          path.resolve(TEMPLATES_DIR, name, "tsconfig.gas.json"),
+          "utf-8",
+        );
+        const gasConfig = JSON.parse(
+          gasConfigRaw.replace(/\/\*[\s\S]*?\*\//g, ""),
+        );
+        expect(gasConfig.compilerOptions.lib).not.toContain("DOM");
+        expect(gasConfig.compilerOptions.types).toEqual(["google-apps-script"]);
+      }
+
+      for (const name of fullStackTsTemplates) {
+        const appConfigRaw = await fs.readFile(
+          path.resolve(TEMPLATES_DIR, name, "tsconfig.app.json"),
+          "utf-8",
+        );
+        const appConfig = JSON.parse(
+          appConfigRaw.replace(/\/\*[\s\S]*?\*\//g, ""),
+        );
+        expect(appConfig.compilerOptions.types).not.toContain(
+          "google-apps-script",
+        );
+        expect(appConfig.compilerOptions.types).not.toContain(
+          "@types/google-apps-script",
+        );
       }
     });
 

@@ -7,28 +7,26 @@
 ## 🚨 Critical Constraints (エージェント遵守事項)
 
 ```text
-- ALWAYS configure "types": ["google-apps-script"] in tsconfig for global GAS APIs.
-- ALWAYS place source code within directories listed in tsconfig "include" (src, tests, server, types).
-- ALWAYS use path aliases (@/* -> ./src/*, ~/* -> ./*) instead of deeply nested relative imports.
+- ALWAYS keep GAS server code in `tsconfig.gas.json` scope (`lib: ["ES2022"]`, `types: ["google-apps-script"]`, no DOM/Node globals).
+- ALWAYS place source code within directories listed in each tsconfig's `"include"` (`src`, `server`, `tests`, `types`).
+- ALWAYS use path aliases (`@/*` -> `./src/*`, `~/*` -> `./*`) instead of deeply nested relative imports.
 ```
 
 ---
 
-## 1. `compilerOptions.types` の明示指定
+## 1. Project References による実行環境別の `tsconfig` 分離
 
-GAS のグローバル API（`SpreadsheetApp`, `DriveApp`, `Logger` 等）をグローバルスコープとして正しく認識させるため、`tsconfig.json`（または `tsconfig.app.json`）では以下のように明示指定されています。
+本プロジェクトでは、GAS サーバー・フロントエンド（DOM）・ビルド設定（Node.js）の型定義が混在しないよう、`tsconfig.json` の Project References で設定を分離しています。
 
-```json
-{
-  "compilerOptions": {
-    "types": ["google-apps-script"]
-  }
-}
-```
+- **`tsconfig.gas.json`**（GAS サーバーコード: <%= isServerOnly ? '`src/`, `tests/`, `types/`' : '`server/`, `tests/server/`, `types/`' %>）: `lib: ["ES2022"]`（DOM 除外）、`types: ["google-apps-script"]`
+- **`tsconfig.node.json`**（ビルド・ツール設定: `rolldown.config.ts`, `vite.config.ts`, `vitest.config.ts` 等）: `lib: ["ES2023"]`、`types: ["node"]`
+  <% if (!isServerOnly) { -%>
+- **`tsconfig.app.json`**（クライアントコード: `src/`, `tests/src/`, `types/`）: `lib: ["ES2022", "DOM", "DOM.Iterable"]`、`types: ["vite/client"]`（`google-apps-script` を含めない）
+  <% } -%>
 
 > [!WARNING]
 > **TypeScript の探索仕様上の注意**
-> `compilerOptions.types` を指定すると、`node_modules/@types` 配下にある他の型定義の自動ロードが無効化されます。新規に型定義パッケージ（例: `@types/react` 等）を追加・参照する際は、必要に応じて `types` 配列または `include` に正しく含まれているか確認してください。
+> `compilerOptions.types` を明示指定すると、`node_modules/@types` 配下にある他の型定義の自動ロードが無効化されます。これにより `tsconfig.gas.json` 側へ DOM / Node の型が混入するのを防いでいます。新規に型定義パッケージを追加・参照する際は、対象の `tsconfig.*.json` の `types` 配列または `include` を確認してください。
 
 ---
 
