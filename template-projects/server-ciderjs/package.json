@@ -6,7 +6,7 @@
   "main": "./dist/app.js",
   "scripts": {
     "check": "biome check --write",
-    "build": "tsc && rolldown -c && cpy src/*.json dist/",
+    "build": "tsc -b && rolldown -c && cpy src/*.json dist/",
     "test": "vitest run --coverage",
     "auth": "clasp-auth upload -f .clasp-dev.json -s CLASP_JSON_DEV",
     "auth:dev": "clasp-auth upload -f .clasp-dev.json -s CLASP_JSON_DEV",

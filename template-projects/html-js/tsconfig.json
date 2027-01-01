@@ -30,5 +30,5 @@
       "~/*": ["./*"]
     }
   },
-  "include": ["src", "tests", "types", "./*.*js"]
+  "include": ["src", "server", "tests", "types", "./*.*js"]
 }
