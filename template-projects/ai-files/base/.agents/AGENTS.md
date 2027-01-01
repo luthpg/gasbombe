@@ -100,10 +100,14 @@ AI Coding Agent（Gemini, Codex, Claude Code, Cursor, Copilot 等）は、本ド
 3. **デプロイ & CI/CD**: [skills/gas-deploy/SKILL.md](skills/gas-deploy/SKILL.md)
    <%= isCiderjs ? ' - `@ciderjs/clasp-auth` による 2 環境（`dev` / `prod`）GitHub Actions 連携。' : ' - GitHub Actions での `CLASPRC_JSON` / `.clasp-dev.json` / `.clasp-prod.json` シークレットを使った CI/CD 連携。' %>
    <% if (isCiderjs) { -%>
+   <% if (locals.hasDgsSkill) { -%>
 4. **GAS 外部ライブラリ & 型定義管理 (`dgs`)**: [skills/dgs/SKILL.md](skills/dgs/SKILL.md)
    - `appsscript.json` への GAS 外部ライブラリ追加と、サーバー側 TypeScript グローバル型定義（`.d.ts`）の配置・同期（`@google/clasp` ログイン前提）。汎用 JS ライブラリは Rolldown バンドル（`npm` / `pnpm`）を優先。
-     <% } -%>
-     <% if (templateType === 'webhook') { -%>
+     <% } else { -%>
+5. **GAS 外部ライブラリ & 型定義管理 (`dgs`)**: 未導入（必要な場合は `<%= locals.dlxCommand || 'npx --yes' %> skills add ciderjs/dgs --skill dgs --agent codex --copy -y` で追加できます）
+   <% } -%>
+   <% } -%>
+   <% if (templateType === 'webhook') { -%>
 
 ### Webhook 固有スキル
 

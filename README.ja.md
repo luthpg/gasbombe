@@ -7,7 +7,7 @@
 [![NPM Downloads](https://img.shields.io/npm/dw/@ciderjs/gasbombe)](https://www.npmjs.com/package/@ciderjs/gasbombe)
 [![GitHub issues](https://img.shields.io/github/issues/luthpg/gasbombe.svg)](https://github.com/luthpg/gasbombe/issues)
 
-**ランタイム依存ゼロの Google Apps Script 向け CLI & TypeScript プロジェクトジェネレーター — React 19、Vue 3、Rolldown、Vite、Biome、Vitest、そして AI コーディングエージェント向けルールを標準搭載。**
+**軽量な Google Apps Script 向け CLI & TypeScript プロジェクトジェネレーター — React 19、Vue 3、Rolldown、Vite、Biome、Vitest、そして AI コーディングエージェント向けルールを標準搭載。**
 
 ## クイックスタート
 
@@ -32,7 +32,7 @@ npm create gasbombe
 | リント / フォーマット / テスト | **Biome + Vitest** | ESLint + Prettier + Jest | まちまち |
 | サーバー・クライアント型ブリッジ | **標準搭載（`@ciderjs/gasnuki`）** | なし | 手動 / 型なし |
 | AI エージェント対応（`.agents/`） | **Claude, Cursor, Gemini, Codex, Copilot** | なし | なし |
-| ランタイム依存 | **0**（`npx` のコールドスタートが高速） | 複数 | 対象外 |
+| ランタイム依存 | **最小限（5 件）**（`npx` のコールドスタートが高速） | 複数 | 対象外 |
 
 ## テンプレート（すぐ使える 11 構成）
 
@@ -54,14 +54,14 @@ AI コーディングアシスタントは、GAS 環境で Node.js / DOM API（`
 
 - **総合ガイド:** `.agents/AGENTS.md`
 - **ルール集（`.agents/rules/`）:** GAS サンドボックス制約、アンチパターン、Biome スタイル、テンプレート設計、`gasnuki` 型ワークフロー
-- **スキル集（`.agents/skills/`）:** サーバー関数・エンドポイント・UI コンポーネントの追加、Vitest 実行、ビルド、`clasp` での push・デプロイ手順、および GAS 外部ライブラリと TypeScript グローバル型定義（`.d.ts`）を管理する **`dgs`** スキル（`server-ciderjs`・`react-ciderjs`・`vue-ciderjs`・`sheet-db`・`webhook`・`automation` に同梱）
+- **スキル集（`.agents/skills/`）:** サーバー関数・エンドポイント・UI コンポーネントの追加、Vitest 実行、ビルド、`clasp` での push・デプロイ手順、および CiderJS テンプレート（`server-ciderjs`・`react-ciderjs`・`vue-ciderjs`・`sheet-db`・`webhook`・`automation`）向けの GAS 外部ライブラリ・TypeScript グローバル型定義管理 **`dgs`** スキル（`--with-dgs` でオンデマンド導入可能）
 - **エントリーポイント:** `CLAUDE.md`、`GEMINI.md`、`CODEX.md`、`.cursor/rules/gasbombe.mdc`、`.github/copilot-instructions.md` を初期配置
 
 ## 非対話 CLI & Programmatic API
 
 ```bash
 # 非対話モードでスキャフォールド（スクリプトや CI 向け）
-npx @ciderjs/gasbombe --name my-gas-app --template react-ciderjs --clasp create --pkg pnpm --git
+npx @ciderjs/gasbombe --name my-gas-app --template react-ciderjs --clasp create --pkg pnpm --git --no-dgs
 
 # dev / prod の scriptId・.env.<env>・任意の GitHub Secrets を設定
 npx @ciderjs/gasbombe env prod

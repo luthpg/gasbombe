@@ -10,6 +10,57 @@ const DIRS = {
   WORKSPACE: "./pnpm-workspace.yaml",
 };
 
+const SKIP_DIR_NAMES: ReadonlySet<string> = new Set([
+  "node_modules",
+  "dist",
+  "build",
+  "coverage",
+  ".git",
+  ".turbo",
+  "ai-files",
+]);
+
+/**
+ * テンプレート内でビルド・コード生成時に生じる一時生成物（POSIX 相対パス）
+ */
+const SKIP_RELATIVE_PATHS: ReadonlySet<string> = new Set([
+  "src/generated",
+  "types/appsscript/client.ts",
+]);
+
+/**
+ * バイナリ拡張子（.ejs を付与せずそのまま fs.copyFileSync でコピーする）
+ */
+export const BINARY_EXTENSIONS: ReadonlySet<string> = new Set([
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".webp",
+  ".ico",
+  ".avif",
+  ".bmp",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".otf",
+  ".eot",
+  ".pdf",
+  ".zip",
+  ".gz",
+  ".tar",
+  ".wasm",
+  ".mp3",
+  ".mp4",
+  ".wav",
+  ".ogg",
+  ".webm",
+]);
+
+export function isBinaryAsset(filePath: string): boolean {
+  return BINARY_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+}
+
 // 型定義
 interface CatalogConfig {
   catalog?: Record<string, string>;
@@ -72,40 +123,28 @@ export function processPackageJson(
   return packageJson;
 }
 
-/**
- * 外部取得スキル内の `<%` を `<%%` へエスケープし、テンプレート展開時の EJS 構文衝突を防ぐ。
- */
-export function escapeEjsTags(content: string): string {
-  return content.replaceAll("<%", "<%%");
-}
-
-function copyFileAsEjs(
-  srcPath: string,
-  destPath: string,
-  escapeEjs: boolean,
-): void {
-  fs.mkdirSync(path.dirname(destPath), { recursive: true });
-  if (escapeEjs) {
-    const content = fs.readFileSync(srcPath, "utf-8");
-    fs.writeFileSync(destPath, escapeEjsTags(content), "utf-8");
-    return;
+function shouldSkipRelativePath(relativePosixPath: string): boolean {
+  // template-projects/<templateName>/<innerPath...>
+  const parts = relativePosixPath.split("/");
+  if (parts.length >= 2) {
+    const innerPath = parts.slice(1).join("/");
+    if (SKIP_RELATIVE_PATHS.has(innerPath)) {
+      return true;
+    }
   }
-  fs.copyFileSync(srcPath, destPath);
+  return SKIP_RELATIVE_PATHS.has(relativePosixPath);
 }
 
 /**
- * ファイルを再帰的にコピーし、拡張子 .ejs を付けてリネームします。
- * 元のフォルダ構造は維持されます。
- * @param sourceDir 現在処理中のソースディレクトリ
- * @param destDir 対応する出力先ディレクトリ
- * @param catalog pnpm-workspace.yaml からロード済みの catalog マップ
- * @param cleanDest 出力先ディレクトリを事前にクリーンするか（ルート階層のみ true）
+ * ファイルを再帰的にコピーし、テキストファイルには拡張子 .ejs を付けてリネームします。
+ * バイナリ資産は .ejs を付けずにそのままコピーします。
  */
-async function copyAndRenameFilesRecursively(
+export async function copyAndRenameFilesRecursively(
   sourceDir: string,
   destDir: string,
   catalog: Record<string, string>,
   cleanDest = false,
+  rootSourceDir: string = sourceDir,
 ): Promise<void> {
   if (cleanDest && fs.existsSync(destDir)) {
     fs.rmSync(destDir, { recursive: true, force: true });
@@ -116,33 +155,40 @@ async function copyAndRenameFilesRecursively(
   }
 
   const items = fs.readdirSync(sourceDir);
-  const skipDirNames = [
-    "node_modules",
-    "dist",
-    "build",
-    "coverage",
-    ".git",
-    ".turbo",
-    "ai-files",
-  ];
 
   for (const item of items) {
-    if (skipDirNames.includes(item)) {
+    if (SKIP_DIR_NAMES.has(item)) {
       continue;
     }
 
     const sourcePath = path.join(sourceDir, item);
+    const relativePosix = path
+      .relative(rootSourceDir, sourcePath)
+      .split(path.sep)
+      .join("/");
+    if (shouldSkipRelativePath(relativePosix)) {
+      continue;
+    }
+
     const destPath = path.join(destDir, item);
     const stats = fs.statSync(sourcePath);
 
     if (stats.isDirectory()) {
-      await copyAndRenameFilesRecursively(sourcePath, destPath, catalog, false);
+      await copyAndRenameFilesRecursively(
+        sourcePath,
+        destPath,
+        catalog,
+        false,
+        rootSourceDir,
+      );
     } else if (stats.isFile()) {
       if (item === "package.json") {
         const content = fs.readFileSync(sourcePath, "utf-8");
         const parsed = JSON.parse(content) as PackageJson;
         const processed = processPackageJson(parsed, catalog);
         fs.writeFileSync(`${destPath}.ejs`, JSON.stringify(processed, null, 2));
+      } else if (isBinaryAsset(item)) {
+        fs.copyFileSync(sourcePath, destPath);
       } else if (item.startsWith("common_")) {
         const renamed = path.join(destDir, item.replace("common_", ""));
         const newDestPath = renamed.endsWith(".ejs")
@@ -164,8 +210,8 @@ export const TEMPLATE_AI_MAPPING: Record<string, string[]> = {
   "server-ts": ["server", "tsconfig"],
   "server-js": ["server"],
   "server-ciderjs": ["server", "tsconfig", "ciderjs"],
-  webhook: ["server", "tsconfig", "webhook", "dgs"],
-  automation: ["server", "tsconfig", "automation", "dgs"],
+  webhook: ["server", "tsconfig", "webhook"],
+  automation: ["server", "tsconfig", "automation"],
   "sheet-db": ["spa", "tsconfig", "ciderjs", "ciderjs-spa", "sheet-db"],
   react: ["spa", "tsconfig"],
   vue: ["spa", "tsconfig"],
@@ -175,12 +221,12 @@ export const TEMPLATE_AI_MAPPING: Record<string, string[]> = {
 };
 
 /**
- * ai-files 配下のファイルを再帰的に対象テンプレートディレクトリにマージコピーし、拡張子 .ejs を付与します。
+ * ai-files 配下のファイルを再帰的に対象テンプレートディレクトリにマージコピーし、
+ * テキストファイルには拡張子 .ejs を付与します（バイナリはそのままコピー）。
  */
 export async function copyAiFilesRecursively(
   srcDir: string,
   destDir: string,
-  options: { escapeEjs?: boolean; escapeUnderPathSegment?: string } = {},
 ): Promise<void> {
   if (!fs.existsSync(srcDir)) return;
   if (!fs.existsSync(destDir)) {
@@ -192,21 +238,19 @@ export async function copyAiFilesRecursively(
     const srcPath = path.join(srcDir, item);
     const destPath = path.join(destDir, item);
     const stats = fs.statSync(srcPath);
-    const nextEscape =
-      Boolean(options.escapeEjs) ||
-      (options.escapeUnderPathSegment != null &&
-        item === options.escapeUnderPathSegment);
 
     if (stats.isDirectory()) {
-      await copyAiFilesRecursively(srcPath, destPath, {
-        ...options,
-        escapeEjs: nextEscape,
-      });
+      await copyAiFilesRecursively(srcPath, destPath);
     } else if (stats.isFile()) {
-      const newDestPath = destPath.endsWith(".ejs")
-        ? destPath
-        : `${destPath}.ejs`;
-      copyFileAsEjs(srcPath, newDestPath, nextEscape);
+      fs.mkdirSync(path.dirname(destPath), { recursive: true });
+      if (isBinaryAsset(item)) {
+        fs.copyFileSync(srcPath, destPath);
+      } else {
+        const newDestPath = destPath.endsWith(".ejs")
+          ? destPath
+          : `${destPath}.ejs`;
+        fs.copyFileSync(srcPath, newDestPath);
+      }
     }
   }
 }
@@ -215,16 +259,10 @@ export async function copyAiFilesRecursively(
  * TEMPLATE_AI_MAPPING に基づき、ai-files の各モジュールを各テンプレートディレクトリへマージします。
  */
 export async function mergeAiFiles(
-  options: {
-    srcDir?: string;
-    distTemplatesDir?: string;
-    requireDgsSkill?: boolean;
-  } = {},
+  options: { srcDir?: string; distTemplatesDir?: string } = {},
 ): Promise<void> {
   const srcRoot = options.srcDir ?? DIRS.SRC;
   const distTemplatesRoot = options.distTemplatesDir ?? DIRS.DIST_TEMPLATES;
-  const requireDgsSkill =
-    options.requireDgsSkill ?? process.env.REQUIRE_DGS_SKILL === "true";
 
   const aiFilesBaseDir = path.join(srcRoot, "ai-files");
   if (!fs.existsSync(aiFilesBaseDir)) {
@@ -232,63 +270,13 @@ export async function mergeAiFiles(
     return;
   }
 
-  const dgsSkillSrc = path.join(
-    aiFilesBaseDir,
-    "ciderjs",
-    ".agents",
-    "skills",
-    "dgs",
-  );
-  const dgsSkillManifest = path.join(dgsSkillSrc, "SKILL.md");
-  const hasDgsSkill = fs.existsSync(dgsSkillManifest);
-
-  if (requireDgsSkill && !hasDgsSkill) {
-    throw new Error(
-      `REQUIRE_DGS_SKILL=true, but ${dgsSkillManifest} was not found. Run 'pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y' in template-projects/ai-files/ciderjs before building.`,
-    );
-  }
-
   console.log("Merging ai-files into template directories...");
   for (const [templateName, modules] of Object.entries(TEMPLATE_AI_MAPPING)) {
     const templateDestDir = path.join(distTemplatesRoot, templateName);
     for (const mod of modules) {
-      if (mod === "dgs") {
-        if (!hasDgsSkill) {
-          console.log(
-            `Skipping optional dgs skill for dist/templates/${templateName} (not fetched locally).`,
-          );
-          continue;
-        }
-        await copyAiFilesRecursively(
-          dgsSkillSrc,
-          path.join(templateDestDir, ".agents", "skills", "dgs"),
-          { escapeEjs: true },
-        );
-        const skillsLockSrc = path.join(
-          aiFilesBaseDir,
-          "ciderjs",
-          "skills-lock.json",
-        );
-        if (fs.existsSync(skillsLockSrc)) {
-          copyFileAsEjs(
-            skillsLockSrc,
-            path.join(templateDestDir, "skills-lock.json.ejs"),
-            true,
-          );
-        }
-        console.log(
-          `Merged ai-files/ciderjs (dgs) -> dist/templates/${templateName}`,
-        );
-        continue;
-      }
-
       const moduleSrcDir = path.join(aiFilesBaseDir, mod);
       if (fs.existsSync(moduleSrcDir)) {
-        await copyAiFilesRecursively(
-          moduleSrcDir,
-          templateDestDir,
-          mod === "ciderjs" ? { escapeUnderPathSegment: "dgs" } : undefined,
-        );
+        await copyAiFilesRecursively(moduleSrcDir, templateDestDir);
         console.log(`Merged ai-files/${mod} -> dist/templates/${templateName}`);
       }
     }

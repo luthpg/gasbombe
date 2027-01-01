@@ -8,8 +8,18 @@ import type { ClaspOption, PackageManager, TemplateType } from "../types/index";
 import { runDeployCommand } from "./commands/deploy";
 import { runEnvCommand } from "./commands/env";
 import { runUpdateCommand } from "./commands/update";
-import { generateProject } from "./index";
+import { generateProject, OperationCancelledError } from "./index";
 import { detectPackageManagerFromUserAgent } from "./utils/packageManager";
+import { isValidProjectName } from "./utils/runtime";
+
+const CIDERJS_TEMPLATES: ReadonlySet<TemplateType> = new Set([
+  "server-ciderjs",
+  "webhook",
+  "automation",
+  "sheet-db",
+  "react-ciderjs",
+  "vue-ciderjs",
+]);
 
 /**
  * CLI entry point for gasbombe
@@ -18,6 +28,18 @@ export async function main(): Promise<void> {
   const program = new Command();
 
   program.version(version, "-v, --version");
+
+  const handleCliError = (err: unknown): never => {
+    if (
+      err instanceof OperationCancelledError ||
+      (err instanceof Error &&
+        err.message === "User force closed the prompt with SIGINT")
+    ) {
+      process.exit(0);
+    }
+    consola.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  };
 
   program
     .description("Create project for GoogleAppsScript")
@@ -42,19 +64,23 @@ export async function main(): Promise<void> {
       "",
     )
     .option(
-      "--skipInstall",
+      "--skip-install",
       "Skip install dependencies after generating the project",
       false,
     )
     .option(
-      "-g, --git [boolean]",
+      "-g, --git",
       "Initialize Git repository after generating the project",
     )
     .option(
-      "--skipGit",
+      "--no-git",
       "Skip Git repository initialization after generating the project",
-      false,
     )
+    .option(
+      "--with-dgs",
+      "Install the ciderjs/dgs Agent Skill (CiderJS templates only)",
+    )
+    .option("--no-dgs", "Skip installing the ciderjs/dgs Agent Skill")
     .addHelpText(
       "after",
       "\nDocumentation: https://ciderlabs.link/docs/gasbombe",
@@ -67,59 +93,18 @@ export async function main(): Promise<void> {
         clasp,
         skipInstall,
         git,
-        skipGit,
       } = command.opts<{
         name: string;
         pkg: PackageManager;
         template: TemplateType;
         clasp: ClaspOption;
         skipInstall: boolean;
-        git?: boolean | string;
-        skipGit?: boolean;
+        git?: boolean;
       }>();
 
       let claspProjectId: string | undefined;
 
       try {
-        const isValidProjectName = (name: string): boolean => {
-          const trimmed = name.trim();
-          if (trimmed === "") {
-            return false;
-          }
-          if (trimmed === "." || trimmed === "./" || trimmed === ".\\") {
-            return true;
-          }
-          if (
-            trimmed.startsWith("/") ||
-            trimmed.startsWith("\\") ||
-            /^[a-zA-Z]:/.test(trimmed)
-          ) {
-            return false;
-          }
-
-          let normalized = trimmed.replaceAll("\\", "/");
-          if (normalized.startsWith("./")) {
-            normalized = normalized.slice(2);
-          }
-          if (normalized.endsWith("/")) {
-            normalized = normalized.slice(0, -1);
-          }
-          if (normalized === "") {
-            return false;
-          }
-
-          const validSegmentRegex = /^[a-zA-Z0-9_-]+$/;
-          return normalized
-            .split("/")
-            .every(
-              (segment) =>
-                segment !== "" &&
-                segment !== "." &&
-                segment !== ".." &&
-                validSegmentRegex.test(segment),
-            );
-        };
-
         projectName ||= await input({
           message: "Input project name what you want to generate...",
           validate: (value) => {
@@ -130,7 +115,7 @@ export async function main(): Promise<void> {
           },
         });
         if (!isValidProjectName(projectName)) {
-          throw Error("Invalid project name");
+          throw new Error("Invalid project name");
         }
 
         templateType ||= await select<TemplateType>({
@@ -210,7 +195,7 @@ export async function main(): Promise<void> {
           "html-js",
         ];
         if (!templateTypes.includes(templateType)) {
-          throw Error("Invalid project template");
+          throw new Error("Invalid project template");
         }
 
         clasp ||= await select<ClaspOption>({
@@ -244,7 +229,7 @@ export async function main(): Promise<void> {
         });
         const claspOptions: ClaspOption[] = ["create", "list", "input", "skip"];
         if (!claspOptions.includes(clasp)) {
-          throw Error("Invalid clasp option");
+          throw new Error("Invalid clasp option");
         }
 
         if (clasp === "input") {
@@ -293,19 +278,37 @@ export async function main(): Promise<void> {
 
         const packageManagers: PackageManager[] = ["npm", "pnpm", "yarn"];
         if (!packageManagers.includes(packageManager)) {
-          throw Error("Invalid package manager");
+          throw new Error("Invalid package manager");
         }
 
+        const gitSource = command.getOptionValueSource("git");
         let initGit: boolean;
-        if (skipGit || git === false || git === "false") {
-          initGit = false;
-        } else if (git === true || git === "true") {
-          initGit = true;
+        if (gitSource === "cli") {
+          initGit = Boolean(git);
         } else {
           initGit = await confirm({
             message: "Initialize Git repository?",
             default: true,
           });
+        }
+
+        let withDgs = false;
+        if (CIDERJS_TEMPLATES.has(templateType)) {
+          const withDgsSource = command.getOptionValueSource("withDgs");
+          const noDgsSource = command.getOptionValueSource("dgs");
+          if (noDgsSource === "cli") {
+            withDgs = false;
+          } else if (withDgsSource === "cli") {
+            withDgs = true;
+          } else if (process.stdin.isTTY) {
+            withDgs = await confirm({
+              message:
+                "Install the ciderjs/dgs Agent Skill for managing GAS external libraries?",
+              default: false,
+            });
+          } else {
+            withDgs = false;
+          }
         }
 
         await generateProject({
@@ -316,24 +319,12 @@ export async function main(): Promise<void> {
           claspProjectId,
           install: !skipInstall,
           git: initGit,
+          withDgs,
         });
       } catch (e) {
-        (e as Error).message === "User force closed the prompt with SIGINT" &&
-          process.exit(0);
-        throw e as Error;
+        handleCliError(e);
       }
     });
-
-  const handleSubcommandError = (err: unknown): never => {
-    if (
-      err instanceof Error &&
-      err.message === "User force closed the prompt with SIGINT"
-    ) {
-      process.exit(0);
-    }
-    consola.error(err instanceof Error ? err.message : String(err));
-    process.exit(1);
-  };
 
   program
     .command("env [env]")
@@ -372,7 +363,7 @@ export async function main(): Promise<void> {
         try {
           await runEnvCommand(env, opts);
         } catch (err) {
-          handleSubcommandError(err);
+          handleCliError(err);
         }
       },
     );
@@ -409,7 +400,7 @@ export async function main(): Promise<void> {
         try {
           await runDeployCommand(env ?? "dev", opts);
         } catch (err) {
-          handleSubcommandError(err);
+          handleCliError(err);
         }
       },
     );
@@ -424,7 +415,7 @@ export async function main(): Promise<void> {
       try {
         await runUpdateCommand(env ?? "dev", opts);
       } catch (err) {
-        handleSubcommandError(err);
+        handleCliError(err);
       }
     });
 

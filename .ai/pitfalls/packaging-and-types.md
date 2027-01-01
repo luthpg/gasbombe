@@ -13,14 +13,14 @@
 
 - **NG**: `pnpm pack --dry-run` の `.env.ejs` 警告を見て、テンプレート内のダミー `.env` を無断削除したり `"files"` 設定を壊したりする。
 - **OK**: 7 テンプレートが意図的に配布するプレースホルダー `.env`（`GAS_DEPLOYMENT_ID=input your deployment id`）であることを理解し、`pnpm pack --dry-run` の警告内容（将来の pnpm 13 での dotenv 除外仕様）を把握した上で設計変更時はユーザーと合意する。
-- **理由**: `.gitignore` の `!template-projects/**/.env*` と `.npmignore` の `!dist/**/.env` で意図的に保持されている配布ファイルであり、削除するとテンプレートの `update` スクリプト（`dotenv -e .env`）が機能しなくなる。
-- **参照**: [`../../.npmignore`](../../.npmignore), [`../../.gitignore`](../../.gitignore)
+- **理由**: `.gitignore` の `!template-projects/**/.env*` と `package.json` の `"files"` 明示登録で意図的に保持されている配布ファイルであり、削除するとテンプレートの `.env.dev` / `.env.prod` が欠落する。
+- **参照**: [`../../package.json`](../../package.json), [`../../.gitignore`](../../.gitignore)
 
-## `peerDependencies` と `devDependencies` / `deps.neverBundle` のレンジ乖離
+## `dependencies` と `deps.neverBundle` の同期漏れ
 
-- **NG**: ルートの `devDependencies`（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）をメジャーアップデートしたのに `peerDependencies` の許容レンジを更新し忘れる。
-- **OK**: [`tsdown.config.ts`](../../tsdown.config.ts) の `deps.neverBundle` に含まれる 5 パッケージのメジャーバージョン更新時は、必ず `package.json` の `peerDependencies` レンジへ新メジャーを追加し、`pnpm install` で lockfile を同期する。
-- **理由**: `tsdown` はこれらを外部依存として残すため、`peerDependencies` が古いと利用者の環境で peer 警告や不整合が発生する。
+- **NG**: [`tsdown.config.ts`](../../tsdown.config.ts) の `deps.neverBundle` に含まれる CLI 必須 5 パッケージ（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）を `devDependencies` / `peerDependencies` のみに置く。
+- **OK**: 5 パッケージは必ずルート `package.json` の `dependencies` に宣言し、`tsdown.config.ts` の `deps.neverBundle` と同期を維持する。
+- **理由**: `tsdown` はこれらを外部依存として残すため、`dependencies` に宣言されていないと `pnpm dlx` / `yarn dlx` / `auto-install-peers=false` 環境で起動失敗する。
 - **参照**: [`../../package.json`](../../package.json), [`../../tsdown.config.ts`](../../tsdown.config.ts)
 
 ## `tsconfig.json` 継承によるリンク切れ `.map` の混入

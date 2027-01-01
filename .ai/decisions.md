@@ -12,7 +12,7 @@
 ## ADR-002: `pnpm-workspace.yaml` の `catalog:` + ビルド時展開
 
 - **決定**: 全テンプレート（`@gasbombe/*`）の共通依存は [`pnpm-workspace.yaml`](../pnpm-workspace.yaml) の `catalog:` で一元管理し、`pnpm run generate`（[`scripts/copyTemplates.ts`](../scripts/copyTemplates.ts)）実行時に `dist/templates/*/package.json.ejs` へ実バージョンを埋め込む。
-- **理由**: 10 テンプレート間の依存バージョン乖離を防ぎつつ、生成された外部プロジェクトは `catalog:` に依存せず `npm`/`pnpm`/`yarn` いずれでもそのまま `install` できるようにするため。
+- **理由**: 11 テンプレート間の依存バージョン乖離を防ぎつつ、生成された外部プロジェクトは `catalog:` に依存せず `npm`/`pnpm`/`yarn` いずれでもそのまま `install` できるようにするため。
 
 ## ADR-003: Vue 系テンプレートの TypeScript 二重構成（TS 5.x + `@typescript/v7`）
 
@@ -22,7 +22,7 @@
 
 ## ADR-004: Turborepo によるテンプレート横断タスク実行と `devEngines.packageManager`
 
-- **決定**: [`turbo.json`](../turbo.json) を導入し、`pnpm run templates:verify` 等で 10 個の `@gasbombe/*` パッケージの `generate` / `check` / `test` / `build` を並列実行する。ルート `package.json` には `"devEngines": { "packageManager": { "name": "pnpm", "version": "^12.0.0", "onFail": "ignore" } }` を設定する。
+- **決定**: [`turbo.json`](../turbo.json) を導入し、`pnpm run templates:verify` 等で 11 個の `@gasbombe/*` パッケージの `generate` / `check` / `test` / `build` を並列実行する。ルート `package.json` には `"devEngines": { "packageManager": { "name": "pnpm", "version": "^12.0.0", "onFail": "ignore" } }` を設定する。
 - **理由**: Turborepo v2.11 は `devEngines.packageManager` または `packageManager` を必須とし、かつ単一メジャーバージョン範囲を要求する。一方 CI（[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)）は `pnpm/action-setup` で `11.24.0` を利用しているため、`onFail: "ignore"` で CI とローカル `pnpm 12` の衝突を回避している。
 
 ## ADR-005: 本体 AI ナレッジ基盤とテンプレート内 `.agents/` の責務分離
@@ -41,7 +41,7 @@
 - **理由**: TypeScript v7.x.x に対応しているため。
 - **帰結**: 出力型定義は `dist/index.{d.mts,d.cts}` / `dist/cli.{d.mts,d.cts}` となるため、`package.json` の `"types"` は `"dist/index.d.mts"` を指し、`src/`・`types/` 非同梱の tarball にリンク切れ `.map` が混入しないようソースマップ出力を無効化する。
 
-## ADR-008: `dgs` Agent Skill の CD 動的注入とスタンドアロン GAS 標準化
+## ADR-008: `dgs` Agent Skill の CLI オンデマンド・オプトイン化とスタンドアロン GAS 標準化
 
-- **決定**: `dgs` スキル本体（`ciderjs` モジュール配下に動的配置される `dgs` ディレクトリおよび `skills-lock.json`）はリポジトリ管理せず、[`.github/workflows/publish.yml`](../.github/workflows/publish.yml) で公開ビルド前に `pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y` により動的取得・バンドルする。また、Gasbombe の生成テンプレート（特に `sheet-db`）は `clasp create --type standalone` 経路に合わせ、スタンドアロン GAS + Web アプリ前提に統一する。
-- **理由**: `dgs` スキル本体の SSoT を上流 `ciderjs/dgs` に一本化しつつ PR 差分肥大化を防ぐため。また、`sheet-db` を含め `Document*` スコープや `getActiveSpreadsheet()` に依存しない堅牢な構成にするため。
+- **決定**: `dgs` スキルのビルド時同梱を廃止し、CiderJS 系 6 テンプレート（`server-ciderjs` / `webhook` / `automation` / `sheet-db` / `react-ciderjs` / `vue-ciderjs`）選択時のみ CLI 実行時にオプトイン（既定 `No`、`--with-dgs` / `--no-dgs`）で `<dlx> skills add ciderjs/dgs --skill dgs --agent codex --copy -y` をオンデマンド実行し、失敗時はソフトスキップする。`AGENTS.md` は `hasDgsSkill` で EJS 分岐する。また、Gasbombe の生成テンプレート（特に `sheet-db`）は `clasp create --type standalone` 経路に合わせ、スタンドアロン GAS + Web アプリ前提に統一する。
+- **理由**: ビルド・公開パイプラインの外部ネットワーク依存と `ciderjs/dgs` 側の EJS 衝突リスクを解消しつつ、必要なユーザーのみ最新版スキルを取得できるようにするため。また、`sheet-db` を含め `Document*` スコープや `getActiveSpreadsheet()` に依存しない堅牢な構成にするため。

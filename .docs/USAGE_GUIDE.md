@@ -23,7 +23,7 @@ pnpm dlx @ciderjs/gasbombe@latest
 CI環境や自動化用に、引数を使用してプロンプトをスキップし一括生成することも可能です。
 
 ```bash
-npx @ciderjs/gasbombe -n my-gas-project -p pnpm -t react-ciderjs -c skip --git --skipInstall
+npx @ciderjs/gasbombe -n my-gas-project -p pnpm -t react-ciderjs -c skip --git --skip-install --no-dgs
 ```
 
 ## 3. 実践的な活用方法とベストプラクティス (Advanced Recipes)
@@ -72,7 +72,7 @@ await generateProject({
 
 **注意点とポイント:**
 `projectName: '.'` と `install: false` を組み合わせることで、余計なサブディレクトリの作成や重複した `node_modules` のインストールを回避できます。また、カレントディレクトリに既存の `.clasp.json` があれば自動的に `scriptId` が更新されます。
-なお、`git` オプションはデフォルトで `true` となっており、ファイル展開後に `git init` および `git add -A` / `git commit` を自動実行します。既存のリポジトリやモノレポ内のパッケージで実行する場合は、上記のように `git: false`（CLI の場合は `--skipGit` オプション）を指定することで Git 初期化をスキップできます。
+なお、`git` オプションはデフォルトで `true` となっており、ファイル展開後に `git init` および `git add -A` / `git commit` を自動実行します。既存のリポジトリやモノレポ内のパッケージで実行する場合は、上記のように `git: false`（CLI の場合は `--no-git` オプション）を指定することで Git 初期化をスキップできます。
 
 ## 4. 型定義とAPIリファレンスのハイライト (API Highlights)
 
@@ -98,17 +98,19 @@ export interface ProjectOptions {
   claspProjectId?: string | undefined;
   install: boolean;
   git?: boolean;
+  withDgs?: boolean;
 }
 ```
 
 - **`templateType`**: サーバーサイドのみの `server-ts` や、フロントエンドUIを含む `react`, `vue` 、軽量な `html-js` などの豊富なテンプレートを選択できます。
 - **`clasp`**: `'create'` を指定すると、内部で自動的に `clasp create` プロセスが起動し、GASプロジェクトの新規作成と `.clasp.json` の設定が完了します。
+- **`withDgs`**: CiderJS 系 6 テンプレート（`server-ciderjs`, `react-ciderjs`, `vue-ciderjs`, `sheet-db`, `webhook`, `automation`）で `ciderjs/dgs` Agent Skill をオンデマンド導入するかどうかを指定します（既定値: `false`）。
 
 ## 5. よくある落とし穴と注意点 (Pitfalls & Troubleshooting)
 
 1. **事前に `clasp login` が必須**
    CLI や API の `clasp` オプションで `'create'` や `'list'` を指定する場合、実行環境において事前に `npx @google/clasp login` などで Google アカウントの認証を済ませておく必要があります。ログイン状態がないと、claspコマンドが失敗し、認証エラーにより作成プロセスが中断します。
 2. **既存ディレクトリの衝突**
-   `projectName` に指定したディレクトリが既に存在する場合（`'.'` を除く）、上書きによるコード喪失を防ぐためにプロセスがエラー (`process.exit(1)`) で直ちに終了します。スクリプトから自動化して呼び出す際は、出力先のディレクトリが空であるか、未作成であることを事前に担保してください。
+   `projectName` に指定したディレクトリが既に存在する場合（`'.'` を除く）、上書きによるコード喪失を防ぐために処理が中断されます。CLI から実行した場合はエラーを表示して終了コード `1`（`process.exit(1)`）で終了し、Programmatic API（`generateProject`）から呼び出した場合は `process.exit(1)` を呼ばずに `ProjectExistsError` を送出します。スクリプトや自動化ツールから API を呼び出す際は、事前に出力先が未作成であることを担保するか、`try / catch` で `ProjectExistsError` をハンドリングしてください。
 3. **カレントディレクトリ (`.`) 指定時の対話的ブロック**
    `projectName: '.'` を指定した際、対象ディレクトリ内に隠しファイル（`.`で始まるファイル）以外の既存ファイルが存在すると、内部の `@inquirer/prompts` により継続確認の対話的なプロンプトが表示されます。API経由で非対話的に CI などを実行している場合、このプロンプトによってプロセスがブロックされてしまう可能性があるため、対象ディレクトリは極力空の状態にしておくことを推奨します。

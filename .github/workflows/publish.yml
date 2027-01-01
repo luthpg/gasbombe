@@ -9,7 +9,7 @@ on:
       dry_run:
         description: "Run npm publish with --dry-run without actually publishing"
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -69,24 +69,10 @@ jobs:
           fi
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile -w
+        run: pnpm install --frozen-lockfile
 
-      - name: Add dgs agent skill
-        working-directory: template-projects/ai-files/ciderjs
-        run: |
-          pnpm dlx skills@1.12.1 add ciderjs/dgs --skill dgs --agent codex --copy -y
-          test -f .agents/skills/dgs/SKILL.md
-
-      - name: Build package
-        env:
-          REQUIRE_DGS_SKILL: "true"
-        run: pnpm run build
-
-      - name: Verify dgs skill bundled in templates
-        run: |
-          for tpl in server-ciderjs react-ciderjs vue-ciderjs sheet-db webhook automation; do
-            test -f "dist/templates/${tpl}/.agents/skills/dgs/SKILL.md.ejs"
-          done
+      - name: Run CI checks and build package
+        run: pnpm run ci
 
       - name: Publish to npm
         env:

@@ -48,7 +48,7 @@ GAS triggers belong to the Google account that created them, so other team membe
 
 ## Managing GAS External Libraries with `dgs` (Agent Skill)
 
-This template bundles the **`dgs`** Agent Skill in `.agents/skills/dgs/` for managing external Google Apps Script libraries in `src/appsscript.json` and wiring global TypeScript type definitions (`src/types/dgs/*.d.ts` and `globals.d.ts`) into your local `clasp` project.
+This template supports the optional **`dgs`** Agent Skill in `.agents/skills/dgs/` (opt-in via `--with-dgs` during project generation, or install anytime with `<%= dlxCommand %> skills add ciderjs/dgs --skill dgs --agent codex --copy -y`) for managing external Google Apps Script libraries in `src/appsscript.json` and wiring global TypeScript type definitions (`src/types/dgs/*.d.ts` and `globals.d.ts`) into your local `clasp` project.
 
 - **Bundled type definitions**: Ready-to-use `.d.ts` files for popular GAS libraries (`OAuth2`, `FirestoreApp`, `Cheerio`, `ImgApp`, `BetterLog`, `Parser`, `SlackApp`, `ChatWorkClient`, `SpreadSheetsSQL`, `Day.js`) plus workflow support for generating types for unlisted or private GAS libraries.
 - **Bundler-first guardrail**: For general-purpose JS utilities (e.g., `dayjs`), `dgs` recommends installing via `npm`/`pnpm` so Rolldown can bundle them directly, while using GAS libraries for GAS-native or private libraries.
@@ -108,7 +108,7 @@ GAS のトリガーは作成した Google アカウントに紐づくため、�
 
 ### GAS 外部ライブラリ管理（`dgs` Agent Skill）
 
-このテンプレートには `.agents/skills/dgs/` に **`dgs`** スキルが同梱されています。`src/appsscript.json` への GAS 外部ライブラリ追加と、TypeScript グローバル型定義（`src/types/dgs/*.d.ts` および `globals.d.ts`）の配置・同期を自動化できます。
+このテンプレートは **`dgs`** スキル（`.agents/skills/dgs/`）をオプトイン導入できます（プロジェクト生成時に `--with-dgs` を指定するか、後から `<%= dlxCommand %> skills add ciderjs/dgs --skill dgs --agent codex --copy -y` を実行）。`src/appsscript.json` への GAS 外部ライブラリ追加と、TypeScript グローバル型定義（`src/types/dgs/*.d.ts` および `globals.d.ts`）の配置・同期を自動化できます。
 
 - **同梱型定義**: `OAuth2`、`FirestoreApp`、`Cheerio`、`ImgApp`、`BetterLog`、`Parser`、`SlackApp`、`ChatWorkClient`、`SpreadSheetsSQL`、`Day.js` などの `.d.ts` を同梱。未掲載・プライベート GAS ライブラリの型生成手順にも対応しています。
 - **バンドラー優先ガードレール**: 汎用 JS ライブラリ（`dayjs` など）は Rolldown でのバンドル（`pnpm add`）を優先案内し、GAS ネイティブ／プライベートライブラリに GAS ライブラリ機能を使います。

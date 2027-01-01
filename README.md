@@ -7,7 +7,7 @@
 [![NPM Downloads](https://img.shields.io/npm/dw/@ciderjs/gasbombe)](https://www.npmjs.com/package/@ciderjs/gasbombe)
 [![GitHub issues](https://img.shields.io/github/issues/luthpg/gasbombe.svg)](https://github.com/luthpg/gasbombe/issues)
 
-**Zero-dependency CLI & TypeScript project generator for Google Apps Script — with React 19, Vue 3, Rolldown, Vite, Biome, Vitest, and AI coding agent rules built in.**
+**Lightweight CLI & TypeScript project generator for Google Apps Script — with React 19, Vue 3, Rolldown, Vite, Biome, Vitest, and AI coding agent rules built in.**
 
 ## Quick Start
 
@@ -32,7 +32,7 @@ npm create gasbombe
 | Lint / Format / Test | **Biome + Vitest** | ESLint + Prettier + Jest | Varies |
 | Server-Client type bridge | **Built-in (`@ciderjs/gasnuki`)** | None | Manual / untyped |
 | AI Agent-Ready (`.agents/`) | **Claude, Cursor, Gemini, Codex, Copilot** | None | None |
-| Runtime dependencies | **0** (fast `npx` cold start) | Multiple | N/A |
+| Runtime dependencies | **Minimal (5)** (fast `npx` cold start) | Multiple | N/A |
 
 ## Templates (11 Ready-to-Use Stacks)
 
@@ -54,14 +54,14 @@ AI coding assistants frequently hallucinate Node.js/DOM APIs (`fetch`, `fs`) or 
 
 - **Master guide:** `.agents/AGENTS.md`
 - **Rules (`.agents/rules/`):** GAS sandbox constraints, anti-patterns, Biome style, template architecture, `gasnuki` type workflow
-- **Skills (`.agents/skills/`):** Step-by-step workflows for adding server functions/endpoints/UI components, running Vitest, building, pushing with `clasp`, deploying, and managing GAS external libraries & TypeScript global `.d.ts` definitions with **`dgs`** (bundled in `server-ciderjs`, `react-ciderjs`, `vue-ciderjs`, `sheet-db`, `webhook`, and `automation`)
+- **Skills (`.agents/skills/`):** Step-by-step workflows for adding server functions/endpoints/UI components, running Vitest, building, pushing with `clasp`, deploying, and optional on-demand **`dgs`** installation (`--with-dgs`) for managing GAS external libraries & TypeScript global `.d.ts` definitions on CiderJS templates (`server-ciderjs`, `react-ciderjs`, `vue-ciderjs`, `sheet-db`, `webhook`, and `automation`)
 - **Entrypoints:** Pre-wired `CLAUDE.md`, `GEMINI.md`, `CODEX.md`, `.cursor/rules/gasbombe.mdc`, and `.github/copilot-instructions.md`
 
 ## Non-Interactive CLI & Programmatic API
 
 ```bash
 # Scaffold non-interactively (useful for scripts & CI)
-npx @ciderjs/gasbombe --name my-gas-app --template react-ciderjs --clasp create --pkg pnpm --git
+npx @ciderjs/gasbombe --name my-gas-app --template react-ciderjs --clasp create --pkg pnpm --git --no-dgs
 
 # Configure dev/prod scriptId, .env.<env>, and optional GitHub Secrets
 npx @ciderjs/gasbombe env prod

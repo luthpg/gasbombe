@@ -30,9 +30,9 @@ GitHub Actions、Turborepo、`pnpm`、および Windows PowerShell 5.1 環境に
 - **理由**: Windows PowerShell 5.1 は `&&` / `||` をサポートしておらず、パースエラーになる。
 - **参照**: [`../../.agents/skills/pr-and-git-workflow/SKILL.md`](../../.agents/skills/pr-and-git-workflow/SKILL.md)
 
-## 公開ワークフロー（`publish.yml`）のトリガー・`dgs` 動的取得・最小権限
+## 公開ワークフロー（`publish.yml`）のトリガー・品質ゲート・最小権限
 
-- **NG**: 確認前に `v*` タグをリモートへプッシュする、`publish.yml` に不要な書き込み権限を追加する、または `dgs` 取得結果の存在検証なしで公開ビルドを進める。
-- **OK**: リリース時は必ず [`.agents/skills/npm-release-workflow/SKILL.md`](../../.agents/skills/npm-release-workflow/SKILL.md) の公開前チェック（`build`, `test`, `pack:check`, `package.json` version 確認）を完了してからタグ付けする。[`publish.yml`](../../.github/workflows/publish.yml) では OIDC Trusted Publisher（`contents: read`, `id-token: write`）・`npm publish --provenance --access public --ignore-scripts` を用い、`pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y` 直後と `REQUIRE_DGS_SKILL=true pnpm build` 後に 6 テンプレートへの `SKILL.md.ejs` 出力を検証する。また `@ciderjs/gasbombe` と `create-gasbombe` の片方だけ失敗した場合に安全に再実行できるよう、各公開ステップで `npm view` による既公開バージョン判定スキップを維持する。外部アクションは `gh actions-lock`（[`.github/workflows/actions.lock`](../../.github/workflows/actions.lock)）で SHA ピン留めする。
-- **理由**: [`.github/workflows/publish.yml`](../../.github/workflows/publish.yml) は `v*` タグのプッシュで即座に `npm publish --access public` を実行する。また `dgs` はリポジトリ管理外のため、取得失敗を検知しないと欠落したまま公開されてしまう。
-- **参照**: [`../../.github/workflows/publish.yml`](../../.github/workflows/publish.yml)
+- **NG**: 確認前に `v*` タグをリモートへプッシュする、`publish.yml` に不要な書き込み権限を追加する、`workflow_dispatch` の `dry_run` を既定 `false` に戻す、または `pnpm run ci` を通さずに公開を進める。
+- **OK**: リリース時は必ず [`.agents/skills/npm-release-workflow/SKILL.md`](../../.agents/skills/npm-release-workflow/SKILL.md) の公開前チェック（`build`, `test`, `pack:check`, `package.json` version 確認）を完了してからタグ付けする。[`publish.yml`](../../.github/workflows/publish.yml) では `workflow_dispatch` の `dry_run` 既定値を `true` に維持し、公開前に `pnpm install --frozen-lockfile` と `pnpm run ci` を実行する。公開には OIDC Trusted Publisher（`contents: read`, `id-token: write`）・`npm publish --provenance --access public --ignore-scripts` を用い、`@ciderjs/gasbombe` と `create-gasbombe` の片方だけ失敗した場合に安全に再実行できるよう、各公開ステップで `npm view` による既公開バージョン判定スキップを維持する。外部アクションは `gh actions-lock`（[`.github/workflows/actions.lock`](../../.github/workflows/actions.lock)）で SHA ピン留めし、[`ci.yml`](../../.github/workflows/ci.yml) では Node.js 22 / 24 / 26 マトリクスで検証する。
+- **理由**: [`.github/workflows/publish.yml`](../../.github/workflows/publish.yml) は `v*` タグのプッシュで即座に `npm publish --access public` を実行するため、品質ゲート（`pnpm run ci`）と手動実行時の `dry_run: true` ガードが事故防止に不可欠である。
+- **参照**: [`../../.github/workflows/publish.yml`](../../.github/workflows/publish.yml), [`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml)

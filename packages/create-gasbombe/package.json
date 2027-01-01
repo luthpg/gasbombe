@@ -1,6 +1,6 @@
 {
   "name": "create-gasbombe",
-  "version": "0.8.0",
+  "version": "1.0.0",
   "description": "Scaffold a modern TypeScript & AI Agent-Ready Google Apps Script project via npm create gasbombe",
   "type": "module",
   "bin": {
@@ -8,10 +8,11 @@
   },
   "files": [
     "bin.js",
+    "LICENSE",
     "README.md"
   ],
   "engines": {
-    "node": ">=22"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "dependencies": {
     "@ciderjs/gasbombe": "workspace:*"

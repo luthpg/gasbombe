@@ -8,7 +8,12 @@ import { consola } from 'consola';
 import ejs from 'ejs';
 import { glob } from 'glob';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CLASP_CONFIG, generateProject, runCommand } from '../src/index';
+import {
+  generateProject,
+  OperationCancelledError,
+  ProjectExistsError,
+} from '../src/index';
+import { DEFAULT_CLASP_CONFIG, runCommand } from '../src/utils/runtime';
 
 // Mock all dependencies
 vi.mock('node:child_process');
@@ -41,15 +46,14 @@ describe('runCommand', () => {
     vi.clearAllMocks();
   });
 
-  it('should execute a command without capturing output', async () => {
+  it('should execute a command without capturing output (shell: false for non-shim commands)', async () => {
     const promise = runCommand('ls', ['-la'], '/fake/dir');
     mockProcess.emit('close', 0);
     await expect(promise).resolves.toBe('');
-    const isWindows = process.platform === 'win32';
     expect(spawn).toHaveBeenCalledWith('ls', ['-la'], {
       cwd: '/fake/dir',
       stdio: 'inherit',
-      shell: isWindows,
+      shell: false,
     });
   });
 
@@ -58,11 +62,21 @@ describe('runCommand', () => {
     mockProcess.stdout.emit('data', 'hello ');
     mockProcess.emit('close', 0);
     await expect(promise).resolves.toBe('hello');
-    const isWindows = process.platform === 'win32';
     expect(spawn).toHaveBeenCalledWith('echo', ['hello'], {
       cwd: '/fake/dir',
       stdio: 'pipe',
-      shell: isWindows,
+      shell: false,
+    });
+  });
+
+  it('should enable shell only on Windows for package manager .cmd shims', async () => {
+    const promise = runCommand('pnpm', ['install'], '/fake/dir');
+    mockProcess.emit('close', 0);
+    await expect(promise).resolves.toBe('');
+    expect(spawn).toHaveBeenCalledWith('pnpm', ['install'], {
+      cwd: '/fake/dir',
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
     });
   });
 
@@ -112,7 +126,8 @@ describe('generateProject', () => {
       return 'template content';
     });
     vi.mocked(fs.writeFile).mockResolvedValue(undefined);
-    vi.mocked(glob).mockResolvedValue(['file1.js.ejs', 'file2.css']);
+    vi.mocked(fs.copyFile).mockResolvedValue(undefined);
+    vi.mocked(glob).mockResolvedValue(['file1.js.ejs', 'file2.css.ejs']);
     vi.mocked(ejs.render).mockReturnValue('rendered content');
     vi.spyOn(process, 'exit').mockImplementation((() => {}) as (
       code?: string | number | null,
@@ -131,15 +146,47 @@ describe('generateProject', () => {
     vi.clearAllMocks();
   });
 
-  it('should exit if project directory already exists', async () => {
+  it('should throw ProjectExistsError if project directory already exists', async () => {
     vi.mocked(fs.access).mockResolvedValue(undefined); // File exists
 
-    await generateProject(projectOptions);
-
-    expect(consola.error).toHaveBeenCalledWith(
-      'Directory test-project already exists.',
+    await expect(generateProject(projectOptions)).rejects.toThrow(
+      ProjectExistsError,
     );
-    expect(process.exit).toHaveBeenCalledWith(1);
+    expect(process.exit).not.toHaveBeenCalled();
+  });
+
+  it('should throw OperationCancelledError when non-empty "." confirmation is declined', async () => {
+    vi.mocked(fs.readdir).mockResolvedValue(['file.txt'] as any);
+    vi.mocked(confirm).mockResolvedValue(false);
+
+    await expect(
+      generateProject({ ...projectOptions, projectName: '.' }),
+    ).rejects.toThrow(OperationCancelledError);
+    expect(process.exit).not.toHaveBeenCalled();
+  });
+
+  it('should validate projectName, templateType, packageManager, and clasp at runtime', async () => {
+    await expect(
+      generateProject({ ...projectOptions, projectName: '../escape' }),
+    ).rejects.toThrow('Invalid project name');
+    await expect(
+      generateProject({
+        ...projectOptions,
+        templateType: 'invalid-template' as any,
+      }),
+    ).rejects.toThrow('Invalid project template');
+    await expect(
+      generateProject({
+        ...projectOptions,
+        packageManager: 'bun' as any,
+      }),
+    ).rejects.toThrow('Invalid package manager');
+    await expect(
+      generateProject({
+        ...projectOptions,
+        clasp: 'unknown' as any,
+      }),
+    ).rejects.toThrow('Invalid clasp option');
   });
 
   it('should allow "." as projectName and succeed when confirmed', async () => {
@@ -300,7 +347,7 @@ describe('generateProject', () => {
     expect(spawn).toHaveBeenCalledWith('git', ['add', '-A'], spawnOptions);
     expect(spawn).toHaveBeenCalledWith(
       'git',
-      ['commit', '-m', '"Initial commit from gasbombe"'],
+      ['commit', '-m', 'Initial commit from gasbombe'],
       spawnOptions,
     );
     expect(consola.success).toHaveBeenCalledWith(
@@ -427,7 +474,7 @@ describe('generateProject', () => {
 
       expect(spawn).toHaveBeenCalledWith(
         'pnpm',
-        expect.arrayContaining(['dlx', '@google/clasp', 'create']),
+        ['dlx', '@google/clasp', 'create', '--title', 'test-project', '--type', 'standalone'],
         expect.objectContaining({ cwd: '/tmp/gasbombe-clasp-mock' }),
       );
       expect(fs.rm).toHaveBeenCalledWith('/tmp/gasbombe-clasp-mock', {
@@ -748,5 +795,126 @@ describe('generateProject', () => {
     await generateProject({ ...projectOptions, templateType: 'react' });
     expect(consola.log).toHaveBeenCalledWith('  pnpm dev');
     expect(consola.log).toHaveBeenCalledWith('...and write your GAS code!');
+  });
+
+  it('should copy non-.ejs binary assets via fs.copyFile without ejs.render', async () => {
+    vi.mocked(glob).mockResolvedValue(['file1.js.ejs', 'logo.png']);
+    const outputDir = path.resolve(process.cwd(), projectOptions.projectName);
+
+    await generateProject(projectOptions);
+
+    expect(fs.copyFile).toHaveBeenCalledTimes(2);
+    expect(fs.copyFile).toHaveBeenCalledWith(
+      expect.stringContaining('logo.png'),
+      path.join(outputDir, 'logo.png'),
+    );
+    expect(ejs.render).toHaveBeenCalledTimes(2);
+  });
+
+  describe('ciderjs/dgs on-demand skill installation', () => {
+    const outputDir = path.resolve(process.cwd(), projectOptions.projectName);
+
+    it('should install ciderjs/dgs when withDgs is true on a CiderJS template and set hasDgsSkill: true', async () => {
+      await generateProject({
+        ...projectOptions,
+        templateType: 'server-ciderjs',
+        withDgs: true,
+      });
+
+      expect(spawn).toHaveBeenCalledWith(
+        'pnpm',
+        [
+          'dlx',
+          'skills',
+          'add',
+          'ciderjs/dgs',
+          '--skill',
+          'dgs',
+          '--agent',
+          'codex',
+          '--copy',
+          '-y',
+        ],
+        expect.objectContaining({ cwd: outputDir }),
+      );
+      expect(ejs.render).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          isCiderjs: true,
+          hasDgsSkill: true,
+        }),
+      );
+    });
+
+    it('should skip ciderjs/dgs when withDgs is false and set hasDgsSkill: false', async () => {
+      await generateProject({
+        ...projectOptions,
+        templateType: 'server-ciderjs',
+        withDgs: false,
+      });
+
+      const dgsCalls = vi
+        .mocked(spawn)
+        .mock.calls.filter((call) => call[1]?.includes('ciderjs/dgs'));
+      expect(dgsCalls.length).toBe(0);
+      expect(ejs.render).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          isCiderjs: true,
+          hasDgsSkill: false,
+        }),
+      );
+    });
+
+    it('should not install ciderjs/dgs on non-CiderJS templates even when withDgs is true', async () => {
+      await generateProject({
+        ...projectOptions,
+        templateType: 'react',
+        withDgs: true,
+      });
+
+      const dgsCalls = vi
+        .mocked(spawn)
+        .mock.calls.filter((call) => call[1]?.includes('ciderjs/dgs'));
+      expect(dgsCalls.length).toBe(0);
+      expect(ejs.render).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          isCiderjs: false,
+          hasDgsSkill: false,
+        }),
+      );
+    });
+
+    it('should soft-skip when ciderjs/dgs installation fails and set hasDgsSkill: false', async () => {
+      vi.mocked(spawn).mockImplementation((_cmd, args) => {
+        const mockProcess = createMockProcess();
+        process.nextTick(() => {
+          mockProcess.emit('close', args?.includes('ciderjs/dgs') ? 1 : 0);
+        });
+        return mockProcess;
+      });
+
+      await expect(
+        generateProject({
+          ...projectOptions,
+          templateType: 'webhook',
+          withDgs: true,
+        }),
+      ).resolves.toBeUndefined();
+
+      expect(consola.warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y',
+        ),
+      );
+      expect(ejs.render).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          isCiderjs: true,
+          hasDgsSkill: false,
+        }),
+      );
+    });
   });
 });

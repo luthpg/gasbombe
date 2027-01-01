@@ -1,6 +1,6 @@
 ---
 name: npm-release-workflow
-description: "@ciderjs/gasbombe の npm 公開前チェック（ビルド・tarball 汚染検査・peerDependencies/catalog 整合・v* タグ公開手順）を実行するワークフロー。"
+description: "@ciderjs/gasbombe の npm 公開前チェック（ビルド・tarball 汚染検査・dependencies/catalog 整合・v* タグ公開手順）を実行するワークフロー。"
 ---
 
 # npm Release Workflow (`@ciderjs/gasbombe`)
@@ -13,7 +13,7 @@ description: "@ciderjs/gasbombe の npm 公開前チェック（ビルド・tarb
 ### Step 1: マニフェスト・バージョン・契約の整合確認
 
 1. [`../../../package.json`](../../../package.json) の `version` が SemVer 方針（[`../../../.ai/api-contract.md`](../../../.ai/api-contract.md)）に沿って更新されていること。
-2. `devDependencies` と `peerDependencies`（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）のメジャーレンジに乖離がないこと。
+2. `dependencies`（`@inquirer/prompts`, `commander`, `consola`, `ejs`, `glob`）と `engines.node`（ルートおよび `packages/create-gasbombe/package.json`）に乖離がないこと。
 3. `template-projects/vue/package.json` と `template-projects/vue-ciderjs/package.json` の `"typescript"` が `^5.8.3` のままであること。
 4. [`../../../README.md`](../../../README.md) と [`../../../README.ja.md`](../../../README.ja.md) に最新のテンプレート一覧・CLI オプションが反映されていること。
 
@@ -39,7 +39,7 @@ pnpm run pack:check
 
 `pnpm pack --dry-run` の出力一覧を目視し、以下を確認する:
 
-- **必須同梱物**: `dist/index.{mjs,cjs,d.mts,d.cts}`, `dist/cli.{mjs,cjs,d.mts,d.cts}`, `dist/catalog.json`, `dist/templates/**`, `LICENSE`, `README.md`, `README.ja.md` が含まれていること（CD 公開時は `publish.yml` が `dgs` スキルを動的取得し、`REQUIRE_DGS_SKILL=true` で 6 テンプレートの `SKILL.md.ejs` 同梱を検証する）。
+- **必須同梱物**: `dist/index.{mjs,cjs,d.mts,d.cts}`, `dist/cli.{mjs,cjs,d.mts,d.cts}`, `dist/catalog.json`, `dist/templates/**`, `LICENSE`, `README.md`, `README.ja.md` が含まれていること（`ciderjs/dgs` スキルは生成時のオンデマンド導入のため tarball には同梱しない）。
 - **混入禁止物（0 件であること）**:
   - `AGENTS.md`, `.ai/`, `.agents/`, `scripts/`, `tests/`, `template-projects/`, `turbo.json`, `.github/`
   - `dist/*.map`（`.d.mts.map`, `.d.cts.map`, `.mjs.map` 等のソースマップ・宣言マップ）

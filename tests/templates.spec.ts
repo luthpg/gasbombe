@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import ejs from "ejs";
 import { createServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { escapeEjsTags, mergeAiFiles } from "../scripts/copyTemplates";
+import { copyAndRenameFilesRecursively } from "../scripts/copyTemplates";
 
 const execAsync = promisify(exec);
 
@@ -834,67 +834,95 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
       }
     });
 
-    it("mergeAiFiles が dgs スキルの <% を <%% へエスケープして 6 テンプレートへ展開し、REQUIRE_DGS_SKILL 時に欠落を検知すること", async () => {
+    it("AGENTS.md が hasDgsSkill の真偽で dgs スキル参照と手動導入案内に分岐すること", async () => {
+      const agentsGuide = await fs.readFile(
+        path.resolve(distTemplatesDir, "common", ".agents", "AGENTS.md.ejs"),
+        "utf-8",
+      );
+
+      const baseData = {
+        projectName: "my-cider-app",
+        templateType: "server-ciderjs",
+        packageManager: "pnpm",
+        dlxCommand: "pnpm dlx",
+        biomeVersion: "2.6.12",
+        isServerOnly: true,
+        isCiderjs: true,
+      };
+
+      const withDgs = ejs.render(agentsGuide, { ...baseData, hasDgsSkill: true });
+      expect(withDgs).toContain("[skills/dgs/SKILL.md](skills/dgs/SKILL.md)");
+      expect(withDgs).not.toContain("skills add ciderjs/dgs");
+
+      const withoutDgs = ejs.render(agentsGuide, {
+        ...baseData,
+        hasDgsSkill: false,
+      });
+      expect(withoutDgs).not.toContain("[skills/dgs/SKILL.md](skills/dgs/SKILL.md)");
+      expect(withoutDgs).toContain(
+        "pnpm dlx skills add ciderjs/dgs --skill dgs --agent codex --copy -y",
+      );
+    });
+
+    it("copyAndRenameFilesRecursively が一時生成物を除外し、バイナリ資産に .ejs を付与せずコピーすること", async () => {
       const tmpRoot = await fs.mkdtemp(
-        path.join(os.tmpdir(), "gasbombe-dgs-test-"),
+        path.join(os.tmpdir(), "gasbombe-copy-test-"),
       );
       try {
         const srcDir = path.join(tmpRoot, "template-projects");
         const outDir = path.join(tmpRoot, "dist-templates");
+        const tplDir = path.join(srcDir, "react-ciderjs");
 
-        // dgs 欠落時、requireDgsSkill: true なら即エラー
-        const emptyAiDir = path.join(srcDir, "ai-files", "ciderjs");
-        await fs.mkdir(emptyAiDir, { recursive: true });
-        await expect(
-          mergeAiFiles({
-            srcDir,
-            distTemplatesDir: outDir,
-            requireDgsSkill: true,
-          }),
-        ).rejects.toThrow(/REQUIRE_DGS_SKILL=true/);
-
-        // dgs フィクスチャを配置（EJS タグ含む）
-        const dgsDir = path.join(emptyAiDir, ".agents", "skills", "dgs");
-        await fs.mkdir(dgsDir, { recursive: true });
-        await fs.writeFile(
-          path.join(dgsDir, "SKILL.md"),
-          "Example: <%= rawTemplate %>",
-          "utf-8",
-        );
-        await fs.writeFile(
-          path.join(emptyAiDir, "skills-lock.json"),
-          '{"version":2}',
-          "utf-8",
-        );
-
-        await mergeAiFiles({
-          srcDir,
-          distTemplatesDir: outDir,
-          requireDgsSkill: true,
+        await fs.mkdir(path.join(tplDir, "src", "generated"), { recursive: true });
+        await fs.mkdir(path.join(tplDir, "types", "appsscript"), {
+          recursive: true,
         });
+        await fs.mkdir(path.join(tplDir, "public"), { recursive: true });
 
-        for (const tpl of [
-          "server-ciderjs",
-          "react-ciderjs",
-          "vue-ciderjs",
-          "sheet-db",
-          "webhook",
-          "automation",
-        ]) {
-          const content = await fs.readFile(
+        await fs.writeFile(
+          path.join(tplDir, "src", "generated", "routeTree.gen.ts"),
+          "// generated",
+          "utf-8",
+        );
+        await fs.writeFile(
+          path.join(tplDir, "types", "appsscript", "client.ts"),
+          "// generated client",
+          "utf-8",
+        );
+        await fs.writeFile(
+          path.join(tplDir, "src", "index.ts"),
+          "export const ok = true;",
+          "utf-8",
+        );
+        const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+        await fs.writeFile(path.join(tplDir, "public", "icon.png"), fakePng);
+
+        await copyAndRenameFilesRecursively(srcDir, outDir, {}, true);
+
+        await expect(
+          fs.access(path.join(outDir, "react-ciderjs", "src", "generated")),
+        ).rejects.toThrow();
+        await expect(
+          fs.access(
             path.join(
               outDir,
-              tpl,
-              ".agents",
-              "skills",
-              "dgs",
-              "SKILL.md.ejs",
+              "react-ciderjs",
+              "types",
+              "appsscript",
+              "client.ts.ejs",
             ),
-            "utf-8",
-          );
-          expect(content).toBe(escapeEjsTags("Example: <%= rawTemplate %>"));
-          expect(ejs.render(content, {})).toBe("Example: <%= rawTemplate %>");
-        }
+          ),
+        ).rejects.toThrow();
+        await expect(
+          fs.access(path.join(outDir, "react-ciderjs", "src", "index.ts.ejs")),
+        ).resolves.toBeUndefined();
+        await expect(
+          fs.access(path.join(outDir, "react-ciderjs", "public", "icon.png.ejs")),
+        ).rejects.toThrow();
+        const copiedPng = await fs.readFile(
+          path.join(outDir, "react-ciderjs", "public", "icon.png"),
+        );
+        expect(Buffer.compare(copiedPng, fakePng)).toBe(0);
       } finally {
         await fs.rm(tmpRoot, { recursive: true, force: true });
       }

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_CLASP_CONFIG, isWindows } from "../index";
+import { DEFAULT_CLASP_CONFIG, isWindows } from "./runtime";
 
 export interface ClaspExecResult {
   stdout: string;
