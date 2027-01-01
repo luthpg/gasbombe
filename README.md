@@ -7,7 +7,7 @@
 [![NPM Downloads](https://img.shields.io/npm/dw/@ciderjs/gasbombe)](https://www.npmjs.com/package/@ciderjs/gasbombe)
 [![GitHub issues](https://img.shields.io/github/issues/luthpg/gasbombe.svg)](https://github.com/luthpg/gasbombe/issues)
 
-**Zero-dependency CLI & TypeScript project generator for Google Apps Script — with React 19, Vue 3, Rolldown, Vite, Biome, Vitest, and AI coding agent rules built in.**
+**Lightweight CLI & TypeScript project generator for Google Apps Script — with React 19, Vue 3, Rolldown, Vite, Biome, Vitest, and AI coding agent rules built in.**
 
 ## Quick Start
 
@@ -32,7 +32,7 @@ npm create gasbombe
 | Lint / Format / Test | **Biome + Vitest** | ESLint + Prettier + Jest | Varies |
 | Server-Client type bridge | **Built-in (`@ciderjs/gasnuki`)** | None | Manual / untyped |
 | AI Agent-Ready (`.agents/`) | **Claude, Cursor, Gemini, Codex, Copilot** | None | None |
-| Runtime dependencies | **0** (fast `npx` cold start) | Multiple | N/A |
+| Runtime dependencies | **Minimal (5)** (fast `npx` cold start) | Multiple | N/A |
 
 ## Templates (11 Ready-to-Use Stacks)
 

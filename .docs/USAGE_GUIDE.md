@@ -98,17 +98,19 @@ export interface ProjectOptions {
   claspProjectId?: string | undefined;
   install: boolean;
   git?: boolean;
+  withDgs?: boolean;
 }
 ```
 
 - **`templateType`**: サーバーサイドのみの `server-ts` や、フロントエンドUIを含む `react`, `vue` 、軽量な `html-js` などの豊富なテンプレートを選択できます。
 - **`clasp`**: `'create'` を指定すると、内部で自動的に `clasp create` プロセスが起動し、GASプロジェクトの新規作成と `.clasp.json` の設定が完了します。
+- **`withDgs`**: CiderJS 系 6 テンプレート（`server-ciderjs`, `react-ciderjs`, `vue-ciderjs`, `sheet-db`, `webhook`, `automation`）で `ciderjs/dgs` Agent Skill をオンデマンド導入するかどうかを指定します（既定値: `false`）。
 
 ## 5. よくある落とし穴と注意点 (Pitfalls & Troubleshooting)
 
 1. **事前に `clasp login` が必須**
    CLI や API の `clasp` オプションで `'create'` や `'list'` を指定する場合、実行環境において事前に `npx @google/clasp login` などで Google アカウントの認証を済ませておく必要があります。ログイン状態がないと、claspコマンドが失敗し、認証エラーにより作成プロセスが中断します。
 2. **既存ディレクトリの衝突**
-   `projectName` に指定したディレクトリが既に存在する場合（`'.'` を除く）、上書きによるコード喪失を防ぐためにプロセスがエラー (`process.exit(1)`) で直ちに終了します。スクリプトから自動化して呼び出す際は、出力先のディレクトリが空であるか、未作成であることを事前に担保してください。
+   `projectName` に指定したディレクトリが既に存在する場合（`'.'` を除く）、上書きによるコード喪失を防ぐために `ProjectExistsError` が送出されます（`process.exit(1)` は呼び出しません）。API 経由で自動化して呼び出す際は、事前に出力先が未作成であることを担保するか、`try / catch` で `ProjectExistsError` をハンドリングしてください。
 3. **カレントディレクトリ (`.`) 指定時の対話的ブロック**
    `projectName: '.'` を指定した際、対象ディレクトリ内に隠しファイル（`.`で始まるファイル）以外の既存ファイルが存在すると、内部の `@inquirer/prompts` により継続確認の対話的なプロンプトが表示されます。API経由で非対話的に CI などを実行している場合、このプロンプトによってプロセスがブロックされてしまう可能性があるため、対象ディレクトリは極力空の状態にしておくことを推奨します。

@@ -7,7 +7,7 @@
 [![NPM Downloads](https://img.shields.io/npm/dw/@ciderjs/gasbombe)](https://www.npmjs.com/package/@ciderjs/gasbombe)
 [![GitHub issues](https://img.shields.io/github/issues/luthpg/gasbombe.svg)](https://github.com/luthpg/gasbombe/issues)
 
-**ランタイム依存ゼロの Google Apps Script 向け CLI & TypeScript プロジェクトジェネレーター — React 19、Vue 3、Rolldown、Vite、Biome、Vitest、そして AI コーディングエージェント向けルールを標準搭載。**
+**軽量な Google Apps Script 向け CLI & TypeScript プロジェクトジェネレーター — React 19、Vue 3、Rolldown、Vite、Biome、Vitest、そして AI コーディングエージェント向けルールを標準搭載。**
 
 ## クイックスタート
 
@@ -32,7 +32,7 @@ npm create gasbombe
 | リント / フォーマット / テスト | **Biome + Vitest** | ESLint + Prettier + Jest | まちまち |
 | サーバー・クライアント型ブリッジ | **標準搭載（`@ciderjs/gasnuki`）** | なし | 手動 / 型なし |
 | AI エージェント対応（`.agents/`） | **Claude, Cursor, Gemini, Codex, Copilot** | なし | なし |
-| ランタイム依存 | **0**（`npx` のコールドスタートが高速） | 複数 | 対象外 |
+| ランタイム依存 | **最小限（5 件）**（`npx` のコールドスタートが高速） | 複数 | 対象外 |
 
 ## テンプレート（すぐ使える 11 構成）
 
