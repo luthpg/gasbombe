@@ -142,6 +142,38 @@ describe("envFile utils", () => {
     );
     expect(readEnvValue(updated, "GAS_DEPLOYMENT_ID")).toBe("AKfycb_next");
   });
+
+  it("末尾バックスラッシュを含む引用値と未閉鎖クォートを Node.js parseEnv 互換で扱い、LF/CRLF 双方で後続キーを保持すること", () => {
+    for (const eol of ["\n", "\r\n"]) {
+      // 末尾バックスラッシュ付き引用値の後に続くキーを正しく読み取れること
+      const trailingBackslash = [
+        'BANNER="C:\\temp\\"',
+        "GAS_DEPLOYMENT_ID=AKfycb_real",
+        "OTHER=keep",
+        "",
+      ].join(eol);
+      expect(readEnvValue(trailingBackslash, "GAS_DEPLOYMENT_ID")).toBe(
+        "AKfycb_real",
+      );
+      expect(readEnvValue(trailingBackslash, "OTHER")).toBe("keep");
+
+      // EOF まで未閉鎖のクォートでも後続キーを削除せず単一行として更新すること
+      const unclosed = [
+        'GAS_DEPLOYMENT_ID="AKfycb_old',
+        "OTHER=keep",
+        "",
+      ].join(eol);
+      expect(readEnvValue(unclosed, "OTHER")).toBe("keep");
+      const updated = upsertEnvValue(
+        unclosed,
+        "GAS_DEPLOYMENT_ID",
+        "AKfycb_next",
+      );
+      expect(updated).toBe(
+        ["GAS_DEPLOYMENT_ID=AKfycb_next", "OTHER=keep", ""].join(eol),
+      );
+    }
+  });
 });
 
 describe("clasp utils", () => {

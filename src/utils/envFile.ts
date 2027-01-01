@@ -62,17 +62,7 @@ function findClosingQuoteIndex(
   quote: QuoteChar,
   startIndex = 0,
 ): number {
-  for (let i = startIndex; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === "\\" && quote === '"' && i + 1 < text.length) {
-      i++;
-      continue;
-    }
-    if (ch === quote) {
-      return i;
-    }
-  }
-  return -1;
+  return text.indexOf(quote, startIndex);
 }
 
 function parseEnvLine(line: string): ParsedEnvLine | null {
@@ -157,29 +147,9 @@ function parseEnvLine(line: string): ParsedEnvLine | null {
 
 function scanEnvEntries(lines: string[]): EnvEntry[] {
   const entries: EnvEntry[] = [];
-  let activeQuote: QuoteChar | null = null;
-  let activeEntry: EnvEntry | null = null;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] as string;
-    if (activeQuote !== null && activeEntry !== null) {
-      const closeIndex = findClosingQuoteIndex(line, activeQuote, 0);
-      if (closeIndex !== -1) {
-        activeEntry.value = `${activeEntry.value}\n${line.slice(0, closeIndex)}`;
-        activeEntry.endIndex = i;
-        const rest = line.slice(closeIndex + 1);
-        activeEntry.inlineComment = rest.trimStart().startsWith("#")
-          ? rest
-          : "";
-        activeQuote = null;
-        activeEntry = null;
-      } else {
-        activeEntry.value = `${activeEntry.value}\n${line}`;
-        activeEntry.endIndex = i;
-      }
-      continue;
-    }
-
     const parsed = parseEnvLine(line);
     if (!parsed) {
       continue;
@@ -192,11 +162,40 @@ function scanEnvEntries(lines: string[]): EnvEntry[] {
       value: parsed.value,
       inlineComment: parsed.inlineComment,
     };
-    entries.push(entry);
+
     if (parsed.unclosedQuote !== null) {
-      activeQuote = parsed.unclosedQuote;
-      activeEntry = entry;
+      const quote = parsed.unclosedQuote;
+      let closeLineIndex = -1;
+      let closeCharIndex = -1;
+      for (let j = i + 1; j < lines.length; j++) {
+        const idx = findClosingQuoteIndex(lines[j] as string, quote, 0);
+        if (idx !== -1) {
+          closeLineIndex = j;
+          closeCharIndex = idx;
+          break;
+        }
+      }
+
+      if (closeLineIndex !== -1) {
+        const middleLines = lines.slice(i + 1, closeLineIndex);
+        const closingLine = lines[closeLineIndex] as string;
+        const closingPart = closingLine.slice(0, closeCharIndex);
+        entry.value = [entry.value, ...middleLines, closingPart].join("\n");
+        entry.endIndex = closeLineIndex;
+        const rest = closingLine.slice(closeCharIndex + 1);
+        entry.inlineComment = rest.trimStart().startsWith("#") ? rest : "";
+        entries.push(entry);
+        i = closeLineIndex;
+        continue;
+      }
+
+      // Unclosed quote before EOF: fall back to single-line semantics (matching Node's parseEnv)
+      // so subsequent independent keys are parsed and preserved intact.
+      const eqIndex = line.indexOf("=");
+      entry.value = line.slice(eqIndex + 1).trim();
     }
+
+    entries.push(entry);
   }
 
   return entries;
