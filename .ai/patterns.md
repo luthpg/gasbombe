@@ -27,14 +27,14 @@
 | `server-js`                    | `server`                                                                                          |
 | `server-ts`                    | `server`, `tsconfig`                                                                              |
 | `server-ciderjs`               | `server`, `tsconfig`, `ciderjs`                                                                   |
-| `webhook`                      | `server`, `tsconfig`, `webhook`, `dgs`                                                            |
-| `automation`                   | `server`, `tsconfig`, `automation`, `dgs`                                                         |
+| `webhook`                      | `server`, `tsconfig`, `webhook`                                                                   |
+| `automation`                   | `server`, `tsconfig`, `automation`                                                                |
 | `react`, `vue`, `html-js`      | `spa`, `tsconfig`                                                                                 |
 | `react-ciderjs`, `vue-ciderjs` | `spa`, `tsconfig`, `ciderjs`, `ciderjs-spa`                                                       |
 | `sheet-db`                     | `spa`, `tsconfig`, `ciderjs`, `ciderjs-spa`, `sheet-db`                                           |
 
 - `copyAiFilesRecursively` はすでに `.ejs` で終わるファイルには二重付与しない。
-- `dgs` スキル配下は `.github/workflows/publish.yml` でビルド前に動的取得し、`copyTemplates.ts` が `<%` → `<%%` へエスケープしてコピーする（`REQUIRE_DGS_SKILL=true` 時は不在なら即エラー）。
+- `ciderjs/dgs` スキルはビルド時同梱せず、CiderJS 系 6 テンプレート生成時に `--with-dgs` / 対話プロンプト（既定 `No`）でオンデマンド導入する（失敗時はソフトスキップし、`base/.agents/AGENTS.md` の `hasDgsSkill` 分岐で案内有無を切り替える）。
 - `template-projects/ai-files/` 内の Markdown には EJS タグ（`<% if (...) { %>`）が含まれるため、[`tests/templates.spec.ts`](../tests/templates.spec.ts) のように EJS レンダリング後の出力も検証する。
 
 ## 4. `catalog:` バージョン展開パターン

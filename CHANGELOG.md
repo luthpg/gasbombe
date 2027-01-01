@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Public exports are now `generateProject`, `OperationCancelledError`, `ProjectExistsError`, and types (`ProjectOptions`, `TemplateType`, `PackageManager`, `ClaspOption`).
   - Removed internal utilities (`isWindows`, `runCommand`, `DEFAULT_CLASP_CONFIG`, `fallbackClaspJson`) from the public entrypoint.
   - `generateProject()` now throws `ProjectExistsError` / `OperationCancelledError` / validation `Error` instead of calling `process.exit()`.
-- **Minimum Node.js version**: Unified `engines.node` to `>=22.12.0` (verified on Node.js 22, 24, and 26 in CI).
+- **Minimum Node.js version**: Unified `engines.node` to `^22.22.2 || ^24.15.0 || >=26.0.0` (aligned with `@inquirer/prompts` and verified on Node.js 22, 24, and 26 in CI).
 - **2-environment (`dev` / `prod`) deployment workflow**:
   - Replaced generated `scripts/update-deployment.mjs` with built-in CLI subcommands (`gasbombe env`, `gasbombe deploy`, `gasbombe update`).
 - **`ciderjs/dgs` Agent Skill moved to opt-in on-demand installation**:

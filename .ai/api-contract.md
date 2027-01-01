@@ -12,7 +12,7 @@
   - ESM: `./dist/cli.mjs`（型: `./dist/cli.d.mts`）
   - CJS: `./dist/cli.cjs`（型: `./dist/cli.d.cts`）— `create-gasbombe` ラッパーからの呼び出し用
 - **CLI Binary (`bin.gasbombe`)**: `dist/cli.cjs`（`npx @ciderjs/gasbombe` / `pnpm dlx @ciderjs/gasbombe`）
-- **最小 Node.js バージョン**: `>=22.12.0`
+- **対応 Node.js バージョン（`engines.node`）**: `^22.22.2 || ^24.15.0 || >=26.0.0`
 
 ## 2. 公開型定義（[`types/index.ts`](../types/index.ts) / [`src/index.ts`](../src/index.ts) から再エクスポート）
 

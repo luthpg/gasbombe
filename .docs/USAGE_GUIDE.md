@@ -23,7 +23,7 @@ pnpm dlx @ciderjs/gasbombe@latest
 CI環境や自動化用に、引数を使用してプロンプトをスキップし一括生成することも可能です。
 
 ```bash
-npx @ciderjs/gasbombe -n my-gas-project -p pnpm -t react-ciderjs -c skip --git --skipInstall
+npx @ciderjs/gasbombe -n my-gas-project -p pnpm -t react-ciderjs -c skip --git --skip-install --no-dgs
 ```
 
 ## 3. 実践的な活用方法とベストプラクティス (Advanced Recipes)
@@ -72,7 +72,7 @@ await generateProject({
 
 **注意点とポイント:**
 `projectName: '.'` と `install: false` を組み合わせることで、余計なサブディレクトリの作成や重複した `node_modules` のインストールを回避できます。また、カレントディレクトリに既存の `.clasp.json` があれば自動的に `scriptId` が更新されます。
-なお、`git` オプションはデフォルトで `true` となっており、ファイル展開後に `git init` および `git add -A` / `git commit` を自動実行します。既存のリポジトリやモノレポ内のパッケージで実行する場合は、上記のように `git: false`（CLI の場合は `--skipGit` オプション）を指定することで Git 初期化をスキップできます。
+なお、`git` オプションはデフォルトで `true` となっており、ファイル展開後に `git init` および `git add -A` / `git commit` を自動実行します。既存のリポジトリやモノレポ内のパッケージで実行する場合は、上記のように `git: false`（CLI の場合は `--no-git` オプション）を指定することで Git 初期化をスキップできます。
 
 ## 4. 型定義とAPIリファレンスのハイライト (API Highlights)
 

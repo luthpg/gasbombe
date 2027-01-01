@@ -61,7 +61,7 @@ AI コーディングアシスタントは、GAS 環境で Node.js / DOM API（`
 
 ```bash
 # 非対話モードでスキャフォールド（スクリプトや CI 向け）
-npx @ciderjs/gasbombe --name my-gas-app --template react-ciderjs --clasp create --pkg pnpm --git
+npx @ciderjs/gasbombe --name my-gas-app --template react-ciderjs --clasp create --pkg pnpm --git --no-dgs
 
 # dev / prod の scriptId・.env.<env>・任意の GitHub Secrets を設定
 npx @ciderjs/gasbombe env prod
