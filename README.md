@@ -62,6 +62,15 @@ AI coding assistants frequently hallucinate Node.js/DOM APIs (`fetch`, `fs`) or 
 ```bash
 # Scaffold non-interactively (useful for scripts & CI)
 npx @ciderjs/gasbombe --name my-gas-app --template react-ciderjs --clasp create --pkg pnpm --git
+
+# Configure dev/prod scriptId, .env.<env>, and optional GitHub Secrets
+npx @ciderjs/gasbombe env prod
+
+# Create a new deployment (saves GAS_DEPLOYMENT_ID to .env.<env> with overwrite guard)
+npx @ciderjs/gasbombe deploy dev
+
+# Update an existing deployment without changing the Web App URL
+npx @ciderjs/gasbombe update dev
 ```
 
 ```ts

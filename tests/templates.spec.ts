@@ -796,38 +796,41 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
       }
     });
 
-    it("update-deployment.mjs が不正な環境名と未設定の GAS_DEPLOYMENT_ID を拒否すること", async () => {
-      const scriptPath = path.resolve(
-        ROOT_DIR,
-        "template-projects",
+    it("旧 scripts/update-deployment.mjs が廃止され、全テンプレートの package.json が dlxCommand 経由で gasbombe deploy/update を呼ぶこと", async () => {
+      const legacyScript = path.resolve(
+        distTemplatesDir,
         "common",
         "scripts",
-        "update-deployment.mjs",
+        "update-deployment.mjs.ejs",
       );
-      const tmpDir = await fs.mkdtemp(
-        path.join(os.tmpdir(), "gasbombe-update-deploy-test-"),
-      );
-      try {
-        await expect(
-          execAsync(`node "${scriptPath}" staging`, {
-            ...EXEC_OPTIONS,
-            cwd: tmpDir,
-          }),
-        ).rejects.toMatchObject({
-          stderr: expect.stringContaining('Invalid environment "staging"'),
-        });
+      await expect(fs.access(legacyScript)).rejects.toThrow();
 
-        await expect(
-          execAsync(`node "${scriptPath}" prod`, {
-            ...EXEC_OPTIONS,
-            cwd: tmpDir,
-            env: { ...process.env, GAS_DEPLOYMENT_ID: "" },
-          }),
-        ).rejects.toMatchObject({
-          stderr: expect.stringContaining(".env.prod"),
-        });
-      } finally {
-        await fs.rm(tmpDir, { recursive: true, force: true });
+      for (const templateName of TEMPLATES) {
+        const pkgEjs = await fs.readFile(
+          path.resolve(distTemplatesDir, templateName, "package.json.ejs"),
+          "utf-8",
+        );
+        for (const dlxCommand of ["pnpm dlx", "npx --yes", "yarn dlx"]) {
+          const rendered = JSON.parse(
+            ejs.render(pkgEjs, {
+              projectName: `test-${templateName}`,
+              dlxCommand,
+            }),
+          ) as { scripts: Record<string, string> };
+
+          expect(rendered.scripts["deploy:dev"]).toBe(
+            `${dlxCommand} @ciderjs/gasbombe deploy dev`,
+          );
+          expect(rendered.scripts["deploy:prod"]).toBe(
+            `${dlxCommand} @ciderjs/gasbombe deploy prod`,
+          );
+          expect(rendered.scripts["update:dev"]).toBe(
+            `${dlxCommand} @ciderjs/gasbombe update dev`,
+          );
+          expect(rendered.scripts["update:prod"]).toBe(
+            `${dlxCommand} @ciderjs/gasbombe update prod`,
+          );
+        }
       }
     });
 
