@@ -2,9 +2,14 @@
 
 import { confirm, input, select } from "@inquirer/prompts";
 import { Command } from "commander";
+import { consola } from "consola";
 import { version } from "../package.json";
 import type { ClaspOption, PackageManager, TemplateType } from "../types/index";
+import { runDeployCommand } from "./commands/deploy";
+import { runEnvCommand } from "./commands/env";
+import { runUpdateCommand } from "./commands/update";
 import { generateProject } from "./index";
+import { detectPackageManagerFromUserAgent } from "./utils/packageManager";
 
 /**
  * CLI entry point for gasbombe
@@ -249,13 +254,15 @@ export async function main(): Promise<void> {
           });
         }
 
+        const detectedPm = detectPackageManagerFromUserAgent();
+
         if (
           packageManager === ("" as PackageManager) &&
           clasp !== "create" &&
           clasp !== "list" &&
           skipInstall
         ) {
-          packageManager = "npm";
+          packageManager = detectedPm;
         }
 
         if (
@@ -264,6 +271,7 @@ export async function main(): Promise<void> {
         ) {
           const selected = await select<PackageManager | null>({
             message: "Choice package manager what you want to use...",
+            default: detectedPm,
             choices: [
               { name: "npm", value: "npm" },
               { name: "pnpm", value: "pnpm" },
@@ -277,7 +285,7 @@ export async function main(): Promise<void> {
           });
           if (selected === null) {
             skipInstall = true;
-            packageManager = "npm";
+            packageManager = detectedPm;
           } else {
             packageManager = selected;
           }
@@ -313,6 +321,110 @@ export async function main(): Promise<void> {
         (e as Error).message === "User force closed the prompt with SIGINT" &&
           process.exit(0);
         throw e as Error;
+      }
+    });
+
+  const handleSubcommandError = (err: unknown): never => {
+    if (
+      err instanceof Error &&
+      err.message === "User force closed the prompt with SIGINT"
+    ) {
+      process.exit(0);
+    }
+    consola.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  };
+
+  program
+    .command("env [env]")
+    .description(
+      "Configure .clasp-<env>.json, .env.<env>, and optional GitHub Secrets (dev | prod)",
+    )
+    .option("--script-id <id>", "Apps Script ID to write to .clasp-<env>.json")
+    .option("--deployment-id <id>", "GAS_DEPLOYMENT_ID to write to .env.<env>")
+    .option("--github-secrets", "Register secrets via `gh secret set`")
+    .option("--no-github-secrets", "Skip GitHub Secrets registration")
+    .option(
+      "--include-clasprc",
+      "Also register ~/.clasprc.json as CLASPRC_JSON",
+      false,
+    )
+    .option("--repo <owner/repo>", "Target GitHub repository for gh secret set")
+    .option(
+      "--force",
+      "Overwrite existing GAS_DEPLOYMENT_ID without prompt",
+      false,
+    )
+    .option("-y, --yes", "Non-interactive mode (skip prompts)", false)
+    .action(
+      async (
+        env: string | undefined,
+        opts: {
+          scriptId?: string;
+          deploymentId?: string;
+          githubSecrets?: boolean;
+          includeClasprc?: boolean;
+          repo?: string;
+          force?: boolean;
+          yes?: boolean;
+        },
+      ) => {
+        try {
+          await runEnvCommand(env, opts);
+        } catch (err) {
+          handleSubcommandError(err);
+        }
+      },
+    );
+
+  program
+    .command("deploy [env]")
+    .description(
+      "Create a new GAS deployment and save GAS_DEPLOYMENT_ID to .env.<env> (default: dev)",
+    )
+    .option("-d, --description <text>", "Deployment description")
+    .option(
+      "--force",
+      "Allow creating a new deployment when GAS_DEPLOYMENT_ID already exists",
+      false,
+    )
+    .option(
+      "--github-secrets",
+      "Register GAS_DEPLOYMENT_ID_<ENV> via `gh secret set`",
+      false,
+    )
+    .option("--repo <owner/repo>", "Target GitHub repository for gh secret set")
+    .option("-y, --yes", "Non-interactive mode", false)
+    .action(
+      async (
+        env: string | undefined,
+        opts: {
+          description?: string;
+          force?: boolean;
+          githubSecrets?: boolean;
+          repo?: string;
+          yes?: boolean;
+        },
+      ) => {
+        try {
+          await runDeployCommand(env ?? "dev", opts);
+        } catch (err) {
+          handleSubcommandError(err);
+        }
+      },
+    );
+
+  program
+    .command("update [env]")
+    .description(
+      "Update an existing GAS deployment using GAS_DEPLOYMENT_ID from .env.<env> (default: dev)",
+    )
+    .option("-d, --description <text>", "Deployment description")
+    .action(async (env: string | undefined, opts: { description?: string }) => {
+      try {
+        await runUpdateCommand(env ?? "dev", opts);
+      } catch (err) {
+        handleSubcommandError(err);
       }
     });
 

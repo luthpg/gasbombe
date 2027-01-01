@@ -13,6 +13,7 @@ import type {
   ProjectOptions,
   TemplateType,
 } from "../types";
+import { resolveDlxCommand } from "./utils/packageManager";
 
 export type { ClaspOption, PackageManager, ProjectOptions, TemplateType };
 
@@ -395,10 +396,12 @@ export async function generateProject({
 
   const isServerOnly = SERVER_ONLY_TEMPLATES.has(templateType);
   const isCiderjs = CIDERJS_TEMPLATES.has(templateType);
+  const dlxCommand = resolveDlxCommand(packageManager);
   const ejsData = {
     projectName: packageName,
     templateType,
     packageManager,
+    dlxCommand,
     biomeVersion: catalog["@biomejs/biome"]?.replace("^", "") || "2.0.0",
     isServerOnly,
     isCiderjs,

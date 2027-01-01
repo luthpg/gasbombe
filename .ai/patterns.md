@@ -51,4 +51,4 @@
 
 - 本体の [`runCommand`](../src/index.ts) は Windows のみ `shell: true` を付与する（`npm`/`pnpm`/`npx` が `.cmd` ラッパーのため）。
 - 検証スクリプト（`scripts/knowledge/*.ts`）では引数にユーザー入力や空白パスが入り得るため、シェルを介さず `execFileSync("git", [...args])` を使用する。
-- テンプレート内スクリプトでサブスクリプトを呼ぶ場合は `node --run` を使用し、`.env.<env>` の環境変数をコマンドへ渡す処理は `template-projects/common/scripts/update-deployment.mjs` のように `process.loadEnvFile()` + 入力検証 + `execFileSync(process.execPath, ...)` でシェルを介さず実行する。
+- テンプレート内スクリプトでサブスクリプトを呼ぶ場合は `node --run` を使用し、`deploy:*` / `update:*` は生成時パッケージマネージャに応じた `<%= dlxCommand %> @ciderjs/gasbombe deploy|update <dev|prod>` 経由で、本体 CLI の `src/utils/clasp.ts` からローカル `@google/clasp` をシェルを介さず直接起動する。

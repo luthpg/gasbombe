@@ -24,23 +24,26 @@ description: GAS デプロイ作成・バージョン更新、デプロイメン
 
 ---
 
-## 1. ローカルからのデプロイ作成（初回）
+## 1. 環境初期設定 & ローカルからのデプロイ作成（初回）
+
+`dev` / `prod` の `scriptId`（`.clasp-<env>.json`）・`GAS_DEPLOYMENT_ID`（`.env.<env>`）・任意での GitHub Secrets 登録は、`@ciderjs/gasbombe env` サブコマンドで対話設定できます:
+
+```bash
+# dev / prod 環境の scriptId・.env.<env>・GitHub Secrets を対話設定
+<%= dlxCommand %> @ciderjs/gasbombe env dev
+<%= dlxCommand %> @ciderjs/gasbombe env prod
+```
+
+続けて初回デプロイを作成すると、発行された **Deployment ID** が自動的に `.env.dev` / `.env.prod` の `GAS_DEPLOYMENT_ID` へ保存されます（既に `GAS_DEPLOYMENT_ID` が設定済みの場合は誤上書き防止ガードが働きます）:
 
 ```bash
 # dev 環境
 pnpm run push:dev   # GAS へコードを反映（.clasp-dev.json）
-pnpm run deploy:dev # 新規デプロイメント発行
+pnpm run deploy:dev # 新規デプロイメント発行 & .env.dev へ自動記録
 
 # prod 環境
 pnpm run push:prod   # GAS へコードを反映（.clasp-prod.json）
-pnpm run deploy:prod # 新規デプロイメント発行
-```
-
-デプロイ後に表示される **Deployment ID** を各環境の `.env.dev` / `.env.prod` ファイルへ記録してください:
-
-```bash
-# .env.dev / .env.prod（.gitignore 対象）
-GAS_DEPLOYMENT_ID=AKfycb...your-deployment-id...
+pnpm run deploy:prod # 新規デプロイメント発行 & .env.prod へ自動記録
 ```
 
 ---
@@ -52,7 +55,7 @@ pnpm run push:dev   # または pnpm run push:prod
 pnpm run update:dev # または pnpm run update:prod（URL 不変）
 ```
 
-`pnpm run update:dev` / `pnpm run update:prod` は内部的に `scripts/update-deployment.mjs <dev|prod>` を実行し、`.env.<env>`（存在時）または環境変数から `GAS_DEPLOYMENT_ID` を読み込んで形式検証したうえで、シェルを介さず以下を実行します:
+`pnpm run update:dev` / `pnpm run update:prod` は内部的に `<%= dlxCommand %> @ciderjs/gasbombe update <dev|prod>` を実行し、環境変数または `.env.<env>` から `GAS_DEPLOYMENT_ID` を読み込んで形式検証したうえで、ローカルの `@google/clasp` を使って以下を実行します:
 
 ```bash
 clasp -P .clasp-<env>.json update-deployment <GAS_DEPLOYMENT_ID>

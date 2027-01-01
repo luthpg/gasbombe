@@ -57,14 +57,15 @@ export interface ProjectOptions {
 
 テンプレート（`template-projects/**` および `template-projects/ai-files/**`）が依存する変数。名称変更・削除は破壊的変更となる。
 
-| 変数             | 型               | 算出元                                                                                                                     |
-| :--------------- | :--------------- | :------------------------------------------------------------------------------------------------------------------------- |
-| `projectName`    | `string`         | `path.basename(outputDir)` を npm パッケージ名互換へ正規化した値（例: `apps/my-bot` → `my-bot`、`.` → カレントフォルダ名） |
-| `templateType`   | `TemplateType`   | `options.templateType`                                                                                                     |
-| `packageManager` | `PackageManager` | `options.packageManager`                                                                                                   |
-| `biomeVersion`   | `string`         | `dist/catalog.json["@biomejs/biome"]` から `^` を除去（フォールバック `"2.0.0"`）                                          |
-| `isServerOnly`   | `boolean`        | `server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation`                                                        |
-| `isCiderjs`      | `boolean`        | `server-ciderjs`, `webhook`, `automation`, `react-ciderjs`, `sheet-db`, `vue-ciderjs`                                      |
+| 変数             | 型               | 算出元                                                                                                                          |
+| :--------------- | :--------------- | :------------------------------------------------------------------------------------------------------------------------------ |
+| `projectName`    | `string`         | `path.basename(outputDir)` を npm パッケージ名互換へ正規化した値（例: `apps/my-bot` → `my-bot`、`.` → カレントフォルダ名）      |
+| `templateType`   | `TemplateType`   | `options.templateType`                                                                                                          |
+| `packageManager` | `PackageManager` | `options.packageManager`                                                                                                        |
+| `dlxCommand`     | `string`         | `packageManager` に応じた単発実行コマンド（`pnpm` → `pnpm dlx`、`yarn` → `yarn dlx`（v1 は `npx --yes`）、`npm` → `npx --yes`） |
+| `biomeVersion`   | `string`         | `dist/catalog.json["@biomejs/biome"]` から `^` を除去（フォールバック `"2.0.0"`）                                               |
+| `isServerOnly`   | `boolean`        | `server-ts`, `server-js`, `server-ciderjs`, `webhook`, `automation`                                                             |
+| `isCiderjs`      | `boolean`        | `server-ciderjs`, `webhook`, `automation`, `react-ciderjs`, `sheet-db`, `vue-ciderjs`                                           |
 
 ## 5. CLI オプション契約（[`src/cli.ts`](../src/cli.ts)）
 
@@ -80,6 +81,10 @@ export interface ProjectOptions {
 | `--skipGit`                       | `false`       | Git 初期化をスキップ（`--git` より優先）                                                                       |
 
 - ユーザーがプロンプトを `Ctrl+C`（`SIGINT`）で中断した場合は `process.exit(0)` で正常終了する。
+- **サブコマンド**:
+  - `gasbombe env [env]`（`dev | prod`）: `.clasp-<env>.json` の `scriptId`、`.env.<env>` の `GAS_DEPLOYMENT_ID`、任意での `gh secret set` 登録を設定（`--script-id`, `--deployment-id`, `--github-secrets` / `--no-github-secrets`, `--include-clasprc`, `--repo`, `--force`, `--yes`）
+  - `gasbombe deploy [env]`（既定 `dev`）: 既存 `GAS_DEPLOYMENT_ID` の上書き保護ガード付きで `clasp create-deployment` を実行し、取得した ID を `.env.<env>` へ安全に書き戻す（`-d/--description`, `--force`, `--github-secrets`, `--repo`, `--yes`）
+  - `gasbombe update [env]`（既定 `dev`）: 環境変数または `.env.<env>` の `GAS_DEPLOYMENT_ID` を検証し、`clasp -P .clasp-<env>.json update-deployment <id>` を実行（`-d/--description`）
 
 ## 6. 非推奨・破壊的変更ポリシー
 
