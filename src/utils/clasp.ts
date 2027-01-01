@@ -83,7 +83,10 @@ function resolveCmdShimJsTarget(cmdFilePath: string): string | null {
         relative = token.slice(5);
       }
       if (relative) {
-        const candidate = path.resolve(cmdDir, relative);
+        const candidate = path.resolve(
+          cmdDir,
+          ...relative.split(/[\\/]+/).filter(Boolean),
+        );
         if (fsSync.existsSync(candidate)) {
           return candidate;
         }
@@ -112,8 +115,9 @@ export function resolveClaspCommand(
     return { command: "clasp", prefixArgs: [] };
   }
 
+  const delimiter = win ? ";" : path.delimiter;
   const pathEnv = options.pathEnv ?? process.env.PATH ?? "";
-  for (const rawDir of pathEnv.split(path.delimiter)) {
+  for (const rawDir of pathEnv.split(delimiter)) {
     const dir = rawDir.trim().replace(/^"|"$/g, "");
     if (!dir) {
       continue;
