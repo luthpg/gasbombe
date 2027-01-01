@@ -115,7 +115,7 @@ jobs:
 
       - name: Setup clasp auth (dev)
         if: github.ref_type == 'branch'
-        uses: ciderjs/setup-clasp-auth@v0.5.0
+        uses: ciderjs/setup-clasp-auth@v1
         with:
           clasprc_json: ${{ secrets.CLASPRC_JSON }}
           clasp_json: ${{ secrets.CLASP_JSON_DEV }}
@@ -123,7 +123,7 @@ jobs:
 
       - name: Setup clasp auth (prod)
         if: github.ref_type == 'tag'
-        uses: ciderjs/setup-clasp-auth@v0.5.0
+        uses: ciderjs/setup-clasp-auth@v1
         with:
           clasprc_json: ${{ secrets.CLASPRC_JSON }}
           clasp_json: ${{ secrets.CLASP_JSON_PROD }}

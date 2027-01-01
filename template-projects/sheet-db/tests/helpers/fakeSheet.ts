@@ -136,6 +136,22 @@ export function createFakeSheet(
         writeBlock(startRow, startCol, 1, 1, [[formula]], false);
         return range;
       },
+      setFormulas: (formulaMatrix: string[][]) => {
+        writeBlock(startRow, startCol, numRows, numCols, formulaMatrix, false);
+        for (let r = 0; r < numRows; r++) {
+          const row = formulaMatrix[r] ?? [];
+          for (let c = 0; c < numCols; c++) {
+            const key = `${startRow + r}:${startCol + c}`;
+            const formula = row[c] ?? "";
+            if (formula !== "") {
+              formulas.set(key, formula);
+            } else {
+              formulas.delete(key);
+            }
+          }
+        }
+        return range;
+      },
       setNumberFormat: (fmt: string) => {
         numberFormats.set(`${startRow}:${startCol}:${numRows}:${numCols}`, fmt);
         return range;

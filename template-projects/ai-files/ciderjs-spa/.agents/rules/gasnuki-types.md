@@ -34,7 +34,7 @@ declare const __brand: unique symbol;
 export type JsonString<T> = string & { [__brand]: T };
 ```
 
-### サーバー側の実装 (`<%= isServerOnly ? 'src/app.ts' : 'server/app.ts' %>`)
+### サーバー側の実装 (`server/app.ts`)
 
 オブジェクトをクライアントへ返す際は、必ず `@ciderjs/gasnuki` の `serialize` 関数を使用してください。
 
@@ -59,8 +59,6 @@ export function getUserProfile(userId: string): JsonString<UserProfile> {
 }
 ```
 
-<% if (!isServerOnly) { -%>
-
 ### クライアント側の実装 (`src/lib/server.ts`)
 
 クライアント側では、`getPromisedServerScripts` に `{ parseJson: true }` を渡します。
@@ -84,12 +82,11 @@ console.log(profile.name); // string
 console.log(profile.createdAt instanceof Date); // true (自動的に Date に復元される)
 ```
 
-<% } -%>
-
 ---
 
-## 3. 型定義の自動生成と tsconfig
+## 3. 型定義の自動生成・境界診断と tsconfig
 
-- サーバー関数を追加・変更した際は、必ず **`pnpm run generate`**（`gasnuki` コマンド）を実行してください。
-- `types/appsscript/client.ts` に最新の `ServerScripts` 型が生成されます。
+- サーバー関数を追加・変更した際は、必ず **`pnpm run generate`**（`gasnuki` コマンド）を実行してください（`vite build` 実行時にも `@ciderjs/gasnuki/vite` が自動同期します）。
+- `types/appsscript/client.ts` に最新の `ServerScripts` 型が生成されます（`@ciderjs/gasnuki` v1.0.0 以降は `strictRunTypes: true` が既定で有効になり、未定義のサーバー関数呼び出しを型エラーとして検出します）。
+- CI やコミット前確認では `pnpm exec gasnuki --check --strict` で生成型との差分および静的 RPC 境界診断（GAS でシリアライズできない引数・戻り値型）をエラーとして検出できます（`--strict` を省略すると境界違反は警告のみになります）。
 - `tsconfig.app.json` の `include` に `"types"` が含まれているため、プロジェクト全体で型が即座に同期されます。

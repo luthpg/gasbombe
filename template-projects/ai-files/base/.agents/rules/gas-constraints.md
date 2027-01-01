@@ -61,3 +61,13 @@ if (!apiKey) {
   throw new Error("API_KEY is not configured in Script Properties.");
 }
 ```
+
+<% if (isCiderjs) { -%>
+
+## 5. `@ciderjs/gasalarm` による静的検証
+
+本プロジェクトの `biome.json` には GAS V8 ランタイム非互換コード（`fetch` / `setTimeout` / `node:*` / 非対応グローバル / ループ内 GAS API 呼び出し等）を静的検出する **`@ciderjs/gasalarm`** が組み込まれています。
+
+- <%= isServerOnly ? 'サーバーコード（`src/**`）に `@ciderjs/gasalarm/presets/recommended` が適用されます。' : 'サーバーコード（`server/**`, `shared/**`）に `@ciderjs/gasalarm/presets/recommended`、クライアントコード（`src/**`）に `@ciderjs/gasalarm/presets/client` が適用されます。' %>
+- コード変更後は必ず `pnpm run check` を実行し、`gasalarm` の診断を解消してください。安易な `biome-ignore` による握りつぶしは禁止します。
+  <% } -%>

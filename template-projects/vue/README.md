@@ -15,10 +15,10 @@ Currently, these plugins and tools are configured:
 
 By default, `vite.config.ts` includes `gas()` from `vite-plugin-google-apps-script` to prevent syntax errors when evaluating GAS scriptlets (`<?= ... ?>` / `<?!= ... ?>`) via `HtmlService.createTemplateFromFile()`.
 
-- **When you do NOT use scriptlets**: If you use `HtmlService.createHtmlOutputFromFile("index")` instead of `createTemplateFromFile()`, **you do not need `gas()`**. Removing `gas()` from `vite.config.ts` is recommended to avoid unnecessary transformations (such as URL stripping in template literals, JSDoc removal, and forced Terser minification).
-- **Caveats when keeping `gas()` enabled**:
-  1. **Do NOT write URLs inside template literals (`` `https://.../${id}` ``)**: The plugin strips URL patterns (`http://`, `https://`, `//`, etc.) inside template literals at build time. Use string concatenation (`"https://.../" + id`) or `new URL()` instead, or exclude files via `gas({ url: { excludes: [...] } })`.
-  2. **JSDoc comments (`/** ... */`) are removed**: The plugin strips JSDoc comments by default. You can customize this via `gas({ replace: { useDefault: false, replaceRules: [...] } })`.
+- **When you do NOT use scriptlets**: If you use `HtmlService.createHtmlOutputFromFile("index")` instead of `createTemplateFromFile()`, **you do not need `gas()`**. You can remove `gas()` from `vite.config.ts` to skip Terser minification and scriptlet sanitization.
+- **Behavior when keeping `gas()` enabled**:
+  1. **Terser defaults (`format.ascii_only: true`, `format.comments: false`)**: Escapes non-ASCII / special Unicode characters (such as `U+2028`) and strips comments safely for `HtmlTemplate.evaluate()`. You can merge custom options via `gas({ minify: { terserOptions: { ... } } })`.
+  2. **Scriptlet quote replacement**: Replaces double quotes wrapping GAS scriptlets (`"<?!= ... ?>"` → `'<?!= ... ?>'`). If a scriptlet body contains quotes or backslashes, replacement is skipped with a warning. Customize or disable via `gas({ replace: { useDefault: false, replaceRules: [...] } })`.
   3. **Plugin order**: Always place `gas()` **before** `viteSingleFile()` in `vite.config.ts`.
 
 ## Documentation

@@ -109,6 +109,7 @@ export function resolveSheet(
 
   const matched = ss
     .getSheets()
+    // biome-ignore lint/plugin/@ciderjs/gasalarm/no-api-in-loop: IDマッピング欠損時の自己修復フォールバック（シート横断のA1読み取りはバッチ不可）
     .filter((sheet) => readA1Marker(sheet) === expectedMarker);
 
   if (matched.length === 1) {
@@ -146,6 +147,17 @@ export function diagnoseSheets(
 ): SheetHealthItem[] {
   const idMap = getSavedSheetIdMap();
   const allSheets = ss.getSheets();
+  const a1Cache = new Map<number, string>();
+  const getCachedA1Marker = (
+    sheet: GoogleAppsScript.Spreadsheet.Sheet,
+  ): string => {
+    const sheetId = sheet.getSheetId();
+    const cached = a1Cache.get(sheetId);
+    if (cached !== undefined) return cached;
+    const a1 = readA1Marker(sheet);
+    a1Cache.set(sheetId, a1);
+    return a1;
+  };
 
   return SHEET_ROLES.map((role) => {
     const boundSheetId = idMap[role] ?? null;
@@ -154,7 +166,7 @@ export function diagnoseSheets(
     if (boundSheetId != null) {
       const sheet = ss.getSheetById(boundSheetId);
       if (sheet != null) {
-        const a1 = readA1Marker(sheet);
+        const a1 = getCachedA1Marker(sheet);
         const isDifferentRole =
           a1.startsWith(SHEET_ROLE_MARKER_PREFIX) && a1 !== marker;
         if (!isDifferentRole) {
@@ -176,7 +188,7 @@ export function diagnoseSheets(
       }
     }
 
-    const matched = allSheets.filter((s) => readA1Marker(s) === marker);
+    const matched = allSheets.filter((s) => getCachedA1Marker(s) === marker);
 
     if (matched.length === 1) {
       const sheet = matched[0] as GoogleAppsScript.Spreadsheet.Sheet;
@@ -304,9 +316,11 @@ export function rebindSheetRole(
   // 旧ロールマーカーを他シートから清掃し、AMBIGUOUS 化を防ぐ
   for (const otherSheet of ss.getSheets()) {
     if (otherSheet.getSheetId() === targetSheetId) continue;
+    // biome-ignore lint/plugin/@ciderjs/gasalarm/no-api-in-loop: 手動再紐付け時の重複マーカー検査（シート横断のA1読み取りはバッチ不可）
     if (readA1Marker(otherSheet) === marker) {
       const clearCell = otherSheet.getRange(1, 1);
       enforcePlainTextRangeFormat(clearCell);
+      // biome-ignore lint/plugin/@ciderjs/gasalarm/no-api-in-loop: 重複マーカーを持つ他シートの単発クリア（シート横断のバッチ書き込みは不可）
       clearCell.setValue("");
     }
   }

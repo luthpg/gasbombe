@@ -1,9 +1,11 @@
 import {
   LIMITS,
   makeSheetRoleMarker,
+  PROPERTY_KEYS,
   SHEET_ROLES,
 } from "~/server/config/sheets";
 import { AppError } from "~/server/lib/error-boundary";
+import { createPropertyStore } from "~/server/lib/proxy-properties";
 import { getTargetSpreadsheetOrThrow } from "~/server/lib/proxy-spreadsheet";
 import type { QuotaStatus, SheetRole } from "~/shared/types";
 
@@ -77,20 +79,58 @@ export function ensureSheetCapacity(
 function getManagedTrimmableSheets(
   ss: GoogleAppsScript.Spreadsheet.Spreadsheet,
 ): GoogleAppsScript.Spreadsheet.Sheet[] {
-  const markers = new Set<string>();
+  const idMap = createPropertyStore("script").getJson<
+    Partial<Record<SheetRole, number>>
+  >(PROPERTY_KEYS.SHEET_ID_MAP, {});
+  const resolved: GoogleAppsScript.Spreadsheet.Sheet[] = [];
+  const resolvedIds = new Set<number>();
+  const unresolvedMarkers = new Set<string>();
+
   for (const role of SHEET_ROLES) {
-    if (TRIMMABLE_ROLES.has(role)) {
-      markers.add(makeSheetRoleMarker(role));
+    if (!TRIMMABLE_ROLES.has(role)) continue;
+    const expectedMarker = makeSheetRoleMarker(role);
+    const savedId = idMap[role];
+    const sheet = savedId != null ? ss.getSheetById(savedId) : null;
+    let matched = false;
+    if (sheet != null) {
+      try {
+        // biome-ignore lint/plugin/@ciderjs/gasalarm/no-api-in-loop: 保存済みsheetIdのシートが別ロール/ビューへ差し替わっていないかA1マーカーを検証するため（最大4ロール）
+        const a1 = String(sheet.getRange(1, 1).getValue() ?? "").trim();
+        if (a1 === expectedMarker) {
+          if (!resolvedIds.has(sheet.getSheetId())) {
+            resolvedIds.add(sheet.getSheetId());
+            resolved.push(sheet);
+          }
+          matched = true;
+        }
+      } catch {
+        // 読み取り失敗時はフォールバック走査へ回す
+      }
+    }
+    if (!matched) {
+      unresolvedMarkers.add(expectedMarker);
     }
   }
-  return ss.getSheets().filter((sheet) => {
+
+  if (unresolvedMarkers.size === 0) {
+    return resolved;
+  }
+
+  for (const sheet of ss.getSheets()) {
+    if (resolvedIds.has(sheet.getSheetId())) continue;
     try {
+      // biome-ignore lint/plugin/@ciderjs/gasalarm/no-api-in-loop: SHEET_ID_MAP未登録ロールのフォールバック走査（通常時はgetSheetByIdで解決済み）
       const a1 = String(sheet.getRange(1, 1).getValue() ?? "").trim();
-      return markers.has(a1);
+      if (unresolvedMarkers.has(a1)) {
+        resolvedIds.add(sheet.getSheetId());
+        resolved.push(sheet);
+      }
     } catch {
-      return false;
+      // 読み取り失敗時はスキップ
     }
-  });
+  }
+
+  return resolved;
 }
 
 /**

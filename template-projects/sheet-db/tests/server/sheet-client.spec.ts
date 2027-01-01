@@ -1,6 +1,10 @@
 import { mockChain } from "@ciderjs/vitest-plugin-gas-mock";
 import { beforeEach, describe, expect, it } from "vitest";
-import { makeSheetRoleMarker, ROW_HEADER_ANCHOR } from "~/server/config/sheets";
+import {
+  makeSheetRoleMarker,
+  PROPERTY_KEYS,
+  ROW_HEADER_ANCHOR,
+} from "~/server/config/sheets";
 import {
   decodeAuditJsonChunks,
   decodeAuditJsonChunksWithDiagnostics,
@@ -248,6 +252,43 @@ describe("sheet-client / sheet-registry / cell-chunk / quota-guard", () => {
     // View_Assets とユーザー追加シートは削られないこと
     expect(view.sheet.getMaxRows()).toBe(50);
     expect(userSheet.sheet.getMaxRows()).toBe(100);
+  });
+
+  it("trimEmptyEdges は SHEET_ID_MAP が別ロール/ビューを指す場合に誤トリムせずフォールバック走査で正しい管理シートをトリムすること", () => {
+    const fake = createFakeSpreadsheet();
+    const view = fake.addSheet(
+      "View_Assets",
+      [[makeSheetRoleMarker("view_assets"), "Col_id"]],
+      201,
+      50,
+      5,
+    );
+    const errorLogs = fake.addSheet(
+      "ErrorLogs",
+      [[makeSheetRoleMarker("error_logs"), "Col_timestamp"]],
+      202,
+      50,
+      5,
+    );
+    propBag[PROPERTY_KEYS.SHEET_ID_MAP] = JSON.stringify({
+      error_logs: 201,
+    });
+
+    const reclaimed = trimEmptyEdges(fake.spreadsheet, 5);
+    expect(reclaimed).toBeGreaterThan(0);
+    // 誤紐づけされた View_Assets はトリムされず、本来の ErrorLogs がトリムされること
+    expect(view.sheet.getMaxRows()).toBe(50);
+    expect(errorLogs.sheet.getMaxRows()).toBe(7);
+  });
+
+  it("fakeSheet の setFormulas で空文字を書き込むと formulas マップからも削除されること", () => {
+    const fake = createFakeSpreadsheet();
+    const s = fake.addSheet("Test", [["", ""]], 301);
+    s.sheet.getRange(1, 1).setFormula("=42");
+    expect(s.formulas.get("1:1")).toBe("=42");
+    s.sheet.getRange(1, 1, 1, 1).setFormulas([[""]]);
+    expect(s.formulas.has("1:1")).toBe(false);
+    expect(s.sheet.getRange(1, 1).getValue()).toBe("");
   });
 
   it("View_Assets の ARRAYFORMULA に空行ガードが付与され、parseAssetRow は id='0' のゴースト行を除外すること", () => {

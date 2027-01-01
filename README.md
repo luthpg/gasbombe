@@ -45,7 +45,8 @@ The `*-ciderjs`, `webhook`, `automation`, and `sheet-db` templates wire up the C
 - [`@ciderjs/gasnuki`](https://github.com/luthpg/gasnuki) — Generates client-side TypeScript types directly from GAS server functions
 - [`@ciderjs/city-gas`](https://github.com/luthpg/city-gas) — Type-safe SPA router for `HtmlService`
 - [`@ciderjs/vitest-plugin-gas-mock`](https://github.com/luthpg/vitest-plugin-gas-mock) — Type-safe GAS global mocks for Vitest
-- [`@ciderjs/clasp-auth`](https://github.com/ciderjs/clasp-auth) — GitHub Actions CI/CD deployment with `clasp`
+- [`@ciderjs/gasalarm`](https://github.com/luthpg/gasalarm) — Biome linter plugin for statically catching GAS V8 runtime incompatibilities
+- [`@ciderjs/clasp-auth`](https://github.com/ciderjs/setup-clasp-auth) — GitHub Actions CI/CD deployment with `clasp`
 
 ## AI Agent-Ready by Default (`.agents/`)
 

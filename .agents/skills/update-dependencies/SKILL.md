@@ -63,7 +63,7 @@ description: テンプレートプロジェクト群（@gasbombe/*）および�
      pnpm exec biome migrate --write
      ```
 
-   - （※ `template-projects/common/common_biome.json` は `<%= biomeVersion %>` によりビルド時に自動展開されるため手動変更不要です）
+   - （※ `template-projects/common/common_biome.json.ejs` は `<%= biomeVersion %>` によりビルド時に自動展開されるため手動変更不要です）
 
 ---
 

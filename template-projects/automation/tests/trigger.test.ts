@@ -13,9 +13,13 @@ import {
   TriggerLimitError,
 } from "@/lib/trigger";
 
+let nextTriggerId = 1;
+
 function createFakeTrigger(handlerName: string) {
+  const id = `trigger-${nextTriggerId++}`;
   return {
     getHandlerFunction: () => handlerName,
+    getUniqueId: () => id,
   } as unknown as GoogleAppsScript.Script.Trigger;
 }
 
@@ -49,7 +53,9 @@ describe("trigger helpers", () => {
     mockChain<"ScriptApp.deleteTrigger", typeof ScriptApp.deleteTrigger>(
       "ScriptApp.deleteTrigger",
       (target: GoogleAppsScript.Script.Trigger) => {
-        registeredTriggers = registeredTriggers.filter((t) => t !== target);
+        registeredTriggers = registeredTriggers.filter(
+          (t) => t.getUniqueId() !== target.getUniqueId(),
+        );
       },
     );
 

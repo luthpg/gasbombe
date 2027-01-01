@@ -37,6 +37,16 @@ const FRONTEND_TEMPLATES: ReadonlySet<TemplateName> = new Set([
   "vue-ciderjs",
 ]);
 
+// CiderJS エコシステムテンプレート
+const CIDERJS_TEMPLATES: ReadonlySet<TemplateName> = new Set([
+  "server-ciderjs",
+  "webhook",
+  "automation",
+  "sheet-db",
+  "react-ciderjs",
+  "vue-ciderjs",
+]);
+
 // TypeScript 型チェック対象と実行コマンド
 const TYPECHECK_COMMANDS: Partial<Record<TemplateName, string>> = {
   react: "pnpm -C template-projects/react exec tsc -b",
@@ -135,6 +145,16 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
         expect(parsedPackageJson.scripts).toHaveProperty("preview:web:dev");
         expect(parsedPackageJson.scripts).toHaveProperty("preview:web:prod");
       }
+
+      if (CIDERJS_TEMPLATES.has(templateName)) {
+        expect(parsedPackageJson.devDependencies).toHaveProperty(
+          "@ciderjs/gasalarm",
+        );
+      } else {
+        expect(parsedPackageJson.devDependencies).not.toHaveProperty(
+          "@ciderjs/gasalarm",
+        );
+      }
     });
 
     it("記法・構文チェック（Biome check）にパスすること", async () => {
@@ -159,9 +179,14 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
 
         if (FRONTEND_TEMPLATES.has(templateName)) {
           expect(files).toContain("index.html");
-        } else {
-          expect(files).toContain("app.js");
         }
+        expect(files).toContain("app.js");
+
+        const appJs = await fs.readFile(
+          path.resolve(distDir, "app.js"),
+          "utf-8",
+        );
+        expect(appJs).not.toMatch(/\bexport\s*\{/);
       } finally {
         // テスト終了時に成果物 dist を確実に削除（後続の型チェック用に生成物は維持）
         await cleanupDist(templateName);
@@ -410,6 +435,63 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
       expect(renderedGuide).toContain("スタンドアロン GAS");
     });
 
+    it("gasnuki-types.md は CiderJS SPA テンプレートのみに配布され、server-only / 非 CiderJS テンプレートには含まれないこと", async () => {
+      const gasnukiTemplates = ["react-ciderjs", "vue-ciderjs", "sheet-db"];
+      const nonGasnukiTemplates = [
+        "server-ciderjs",
+        "webhook",
+        "automation",
+        "server-ts",
+        "server-js",
+        "react",
+        "vue",
+        "html-js",
+      ];
+
+      for (const name of gasnukiTemplates) {
+        const rulePath = path.resolve(
+          distTemplatesDir,
+          name,
+          ".agents",
+          "rules",
+          "gasnuki-types.md.ejs",
+        );
+        const content = await fs.readFile(rulePath, "utf-8");
+        expect(content).toContain("pnpm exec gasnuki --check --strict");
+      }
+
+      for (const name of nonGasnukiTemplates) {
+        const rulePath = path.resolve(
+          distTemplatesDir,
+          name,
+          ".agents",
+          "rules",
+          "gasnuki-types.md.ejs",
+        );
+        await expect(fs.access(rulePath)).rejects.toThrow();
+      }
+    });
+
+    it("gas-constraints.md の EJS 展開で空の見出し（##）が残らないこと", async () => {
+      const gasConstraintsEjs = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "common",
+          ".agents",
+          "rules",
+          "gas-constraints.md.ejs",
+        ),
+        "utf-8",
+      );
+      for (const isCiderjs of [false, true]) {
+        const rendered = ejs.render(gasConstraintsEjs, {
+          isCiderjs,
+          isServerOnly: false,
+        });
+        expect(rendered).not.toMatch(/^##\s*$/m);
+      }
+    });
+
     it("common テンプレートに 2 環境用の .clasp-*.json と .env.* が配置され EJS が展開されること", async () => {
       for (const env of ["dev", "prod"] as const) {
         const claspEjs = await fs.readFile(
@@ -425,6 +507,101 @@ describe("テンプレートプロジェクト検証テストスイート", { ti
           "utf-8",
         );
         expect(ejs.render(envEjs, {})).toContain("GAS_DEPLOYMENT_ID=");
+      }
+    });
+
+    it("展開後の biome.json（@ciderjs/gasalarm 組み込み）が全 11 テンプレートでエラーなく実行できること", async () => {
+      const biomeTemplate = await fs.readFile(
+        path.resolve(distTemplatesDir, "common", "biome.json.ejs"),
+        "utf-8",
+      );
+      const gasConstraintsTemplate = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "common",
+          ".agents",
+          "rules",
+          "gas-constraints.md.ejs",
+        ),
+        "utf-8",
+      );
+      const codingStyleTemplate = await fs.readFile(
+        path.resolve(
+          distTemplatesDir,
+          "common",
+          ".agents",
+          "rules",
+          "coding-style.md.ejs",
+        ),
+        "utf-8",
+      );
+      for (const templateName of TEMPLATES) {
+        const isServerOnly = !FRONTEND_TEMPLATES.has(templateName);
+        const isCiderjs = CIDERJS_TEMPLATES.has(templateName);
+        const ejsData = {
+          projectName: `test-${templateName}`,
+          templateType: templateName,
+          packageManager: "pnpm",
+          biomeVersion: "2.6.12",
+          isServerOnly,
+          isCiderjs,
+        };
+
+        const renderedBiome = ejs.render(biomeTemplate, ejsData);
+        const parsedBiome = JSON.parse(renderedBiome) as {
+          plugins?: Array<{ path: string; includes?: string[] }>;
+        };
+        if (isCiderjs) {
+          if (isServerOnly) {
+            expect(parsedBiome.plugins).toEqual([
+              {
+                path: "@ciderjs/gasalarm/presets/recommended",
+                includes: ["src/**"],
+              },
+            ]);
+          } else {
+            expect(parsedBiome.plugins).toEqual([
+              {
+                path: "@ciderjs/gasalarm/presets/recommended",
+                includes: ["server/**", "shared/**"],
+              },
+              {
+                path: "@ciderjs/gasalarm/presets/client",
+                includes: ["src/**"],
+              },
+            ]);
+          }
+          expect(ejs.render(gasConstraintsTemplate, ejsData)).toContain(
+            "@ciderjs/gasalarm",
+          );
+          expect(ejs.render(codingStyleTemplate, ejsData)).toContain(
+            "@ciderjs/gasalarm",
+          );
+        } else {
+          expect(parsedBiome.plugins).toBeUndefined();
+          expect(ejs.render(gasConstraintsTemplate, ejsData)).not.toContain(
+            "@ciderjs/gasalarm",
+          );
+          expect(ejs.render(codingStyleTemplate, ejsData)).not.toContain(
+            "@ciderjs/gasalarm",
+          );
+        }
+
+        const templateDir = path.resolve(TEMPLATES_DIR, templateName);
+        const tempConfigPath = path.join(
+          templateDir,
+          ".biome.gasalarm-verify.json",
+        );
+        await fs.writeFile(tempConfigPath, renderedBiome, "utf-8");
+        try {
+          const { stderr } = await execAsync(
+            `pnpm -C template-projects/${templateName} exec biome check --config-path "${tempConfigPath}"`,
+            EXEC_OPTIONS,
+          );
+          expect(stderr).not.toContain("Error(s) during loading of plugins");
+        } finally {
+          await fs.rm(tempConfigPath, { force: true });
+        }
       }
     });
 

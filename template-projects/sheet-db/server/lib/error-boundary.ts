@@ -112,10 +112,9 @@ function appendErrorToSheet(record: {
       (errorSheetId != null ? ss.getSheetById(errorSheetId) : null) ??
       ss.getSheets().find((s) => {
         try {
-          return (
-            String(s.getRange(1, 1).getValue() ?? "").trim() ===
-            "__SHEET_ROLE__:error_logs"
-          );
+          // biome-ignore lint/plugin/@ciderjs/gasalarm/no-api-in-loop: error_logs未紐付け時の異常系フォールバック（findで早期終了・循環依存回避）
+          const a1 = String(s.getRange(1, 1).getValue() ?? "").trim();
+          return a1 === "__SHEET_ROLE__:error_logs";
         } catch {
           return false;
         }
